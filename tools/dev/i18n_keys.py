@@ -1,4 +1,4 @@
-"""Extrait les clés de traduction de src/*.js : textes passés à _t('...') et à _tn(n, '...', '...').
+"""Extrait les clés de traduction de src/*.js : textes passés à _t('...'), à _tk('...') (une clé traduite plus tard, chez chaque joueur) et à _tn(n, '...', '...').
 Utilisé par check_i18n.py ; en ligne de commande, liste « fichier:ligne<TAB>clé »."""
 import re,glob,os,sys
 FRW=re.compile(r"[àâäçéèêëîïôöùûüœÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŒ]|\b(le|la|les|un|une|des|du|de|et|ou|vous|votre|vos|sur|pour|avec|dans|est|pas|plus|par|au|aux|ce|cette|qui|que|en|se|sa|son|ses|il|elle|nous|ne)\b",re.I)
@@ -83,7 +83,7 @@ def literals(src):
             i=k+1; continue
         i+=1
     return res
-CALL=re.compile(r"\b_t\(\s*$|\b_tn\(\s*[^,()]*(?:\([^()]*\))?[^,()]*,\s*$|\b_tn\(\s*[^,()]*(?:\([^()]*\))?[^,()]*,\s*'(?:[^'\\]|\\.)*',\s*$")
+CALL=re.compile(r"\b_tk?\(\s*$|\b_tn\(\s*[^,()]*(?:\([^()]*\))?[^,()]*,\s*$|\b_tn\(\s*[^,()]*(?:\([^()]*\))?[^,()]*,\s*'(?:[^'\\]|\\.)*',\s*$")
 def keys_of(src):
     """liste (ligne, clé) des textes passés à _t / _tn"""
     out=[]

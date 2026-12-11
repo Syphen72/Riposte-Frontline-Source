@@ -339,7 +339,7 @@ function gqStock(S, y0, Z, R) {
 function galShopProps(S, o) {
   const { x0, x1, xa, xb, xc, y0, top, door, sg, Z, R, M } = o, k = S.kind;
   // affiche encadrée sur un mur mitoyen : 'a' (ouest, normale +x) ou 'b' (est) ; d : profondeur du centre
-  const wp = (side, d, cy, w, key) => gPosterF(side === 'a' ? xa : xb, cy, Z(d), w, side === 'a' ? 1 : -1, 0, GQ.po[key]);
+  const wp = (side, d, cy, w, key, off = GQ.slat.has(k) ? 0.032 : 0) => gPosterF(side === 'a' ? xa + off : xb - off, cy, Z(d), w, side === 'a' ? 1 : -1, 0, GQ.po[key]); // off : devant un mur à rainures
   // le long du mur du fond, sauf devant la porte (comme galFit)
   const along = (a0, a1, fn) => { if (S.back === null) { fn(a0, a1); return; } const p0 = S.back - 1.2, p1 = S.back + 1.2; if (p0 - a0 > 0.4) fn(a0, Math.min(a1, p0)); if (a1 - p1 > 0.4) fn(Math.max(a0, p1), a1); };
   const PC = [[0.95, 0.45, 0.6], [0.4, 0.75, 0.95], [0.95, 0.85, 0.3], [0.6, 0.9, 0.5], [0.8, 0.6, 0.95]];
@@ -394,7 +394,7 @@ function galShopProps(S, o) {
     wp('a', 7.3, y0 + 2.0, 0.6, 'elec'); wp('a', 3.6, y0 + 2.0, 0.5, 'elec');
   } else if (k === 'toys') {
     // ours géant assis au fond, cheval à bascule, bac à peluches, cerfs-volants au plafond, petites voitures au sol
-    { const x = x1 - 0.8, z = Z(8.15), b = [0.62, 0.4, 0.22], l = [0.86, 0.7, 0.5], dk = [0.05, 0.05, 0.05], f = -sg;
+    { const x = x1 - 0.8, z = Z(8.35), b = [0.62, 0.4, 0.22], l = [0.86, 0.7, 0.5], dk = [0.05, 0.05, 0.05], f = -sg;
       gqCol(x - 0.5, x + 0.5, y0, y0 + 0.85, z - 0.45, z + 0.45, 'dirt');
       gqBall(x, y0, z, 0.42, b, 'canvas', 12); gqBall(x, y0 + 0.74, z, 0.3, b, 'canvas', 12);
       for (const s of [-1, 1]) { gqBall(x + s * 0.2, y0 + 1.22, z, 0.09, b, 'canvas'); gqBall(x + s * 0.36, y0 + 0.3, z + f * 0.12, 0.13, b, 'canvas'); gqBall(x + s * 0.2, y0, z + f * 0.32, 0.15, b, 'canvas'); gqBall(x + s * 0.1, y0 + 1.08, z + f * 0.27, 0.03, dk); }
@@ -439,8 +439,8 @@ function galShopProps(S, o) {
   } else if (k === 'jewel') {
     // bijoux sous les vitres des comptoirs, vitrines murales éclairées, le coffre, des éclats de verre
     const gold = [0.92, 0.74, 0.32], silver = [0.85, 0.86, 0.9], vel = [0.3, 0.08, 0.2];
-    for (const d of [3, 6]) { const z = Z(d), a = x0 + 0.5; gqB('rug', a + 0.04, a + 2.96, y0 + 0.95, y0 + 0.956, z - 0.26, z + 0.26, vel);
-      for (let i = 0; i < 9; i++) { const x = a + 0.25 + i * 0.31, zz = z + (i % 2 ? 0.08 : -0.08), mt = i % 3 !== 1 ? gold : silver;
+    for (const d of [3, 6]) { const z = Z(d), a = x0 + 0.5; gqB('rug', a + 0.04, a + 2.46, y0 + 0.95, y0 + 0.956, z - 0.26, z + 0.26, vel);
+      for (let i = 0; i < 8; i++) { const x = a + 0.2 + i * 0.3, zz = z + (i % 2 ? 0.08 : -0.08), mt = i % 3 !== 1 ? gold : silver;
         if (i % 3 === 0) { gqCyl(x, y0 + 0.956, zz, 0.03, 0.14, [0.12, 0.08, 0.12], 'dark', 8); gqCyl(x, y0 + 1.07, zz, 0.06, 0.012, mt, 'steel', 12); }
         else { gqB('dark', x - 0.035, x + 0.035, y0 + 0.956, y0 + 0.99, zz - 0.035, zz + 0.035, [0.1, 0.08, 0.12]); gqCyl(x, y0 + 0.99, zz, 0.018, 0.008, mt, 'steel', 10); } } }
     { const d0 = 1.8, d1 = 7.2; gqCol(xb - 0.43, xb, y0, y0 + 2.0, Z(d0), Z(d1));
@@ -450,6 +450,8 @@ function galShopProps(S, o) {
       for (const y of [0.905, 1.26, 1.61]) { if (y > 1) gqB('glass', xb - 0.4, xb - 0.02, y0 + y - 0.008, y0 + y, Z(d0), Z(d1), [0.85, 0.9, 0.92]); for (let i = 0; i < 10; i++) { const z = Z(d0 + 0.3 + i * 0.5); gqCyl(xb - 0.2, y0 + y, z, 0.022, 0.05 + (i % 3) * 0.04, i % 2 ? gold : silver, 'steel', 8); } } }
     { const a = x0 + 0.15, b = x0 + 1.0, zf = Z(8.05); gqS('steel', a, b, y0, y0 + 1.15, zf, Z(o.dB), [0.2, 0.21, 0.23]);
       gqCyl(a + 0.4, y0 + 0.72, zf, 0.075, 0.03, [0.7, 0.7, 0.72], 'steel', 16, { rx: -sg * Math.PI / 2 }); gqB('steel', a + 0.62, a + 0.66, y0 + 0.4, y0 + 0.9, zf, zf - sg * 0.04, [0.7, 0.7, 0.72]); }
+    // (6.4.0) le coffre derrière le comptoir est la cache que la clé du responsable ouvre (09ib-survie-elite.js)
+    eliteSafe(x0 + 0.15, x0 + 1.0, y0, Z(8.05), sg);
     for (let i = 0; i < 12; i++) { const x = x0 + 1.4 + R() * 1.6, z = Z(2.4 + R() * 0.4); gqB('glass', x - 0.03 - R() * 0.04, x + 0.03, y0 + 0.025, y0 + 0.032, z - 0.02, z + 0.03, [0.85, 0.9, 0.92], { rot: R() * 3, cls: 2 }); }
   } else if (k === 'books') {
     // coin lecture (fauteuil, lampadaire), présentoir de magazines, piles de livres sur la table, livres tombés
@@ -574,7 +576,7 @@ function galShopProps(S, o) {
     for (const d of [3.6, 5.4]) { const z = Z(d); gqS('paint', xb - 0.55, xb, y0, y0 + 0.85, z - 0.35, z + 0.35, [0.15, 0.15, 0.16]); gqCyl(xb - 0.3, y0 + 0.85, z, 0.2, 0.06, [0.95, 0.95, 0.95], 'plastic', 14);
       gqB('steel', xb - 0.08, xb - 0.03, y0 + 0.85, y0 + 1.15, z - 0.02, z + 0.02, [0.8, 0.8, 0.82]); gqB('steel', xb - 0.25, xb - 0.03, y0 + 1.12, y0 + 1.15, z - 0.015, z + 0.015, [0.8, 0.8, 0.82]); }
     for (const y of [1.45, 1.85]) { gqB('wood', xb - 0.2, xb, y0 + y - 0.025, y0 + y, Z(3.0), Z(6.0), [0.95, 0.95, 0.95]); for (let i = 0; i < 12; i++) gqCyl(xb - 0.1, y0 + y, Z(3.15 + i * 0.24), 0.03, 0.1 + (i % 3) * 0.04, PC[i % 5], 'plastic', 8); }
-    for (let i = 0; i < 3; i++) { const x = x0 + 1.5 + i * 2.2, z = Z(8.6), zf = z - sg * 0.28;
+    for (let i = 0; i < 3; i++) { const x = x0 + 1.5 + i * 2.2, z = Z(8.6), zf = z + sg * 0.26; // (les ampoules autour du miroir, contre le mur)
       for (const s of [-1, 1]) for (let j = 0; j < 4; j++) gqB('lamp', x + s * 0.53 - 0.025, x + s * 0.53 + 0.025, y0 + 1.25 + j * 0.27, y0 + 1.3 + j * 0.27, zf - 0.02, zf + 0.02, null, { ao: false });
       for (let j = 0; j < 3; j++) gqCyl(x - 0.4 + j * 0.09, y0 + 0.85, z, 0.028, 0.14 + j * 0.03, PC[(i + j) % 5], 'plastic', 8);
       gqB('dark', x + 0.15, x + 0.33, y0 + 0.85, y0 + 0.93, z - 0.05, z + 0.05, [0.12, 0.12, 0.13]); gqCyl(x + 0.3, y0 + 0.89, z, 0.035, 0.12, [0.12, 0.12, 0.13], 'plastic', 8, { rz: -Math.PI / 2 }); }
@@ -582,9 +584,10 @@ function galShopProps(S, o) {
   } else if (k === 'music') {
     // bacs à disques sur les tables, guitares au mur est, platine sur le comptoir, borne d'écoute, mur de pochettes au fond
     const SC = [[0.85, 0.2, 0.15], [0.1, 0.1, 0.1], [0.95, 0.85, 0.3], [0.2, 0.4, 0.8], [0.9, 0.9, 0.88], [0.6, 0.2, 0.6], [0.2, 0.6, 0.4]], wd = [0.5, 0.36, 0.22];
-    for (const x of [x0 + 3.5, x0 + 5.5]) for (const [dx, dd] of [[-0.28, 3.5], [0.28, 3.5], [-0.28, 4.5], [0.28, 4.5]]) {
+    // (les tables, 02yp-galerie.js : 0,9 m de large, de 3,2 à 5,2 m de fond)
+    for (const x of [x0 + 3.2, x0 + 5.6]) for (const [dx, dd] of [[-0.21, 3.7], [0.21, 3.7], [-0.21, 4.7], [0.21, 4.7]]) {
       const cx = x + dx, cz = Z(dd), yb = y0 + 0.8;
-      gqB('wood', cx - 0.25, cx + 0.25, yb, yb + 0.02, cz - 0.5, cz + 0.5, wd); for (const s of [-1, 1]) { gqB('wood', cx + s * 0.24 - 0.01, cx + s * 0.24 + 0.01, yb, yb + 0.32, cz - 0.5, cz + 0.5, wd); gqB('wood', cx - 0.25, cx + 0.25, yb, yb + 0.32, cz + s * 0.49 - 0.01, cz + s * 0.49 + 0.01, wd); }
+      gqB('wood', cx - 0.19, cx + 0.19, yb, yb + 0.02, cz - 0.5, cz + 0.5, wd); for (const s of [-1, 1]) { gqB('wood', cx + s * 0.18 - 0.01, cx + s * 0.18 + 0.01, yb, yb + 0.32, cz - 0.5, cz + 0.5, wd); gqB('wood', cx - 0.19, cx + 0.19, yb, yb + 0.32, cz + s * 0.49 - 0.01, cz + s * 0.49 + 0.01, wd); }
       for (let i = 0; i < 36; i++) { const z = cz - 0.44 + i * 0.025; gqB('paint', cx - 0.155, cx + 0.155, yb + 0.02, yb + 0.33, z - 0.003, z + 0.003, SC[Math.floor(R() * SC.length)], { cls: 2 }); }
     }
     for (let i = 0; i < 4; i++) { const z = Z(4.4 + i * 1.0), y = y0 + 1.35, c = [[0.75, 0.35, 0.1], [0.08, 0.08, 0.08], [0.75, 0.1, 0.1], [0.92, 0.9, 0.85]][i];

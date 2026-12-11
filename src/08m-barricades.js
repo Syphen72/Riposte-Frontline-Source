@@ -139,10 +139,10 @@ function survOpenComp() {
   }
   SVOC.ver = SURV.ver; return c;
 }
-/* Un chemin ouvert peut-il relier a à b (faux : sûrement pas ; vrai : sans doute, findPath le dira) ; sid : nœud de départ imposé */
-function survOpenReach(a, b, sid = -1) {
+/* Un chemin ouvert peut-il relier a à b (faux : sûrement pas ; vrai : sans doute, findPath le dira) ; sid, eid : nœuds de départ et d'arrivée imposés */
+function survOpenReach(a, b, sid = -1, eid = -1) {
   if (!NAV.nx) return false;
-  const s = sid >= 0 ? sid : navNode(a.x, a.y, a.z), e = navNode(b.x, b.y, b.z); if (s < 0 || e < 0) return false;
+  const s = sid >= 0 ? sid : navNode(a.x, a.y, a.z), e = eid >= 0 ? eid : navNode(b.x, b.y, b.z); if (s < 0 || e < 0) return false;
   const c = survOpenComp(); return c[s] >= 0 && c[s] === c[e];
 }
 /* Une ouverture est fermée dès qu'une planche y est clouée, qu'une tôle la couvre, ou qu'un meuble la bloque */
@@ -216,6 +216,8 @@ const _sbA = new V3(), _sbB = new V3(), _sbC = new V3();
 /* Un coup de mort sur une ouverture : la tôle d'abord, puis la planche du haut, puis le meuble posé derrière */
 function survOpenHit(op, dmg, by) {
   if (!survLocal()) return;
+  // (le vieux Holloway arrache planches et tôles : 09ib-survie-elite.js)
+  if (by && by.zElite && (op.plate.hp > 0 || op.slots.some((x) => x.hp > 0))) dmg *= eliteTear(by);
   const P = op.plate;
   if (P.hp > 0) { P.hp -= dmg; survPlateFx(op, P.hp <= 0); if (P.hp <= 0) survPlateRemove(op); else survPlateLook(op); survPub('b', op.id); return; }
   const s = op.slots.filter((x) => x.hp > 0).sort((a, b) => b.y - a.y)[0];
@@ -403,7 +405,7 @@ function survGateFx(op, broke) {
 /* Un vantail qui cède s'entend et s'annonce (la galerie : les survivants savent par où ils entrent) */
 function survAnnounceGate(op) {
   const D = CURMAP.def && CURMAP.def.surv; if (!D || !op.name) return;
-  survAnnounce(op.gate.type === 'glass' ? _t('{0} vole en éclats', op.name) : _t('{0} a cédé', op.name), 'warn', survOpenFace(op, _sbA).clone());
+  survSay(op.gate.type === 'glass' ? _tk('{0} vole en éclats') : _tk('{0} a cédé'), [{ g: op.id }], 'warn', survOpenFace(op, _sbA).clone());
 }
 
 /* ---------- Meubles lourds ---------- */
@@ -417,27 +419,71 @@ function survProp(kind, x, y, z, ry) {
 function survPropBox(p) { const sw = Math.abs(Math.sin(p.ry)) > 0.5, hx = (sw ? p.dd : p.w) / 2, hz = (sw ? p.w : p.dd) / 2; return { x0: p.x - hx, x1: p.x + hx, y0: p.y, y1: p.y + p.h, z0: p.z - hz, z1: p.z + hz }; }
 function survPropMesh(p) {
   if (p.mesh) return p.mesh;
+  // (6.4.0) le devant d'un meuble regarde +z dans son repère : c'est ce que supposent toutes les cartes (survProp : ry tourne ce devant vers
+  // la pièce). Jusqu'en 6.3.1, façades, tiroirs et portes étaient construits en -z : bibliothèques, commodes et armoires montraient leur dos
+  // nu à la pièce, le canapé tournait le dos à la table.
   const T = survMats(), g = new THREE.Group(), W = p.w, H = p.h, D = p.dd, body = (m) => { m.userData.body = true; return m; };
   if (p.kind === 'bookcase') {
-    body(rb(g, T[1], 0, H / 2, 0, W, H, D, 0.01));
-    for (let i = 1; i < 5; i++) rb(g, T[0], 0, (i * H) / 5, -D / 2 + 0.02, W - 0.06, 0.025, 0.04, 0.004);
-    for (let i = 0; i < 9; i++) { const sh = Math.floor(i / 2.4), x = -0.38 + (i % 3) * 0.3; rb(g, BARR.mats[i % 3], x, (sh * H) / 5 + 0.15, -D / 2 + 0.12, 0.22, 0.24, 0.16, 0.01); }
+    // bâti ouvert : fond, joues, dessus, socle, quatre tablettes ; des livres debout contre le fond (un seul maillage, couleurs par sommet)
+    body(rb(g, T[1], 0, H / 2, -D / 2 + 0.012, W, H, 0.024, 0.004));
+    for (const sx of [-1, 1]) body(rb(g, T[1], sx * (W / 2 - 0.012), H / 2, 0, 0.024, H, D, 0.004));
+    body(rb(g, T[1], 0, H - 0.015, 0, W, 0.03, D, 0.004)); body(rb(g, T[1], 0, 0.045, 0.006, W - 0.04, 0.09, D - 0.012, 0.004));
+    for (let i = 1; i < 5; i++) rb(g, T[0], 0, (i * H) / 5, 0.004, W - 0.044, 0.025, D - 0.03, 0.004);
+    const bm = new THREE.Mesh(survBooksGeo(rngOf(4100 + p.id * 17), W, H, D), survBookMat()); g.add(bm);
   } else if (p.kind === 'wardrobe') {
     body(rb(g, T[1], 0, H / 2 + 0.04, 0, W, H - 0.08, D, 0.012)); rb(g, T[2], 0, 0.04, 0, W - 0.04, 0.08, D - 0.04, 0.005);
-    rb(g, T[2], 0, H / 2, -D / 2 - 0.002, 0.012, H - 0.2, 0.01, 0.002); // jointure des deux portes
-    for (const sx of [-1, 1]) { rb(g, T[0], sx * W / 4, H / 2, -D / 2 - 0.004, W / 2 - 0.12, H - 0.36, 0.01, 0.004); rb(g, T[6], sx * 0.05, H * 0.52, -D / 2 - 0.02, 0.02, 0.12, 0.02, 0.005); }
+    rb(g, T[2], 0, H / 2, D / 2 + 0.002, 0.012, H - 0.2, 0.01, 0.002); // jointure des deux portes
+    for (const sx of [-1, 1]) { rb(g, T[0], sx * W / 4, H / 2, D / 2 + 0.004, W / 2 - 0.12, H - 0.36, 0.01, 0.004); rb(g, T[6], sx * 0.05, H * 0.52, D / 2 + 0.02, 0.02, 0.12, 0.02, 0.005); }
     rb(g, T[0], 0, H - 0.02, 0, W + 0.04, 0.04, D + 0.04, 0.006); // corniche
   } else if (p.kind === 'dresser') {
     body(rb(g, T[1], 0, H / 2 + 0.03, 0, W, H - 0.06, D, 0.01)); rb(g, T[0], 0, H - 0.015, 0, W + 0.03, 0.03, D + 0.03, 0.005);
-    for (let i = 0; i < 3; i++) { const y = 0.16 + i * ((H - 0.2) / 3); rb(g, T[0], 0, y + 0.1, -D / 2 - 0.004, W - 0.08, (H - 0.3) / 3, 0.012, 0.004); for (const sx of [-1, 1]) rb(g, T[6], sx * 0.28, y + 0.1, -D / 2 - 0.016, 0.07, 0.016, 0.016, 0.004); }
-  } else { // canapé : socle, assise, dossier, accoudoirs, coussins
-    body(rb(g, T[3], 0, 0.22, 0.02, W, 0.3, D - 0.04, 0.03)); rb(g, T[2], 0, 0.035, 0, W - 0.1, 0.07, D - 0.12, 0.01);
-    for (let i = 0; i < 3; i++) rb(g, T[i === 1 ? 4 : 3], -W / 3 + (i * W) / 3, 0.43, -0.04, W / 3 - 0.04, 0.12, D - 0.28, 0.04);
-    rb(g, T[3], 0, 0.6, D / 2 - 0.1, W, 0.5, 0.2, 0.04);
+    for (let i = 0; i < 3; i++) { const y = 0.16 + i * ((H - 0.2) / 3); rb(g, T[0], 0, y + 0.1, D / 2 + 0.004, W - 0.08, (H - 0.3) / 3, 0.012, 0.004); for (const sx of [-1, 1]) rb(g, T[6], sx * 0.28, y + 0.1, D / 2 + 0.016, 0.07, 0.016, 0.016, 0.004); }
+  } else { // canapé : socle, assise, dossier (au fond, -z), accoudoirs, coussins
+    body(rb(g, T[3], 0, 0.22, -0.02, W, 0.3, D - 0.04, 0.03)); rb(g, T[2], 0, 0.035, 0, W - 0.1, 0.07, D - 0.12, 0.01);
+    for (let i = 0; i < 3; i++) rb(g, T[i === 1 ? 4 : 3], -W / 3 + (i * W) / 3, 0.43, 0.04, W / 3 - 0.04, 0.12, D - 0.28, 0.04);
+    rb(g, T[3], 0, 0.6, -D / 2 + 0.1, W, 0.5, 0.2, 0.04);
     for (const sx of [-1, 1]) rb(g, T[3], sx * (W / 2 - 0.09), 0.5, 0, 0.18, 0.32, D, 0.04);
   }
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   scene.add(g); p.mesh = g; return g;
+}
+/* Les livres d'une bibliothèque : un seul maillage à couleurs par sommet (un appel de dessin par meuble). Rangées serrées contre le fond, des
+   trous (on a pillé), quelques livres couchés ; le rayon du bas garde les gros volumes. */
+function survBooksGeo(R, W, H, D) {
+  const P = [], N = [], C = [], I = [];
+  const pal = [[0.36, 0.08, 0.06], [0.08, 0.13, 0.24], [0.1, 0.2, 0.1], [0.5, 0.4, 0.22], [0.24, 0.12, 0.22], [0.55, 0.53, 0.47], [0.14, 0.12, 0.1], [0.45, 0.22, 0.08]];
+  const add = (x0, x1, y0, y1, z0, z1, c) => {
+    const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), ps = g.attributes.position, ns = g.attributes.normal, o = P.length / 3;
+    for (let i = 0; i < ps.count; i++) { P.push(ps.getX(i) + (x0 + x1) / 2, ps.getY(i) + (y0 + y1) / 2, ps.getZ(i) + (z0 + z1) / 2); N.push(ns.getX(i), ns.getY(i), ns.getZ(i)); C.push(c[0], c[1], c[2]); }
+    for (const k of g.index.array) I.push(o + k);
+    g.dispose();
+  };
+  const zb = -D / 2 + 0.026;
+  for (let s = 0; s < 5; s++) {
+    const y0 = s === 0 ? 0.09 : (s * H) / 5 + 0.0125, y1 = s === 4 ? H - 0.03 : ((s + 1) * H) / 5 - 0.0125, gap = y1 - y0;
+    let x = -W / 2 + 0.03 + R() * 0.05;
+    while (x < W / 2 - 0.05) {
+      if (R() < 0.12) { x += 0.08 + R() * 0.16; continue; } // un trou
+      const c = pal[Math.floor(R() * pal.length)], k = 0.75 + R() * 0.35, cc = [c[0] * k, c[1] * k, c[2] * k];
+      if (R() < 0.08 && x < W / 2 - 0.3) { // une pile couchée
+        const n = 2 + Math.floor(R() * 3), w = 0.2 + R() * 0.06; let y = y0;
+        for (let i = 0; i < n && y < y1 - 0.06; i++) { const t = 0.03 + R() * 0.025; add(x, x + w, y, y + t, zb, zb + 0.15 + R() * 0.04, pal[Math.floor(R() * pal.length)]); y += t; }
+        x += w + 0.02; continue;
+      }
+      const w = s === 0 ? 0.04 + R() * 0.05 : 0.022 + R() * 0.04, h = Math.min(gap - 0.03, (s === 0 ? 0.26 : 0.17) + R() * 0.1), d = 0.13 + R() * 0.07;
+      if (x + w > W / 2 - 0.03) break;
+      add(x, x + w, y0, y0 + h, zb, zb + d, cc);
+      x += w + (R() < 0.2 ? 0.004 : 0.001);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); geo.setIndex(I); geo.userData.books = true;
+  return geo;
+}
+function survBookMat() {
+  if (!BARR.bookMat) BARR.bookMat = csmMaterial(volumeLit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 })));
+  return BARR.bookMat;
 }
 /* Aspect selon ses points de vie : fendu (plus sombre), éclaté (de travers) ; un coup le fait trembler */
 function survPropLook(p) {
@@ -511,8 +557,10 @@ function survObjective(kind, x, z, o) { SURV.objs.push(Object.assign({ kind, x, 
 /* Nouvelle carte : registres vidés (mapUnload) */
 function survClear() {
   survAmmoClear(); for (const c of SURV.caches) if (c.mesh) scene.remove(c.mesh);
+  // (les caisses d'Halcyon, la radio de Holloway, les livraisons : 09ib-survie-boutiques.js ; les caches de l'élite)
+  shopClear(); eliteUnload();
   for (const op of SURV.open) { for (const s of op.slots) if (s.mesh) scene.remove(s.mesh); if (op.plate.mesh) scene.remove(op.plate.mesh); if (op.gate && op.gate.mesh) scene.remove(op.gate.mesh); }
-  for (const p of SURV.props) if (p.mesh) scene.remove(p.mesh);
+  for (const p of SURV.props) if (p.mesh) { scene.remove(p.mesh); p.mesh.traverse((o) => { if (o.geometry && o.geometry.userData.books) o.geometry.dispose(); }); }
   SURV.open.length = 0; SURV.props.length = 0; SURV.caches.length = 0; SURV.objs.length = 0; NAV.bgate = null; NAV.pblock = null;
 }
 
@@ -537,8 +585,9 @@ function survActionAt(e) {
   const p = e.pos, fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw), R = BARR.reach;
   if (SACT.carry) return { k: 'drop', label: _t('Poser le meuble'), dur: 0, run: () => survPropDrop(e) };
   let best = null, bs = 1e9;
-  // (pen : un retrait du score, pour qu'une action secondaire au même endroit ne passe pas devant la principale)
-  const consider = (a, x, z, extra = 0, y = null, pen = 0) => { if (y !== null && Math.abs(y - p.y) > 1.2) return; const dx = x - p.x, dz = z - p.z, d = hyp(dx, dz); if (d > R + extra) return; const f = (dx * fx + dz * fz) / (d || 1), s = d - f * 0.8 + pen; if (s < bs) { bs = s; best = a; } };
+  // (pen : un retrait du score, pour qu'une action secondaire au même endroit ne passe pas devant la principale ; fmin : le cosinus
+  // minimal entre le regard et la direction de l'action, -2 pour toutes les directions)
+  const consider = (a, x, z, extra = 0, y = null, pen = 0, fmin = -2) => { if (y !== null && Math.abs(y - p.y) > 1.2) return; const dx = x - p.x, dz = z - p.z, d = hyp(dx, dz); if (d > R + extra) return; const f = (dx * fx + dz * fz) / (d || 1); if (f < fmin) return; const s = d - f * 0.8 + pen; if (s < bs) { bs = s; best = a; } };
   const tl = survToolK(e);
   for (const op of SURV.open) {
     if (Math.abs(op.fl - p.y) > 1.5 || survOpenWalled(op)) continue;
@@ -555,16 +604,25 @@ function survActionAt(e) {
     }
   }
   for (const c of SURV.caches) if (c.left > 0 && survCacheUseful(c)) consider({ k: 'take', label: survCacheLabel(c), dur: BARR.takeT, run: () => survReq('take', c.id) }, c.x, c.z, 0, c.y);
-  for (const q of SURV.props) if (q.hp > 0 && !q.carried) consider({ k: 'carry', label: _t('Pousser le meuble'), dur: 0, run: () => survPropTake(e, q) }, q.x, q.z, 0.3 + q.w * 0.25, q.y);
+  // pousser un meuble : seulement celui qu'on regarde (60 degrés au plus de part et d'autre), et après le reste au même endroit (la commode
+  // de l'étage de Holloway prenait la main sur la caisse de munitions voisine, même de dos)
+  for (const q of SURV.props) if (q.hp > 0 && !q.carried) consider({ k: 'carry', label: _t('Pousser le meuble'), dur: 0, run: () => survPropTake(e, q) }, q.x, q.z, 0.3 + q.w * 0.25, q.y, 0.3, 0.5);
   const ob = survObjAction(e); if (ob) consider(ob, ob.x, ob.z, 0.5);
   const rv = survReviveAction(e); if (rv) consider(rv, rv.x, rv.z, 0.4);
+  // (6.4.0) la cloche de la ferme, la sono de la galerie (09ib-survie-leurres.js)
+  for (const a of lureActions(e)) consider(a, a.x, a.z, 0.5, a.y, a.pen);
+  // (6.4.0) la cache que la clé de l'élite ouvre (09ib-survie-elite.js)
+  for (const a of eliteActions(e)) consider(a, a.x, a.z, 0.6, a.y, a.pen);
+  // (6.4.0) l'objet d'une caisse ou l'offre de la radio qu'on regarde, les livraisons à portée (09ib-survie-boutiques.js)
+  for (const a of shopActions(e)) consider(a, a.x, a.z, a.ex, a.y, a.pen);
   return best;
 }
 function survCacheLabel(c) {
   return c.kind === 'planks' ? _t('Prendre des planches') : c.kind === 'tools' ? _t('Prendre la caisse à outils') : c.kind === 'drop' ? _t('Prendre le ravitaillement') : c.kind === 'med' ? _t('Prendre une seringue d\u0027adrénaline ({0})', c.left)
     : c.kind === 'metal' ? _t('Prendre une tôle') : c.kind === 'ammo' ? _t('Prendre des munitions ({0})', c.left) : _t('Prendre les clous');
 }
-const survToolK = (e) => (SURV_RES.tools ? 0.62 : 1) * (survRoleOf(e) === 'engineer' ? 0.6 : 1);
+// (6.4.0) le dernier carré : 0,6 de plus (survCarreOutil, 09ib-survie-retour.js)
+const survToolK = (e) => (SURV_RES.tools ? 0.62 : 1) * (survRoleOf(e) === 'engineer' ? 0.6 : 1) * survCarreOutil(e);
 /* La touche : lance l'action à portée, ou annule celle en cours ; vrai si elle a servi (sinon la touche garde son rôle : ramasser une arme) */
 function survUse() {
   if (!survOn()) return false;
@@ -572,6 +630,8 @@ function survUse() {
   const a = survActionAt(PL.ent); if (!a) return false;
   if (!a.dur) { a.run(); return true; }
   SACT.cur = a; SACT.t = 0; SACT.dur = a.dur; sfxBarr(PL.ent.pos, a.k === 'nail' || a.k === 'fix' || a.k === 'plate' ? 'hammer' : 'take');
+  // (la boisson énergisante : x0,8, 09ib-survie-boutiques.js)
+  SACT.dur *= shopActK();
   return true;
 }
 /* Chaque image : progression de l'action (annulée si l'on s'éloigne, court ou meurt), meuble porté, invite */
@@ -667,20 +727,20 @@ function survApply(k, id, by) {
   } else if (k === 'plate') { const op = SURV.open[id]; if (!op || op.plate.hp > 0 || SURV_RES.metal <= 0) return; SURV_RES.metal--; survPlateAdd(op); sfxBarr(survOpenFace(op, _sbA), 'clang'); survStat(by, 'plates'); survPub('b', id); survPub('r'); }
   else if (k === 'take') {
     const c = SURV.caches[id]; if (!c || c.left <= 0) return;
-    if (c.kind === 'planks') { const n = Math.min(2, c.left); c.left -= n; SURV_RES.planks += n; hudMsgTo(by, _t('+{0} planches', n)); }
-    else if (c.kind === 'tools') { c.left = 0; SURV_RES.tools = true; hudMsgTo(by, _t('Caisse à outils trouvée, les réparations vont plus vite')); }
-    else if (c.kind === 'metal') { c.left--; SURV_RES.metal++; hudMsgTo(by, _t('+1 tôle, de quoi renforcer une ouverture barricadée')); }
+    if (c.kind === 'planks') { const n = Math.min(2, c.left); c.left -= n; SURV_RES.planks += n; hudMsgTo(by, _tk('+{0} planches'), [n]); }
+    else if (c.kind === 'tools') { c.left = 0; SURV_RES.tools = true; hudMsgTo(by, _tk('Caisse à outils trouvée, les réparations vont plus vite')); }
+    else if (c.kind === 'metal') { c.left--; SURV_RES.metal++; hudMsgTo(by, _tk('+1 tôle, de quoi renforcer une ouverture barricadée')); }
     else if (c.kind === 'ammo') { if (!survAmmoBoxTake(c, by)) return; }
     else if (c.kind === 'drop') { if (!survDropTake(c, by)) return; }
     else if (c.kind === 'med') { c.left--; survMedGrant(by); }
-    else { c.left = 0; SURV_RES.nails = true; hudMsgTo(by, _t('Clous trouvés, les planches tiennent mieux')); }
+    else { c.left = 0; SURV_RES.nails = true; hudMsgTo(by, _tk('Clous trouvés, les planches tiennent mieux')); }
     survPub('r');
   } else if (k === 'carry') { const q = SURV.props[id]; if (q && !q.carried && q.hp > 0) { q.carried = by; if (q.op) { q.op.prop = null; q.op = null; } survCollapse(q.c); survPropNav(); survPub('p', id); } }
   else if (k === 'loot') survLootTake(id, by);
   else if (k === 'gate') {
     const op = SURV.open[id], G = op && op.gate; if (!G || G.hp <= 0 || !SGATE[G.type].user || op.slots.some((s) => s.hp > 0) || op.plate.hp > 0) return;
     if (G.down && SGATE[G.type].power && !SV.power) return;
-    if (!G.down && survGateBlocked(op)) { hudMsgTo(by, _t('Quelque chose bloque le passage')); return; }
+    if (!G.down && survGateBlocked(op)) { hudMsgTo(by, _tk('Quelque chose bloque le passage')); return; }
     survGateSet(op, !G.down); sfxBarr(survOpenFace(op, _sbA), G.type === 'door' || G.type === 'glass' ? 'door' : 'roll'); survPub('b', id);
   }
 }

@@ -517,6 +517,8 @@ function hitSpheres(e) {
   s(_tmpA.lerpVectors(J[J_HIR], J[J_KNR], 0.5), 0.11, 'legs'); s(_tmpA.lerpVectors(J[J_KNR], J[J_FTR], 0.5), 0.1, 'legs');
   s(_tmpA.lerpVectors(J[J_SHL], J[J_ELL], 0.5), 0.08, 'legs'); s(_tmpA.lerpVectors(J[J_SHR], J[J_ELR], 0.5), 0.08, 'legs');
   s(_tmpA.lerpVectors(J[J_ELL], J[J_HAL], 0.5), 0.07, 'legs'); s(_tmpA.lerpVectors(J[J_ELR], J[J_HAR], 0.5), 0.07, 'legs');
+  // (l'élite de la survie : à sa taille, sa lanterne en plus, 09ib-survie-elite.js)
+  if (e.zElite) n = eliteSpheres(e, n);
   return n;
 }
 function entEye(e, out) {
@@ -538,7 +540,8 @@ function rayEntities(o, d, maxT, shooter) {
     if (!e.alive || e.inMecha || e === shooter || allied(e, shooter)) continue; // (un pilote est dans son mecha : c'est le blindage qu'on touche)
     const cx = e.pos.x - o.x, cy = e.pos.y + 0.9 - o.y, cz = e.pos.z - o.z;
     const tc = cx * d.x + cy * d.y + cz * d.z; if (tc < -1.5 || tc > bt + 1.5) continue;
-    if (cx * cx + cy * cy + cz * cz - tc * tc > 1.6) continue;
+    // (l'élite de la survie : jusqu'à 1,3 fois plus grande)
+    if (cx * cx + cy * cy + cz * cz - tc * tc > (e.zEliteK ? 3 : 1.6)) continue;
     const n = hitSpheres(e);
     for (let i = 0; i < n; i++) {
       const h = HS[i];

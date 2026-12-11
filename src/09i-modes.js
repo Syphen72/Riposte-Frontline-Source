@@ -51,6 +51,9 @@ function modeStart(mode) {
   document.querySelectorAll('.score .row span').forEach((s, i) => { s.textContent = MATCH.mode === 'ffa' ? [_t('Vous'), _t('Rival')][i] : TEAM_NAMES[i]; });
   $('domRow').classList.toggle('hidden', MATCH.mode !== 'dom');
   document.querySelector('.score').classList.toggle('dom', MATCH.mode === 'dom'); // au doigt, les pastilles prennent la place de la limite (shell.html)
+  // (6.4.0 : en survie, pas de score par équipes : Alpha, Bravo, une minuterie sans objet et « Premier à 10 » s'écrivaient sur le titre de la
+  // vague et son compte à rebours ; la survie a son propre haut d'écran, et le titre dit la vague sur combien, 09ia-survie.js)
+  document.querySelector('.score').classList.toggle('hidden', MATCH.mode === 'zombie');
   $('domCap').className = '';
   return D;
 }

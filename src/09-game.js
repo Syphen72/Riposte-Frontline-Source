@@ -13,8 +13,10 @@ function applyDamage(victim, dmg, attacker, weapon, head, dir, srcPos, life) { /
   if ((ESSAI || ESSAI_MECHA) && victim.isPlayer && !(attacker === victim && weapon === NET_WSPECIAL.mecha)) return; // essai d'une série (?essai=, 09zm-essai.js) : le joueur ne prend rien (sauf son mecha qui explose avec lui à bord, ce qu'on essaie aussi)
   if (MATCH.online && attacker && attacker !== victim && allied(attacker, victim)) return; // pas de tir allié (en match à mort, personne n'est allié)
   if (victim.protT > 0) return; // protection de réapparition (match à mort, domination)
-  if (victim.isZombie && victim.zNet) { survNetZombieHit(victim, dmg, attacker, head, dir); return; } // (Breachline : un mort simulé chez l'hôte, 09ia-survie.js)
-  if (victim.isPlayer && survOn() && survDownCheck(victim, dmg, attacker)) return; // survie : à terre plutôt que mort
+  if (victim.isZombie && victim.zNet) { if (attacker === PL.ent) survHitWeapon(victim, weapon); survNetZombieHit(victim, dmg, attacker, head, dir); return; } // (Breachline : un mort simulé chez l'hôte, 09ia-survie.js ; l'arme, pour l'XP du mort qu'il confirmera : 09ib-survie-score.js)
+  // survie : la veste matelassée, des morsures moins fortes (09ib-survie-boutiques.js)
+  if (victim === PL.ent && attacker && attacker.isZombie) dmg *= shopBiteK();
+  if (victim.isPlayer && survOn() && survDownCheck(victim, dmg, attacker, weapon)) return; // survie : à terre plutôt que mort
   // victime distante : la touche lui est adressée, elle applique elle-même les dégâts
   if (victim.isRemote) {
     if (attacker && netIsLocal(attacker)) {
@@ -279,6 +281,10 @@ function drawMinimap() {
     }
   }
   if (!jam) for (const n of NADES) { g.fillStyle = C.acc; g.fillRect(n.p.x * scale - 2, n.p.z * scale - 2, 4, 4); }
+  // (6.4.0) l'élite de la survie, sa clé, la cache (09ib-survie-elite.js)
+  if (SV.on && !jam) eliteMinimap(g, scale);
+  // survie : les morts que montrent la vidéosurveillance ou une fusée (09ib-survie-boutiques.js)
+  if (!jam) shopMinimap(g, scale);
   g.restore();
   if (jam) mmJamDraw(g, W, H, now);
   // joueur
@@ -378,6 +384,8 @@ function updateHud(dt) {
     const f = [-Math.sin(PL.yaw), -Math.cos(PL.yaw)], r = [Math.cos(PL.yaw), -Math.sin(PL.yaw)];
     const ang = Math.atan2(dx * r[0] + dz * r[1], dx * f[0] + dz * f[1]);
     hudStyle(el, 'opacity', String(Math.min(1, k.t * 1.3))); hudStyle(el, 'transform', `translate(-50%,-50%) rotate(${ang}rad) scale(${(1 + Math.max(0, k.t - 1.4) * 1.5).toFixed(2)})`);
+    // (6.4.0) une menace dans le dos (th : un mort arme son coup, 09ib-survie-son.js) : l'arc est ambre
+    hudStyle(el, 'borderTopColor', k.th ? 'rgba(255,170,40,.95)' : '');
   }
   // grenade proche
   let nd = null;
@@ -417,23 +425,26 @@ function updateHud(dt) {
 }
 function showScoreboard(on) { HUD.board = on && MATCH.state !== 'ended'; $('board').classList.toggle('show', !!HUD.board); if (on) fillScoreboard(); }
 const boardName = (x) => (x.isPlayer && MATCH.online ? NET.nick : x.name) + (MATCH.online && (x.netBot || x.remoteBot) ? ' ' + _t('(bot)') : '');
-/* Joueurs d'une équipe, du meilleur au moins bon (en ligne : seulement ceux qui participent) */
-const boardCmp = (a, b) => b.score - a.score || b.kills - a.kills || a.deaths - b.deaths;
-function boardList(t) { return entities.filter((x) => x.team === t && (!MATCH.online || x.isPlayer || x.isRemote || x.netBot)).sort(boardCmp); }
+/* Joueurs d'une équipe, du meilleur au moins bon (en ligne : seulement ceux qui participent ; jamais les soldats hors jeu, comme les bots
+   écartés de la survie ; en survie, le score et les éliminations sont ceux de la survie, morts abattus compris : survBoardScore,
+   survBoardKills, 09ib-survie-score.js) */
+const boardCmp = (a, b) => survBoardScore(b) - survBoardScore(a) || survBoardKills(b) - survBoardKills(a) || a.deaths - b.deaths;
+function boardList(t) { return entities.filter((x) => x.team === t && !x.off && (!MATCH.online || x.isPlayer || x.isRemote || x.netBot)).sort(boardCmp); }
 /* Tableau des scores (Tab, Retour, bouton au doigt) : un panneau par équipe, en-tête (nom, score), colonnes en chiffres tabulaires ; ma ligne marquée
    (trait jaune et gras), les morts estompés. Récrit quatre fois par seconde au plus (updateHud), et seulement si son contenu a changé (hudHtml) */
 function fillScoreboard() {
   HUD.boardT = 0.25;
-  const ffa = MATCH.mode === 'ffa'; hudCls($('board'), 'one', ffa);
+  // (survie : un seul camp, celui des survivants)
+  const ffa = MATCH.mode === 'ffa'; hudCls($('board'), 'one', ffa || MATCH.mode === 'zombie');
   const head = `<thead><tr><th>${_t('Nom')}</th><th>${_t('Score')}</th><th>${_t('Élim.')}</th><th>${_t('Morts')}</th><th>${_t('Aides')}</th></tr></thead>`;
-  const row = (x) => `<tr class="${x.isPlayer ? 'me' : ''}${x.alive ? '' : ' dead'}"><td>${esc(boardName(x))}</td><td>${x.score}</td><td>${x.kills}</td><td>${x.deaths}</td><td>${x.assists}</td></tr>`;
+  const row = (x) => `<tr class="${x.isPlayer ? 'me' : ''}${x.alive ? '' : ' dead'}"><td>${esc(boardName(x))}</td><td>${survBoardScore(x)}</td><td>${survBoardKills(x)}</td><td>${x.deaths}</td><td>${x.assists}</td></tr>`;
   if (ffa) { // un seul classement, tous les soldats
     hudHtml($('board0'), `<caption class="ally"><span>${_t('Classement, premier à {0}', MATCH.limit)}</span></caption>${head}<tbody>${ffaList().sort(ffaCmp).map(row).join('')}</tbody>`);
     return;
   }
   for (const t of [0, 1]) { // mon équipe à gauche, comme le score en haut de l'écran
-    const team = t === 0 ? PL.ent.team : 1 - PL.ent.team, mine = team === PL.ent.team;
-    hudHtml($('board' + t), `<caption class="${mine ? 'ally' : 'enemy'}"><span>${TEAM_NAMES[team]}${mine ? ` <em>${_t('Vous')}</em>` : ''}</span><b>${MATCH.score[team]}</b></caption>${head}<tbody>${boardList(team).map(row).join('')}</tbody>`);
+    const team = t === 0 ? PL.ent.team : 1 - PL.ent.team, mine = team === PL.ent.team, L = boardList(team);
+    hudHtml($('board' + t), `<caption class="${mine ? 'ally' : 'enemy'}"><span>${TEAM_NAMES[team]}${mine ? ` <em>${_t('Vous')}</em>` : ''}</span><b>${survBoardTeam(team, L)}</b></caption>${head}<tbody>${L.map(row).join('')}</tbody>`);
   }
 }
 
@@ -445,17 +456,17 @@ const ordinal = (n) => (LANG === 'en' ? n + ((n % 100 >= 11 && n % 100 <= 13 ? '
    ratio, aides ; ma ligne marquée (trait jaune et gras) */
 const endHead = () => `<thead><tr><th>#</th><th>${_t('Nom')}</th><th>${_t('Score')}</th><th>${_t('Élim.')}</th><th>${_t('Morts')}</th><th>${_t('Ratio')}</th><th>${_t('Aides')}</th></tr></thead>`;
 function endRow(x, k, mvp) {
-  const ratio = (x.deaths ? x.kills / x.deaths : x.kills).toFixed(2);
-  return `<tr class="${x.isPlayer ? 'me' : ''}"><td>${k + 1}</td><td><span>${esc(boardName(x))}</span>${x === mvp ? ` <em class="mvp">MVP</em>` : ''}</td><td>${x.score}</td><td>${x.kills}</td><td>${x.deaths}</td><td>${ratio}</td><td>${x.assists}</td></tr>`;
+  const kl = survBoardKills(x), ratio = (x.deaths ? kl / x.deaths : kl).toFixed(2);
+  return `<tr class="${x.isPlayer ? 'me' : ''}"><td>${k + 1}</td><td><span>${esc(boardName(x))}</span>${x === mvp ? ` <em class="mvp">MVP</em>` : ''}</td><td>${survBoardScore(x)}</td><td>${kl}</td><td>${x.deaths}</td><td>${ratio}</td><td>${x.assists}</td></tr>`;
 }
 function fillEnd() {
   if (MATCH.mode === 'ffa') return fillEndFfa();
   const me = PL.ent, all = [0, 1].flatMap(boardList).sort(boardCmp), mvp = all[0], rank = all.indexOf(me) + 1;
   [me.team, 1 - me.team].forEach((t, i) => {
-    const mine = t === me.team, win = MATCH.winner === t;
+    const mine = t === me.team, win = MATCH.winner === t, L = boardList(t);
     $('endC' + i).className = 'eb-cap ' + (mine ? 'ally' : 'enemy');
-    $('endC' + i).innerHTML = `<span><span>${TEAM_NAMES[t]}</span>${mine ? ` <em class="you">${_t('Vous')}</em>` : ''}${win ? ` <em class="win">${_t('Vainqueur')}</em>` : ''}</span><b>${MATCH.score[t]}</b>`;
-    $('endT' + i).innerHTML = `${endHead()}<tbody>${boardList(t).map((x, k) => endRow(x, k, mvp)).join('')}</tbody>`;
+    $('endC' + i).innerHTML = `<span><span>${TEAM_NAMES[t]}</span>${mine ? ` <em class="you">${_t('Vous')}</em>` : ''}${win ? ` <em class="win">${_t('Vainqueur')}</em>` : ''}</span><b>${survBoardTeam(t, L)}</b>`;
+    $('endT' + i).innerHTML = `${endHead()}<tbody>${L.map((x, k) => endRow(x, k, mvp)).join('')}</tbody>`;
   });
   return { rank, total: all.length };
 }
@@ -497,7 +508,8 @@ function startMatch(opt = {}) {
   SMOKES.length = 0; PL.flashT = 0; MATCH.score = [0, 0]; MATCH.time = 0; MATCH.timeLeft = (MATCH.online ? NET.cfg.time : Settings.minutes) * 60; MATCH.uav = [0, 0]; MATCH.uavPing = [null, null]; MATCH.sat = [0, 0]; MATCH.iem = [0, 0]; MATCH.events = []; MATCH.winner = -1;
   for (const n of NADES) scene.remove(n.mesh); NADES.length = 0; clearThrowKnives(); soundEvents.length = 0; clearAircraft(); clearDrops(); clearRockets(); clearUnits();
   FX.holes.clear(); FX.splats.clear(); FX.scorch.clear(); propsReset(); dmgReset(); grappleReset();
-  for (const e of entities) { e.kills = e.deaths = e.score = e.assists = e.streak = e.comboN = 0; e.comboT = -99; e.alive = false; e.lastShotT = -9; }
+  // (zKills : morts abattus en survie, 09ib-survie-score.js)
+  for (const e of entities) { e.kills = e.deaths = e.score = e.assists = e.streak = e.comboN = e.zKills = 0; e.comboT = -99; e.alive = false; e.lastShotT = -9; }
   MATCH.state = 'playing'; kcReset(); MATCH.finalPending = null; MATCH.lastKill = null; MATCH.fin = null; MATCH.finSoon = false; finClear(); MATCH.startAt = MATCH.time;
   modeStart(mode);
   // armes des bots selon le type de la carte (07-bots.js) : la première partie après le chargement garde le tirage fait pendant la compilation
@@ -535,7 +547,8 @@ function endMatch() {
   if (KC.active) { KC.active = false; $('killcam').classList.remove('show'); KC.body.root.visible = false; }
   MATCH.state = 'ended'; arsShowClear(); cdClear();
   const me = PL.ent, o = MATCH.fin ? MATCH.fin.out : matchOutcome(); // figé par l'annonce : les deux disent la même chose
-  $('end').classList.toggle('one', MATCH.mode === 'ffa');
+  // (survie : un seul camp, celui des survivants)
+  $('end').classList.toggle('one', MATCH.mode === 'ffa' || MATCH.mode === 'zombie');
   MATCH.winner = o.winner;
   $('endKick').textContent = finKicker(); // ce qui a fini la partie : limite atteinte ou temps écoulé
   $('endTitle').textContent = FIN_TEXT[o.result];
@@ -894,16 +907,21 @@ function shadowWarm() {
   scene.traverse((o) => {
     if (!o.castShadow || !o.material || !o.isMesh || o.isSkinnedMesh || Array.isArray(o.material)) return;
     if (!o.customDepthMaterial) o.customDepthMaterial = depthOwn(o.material);
-    const m = o.material, k = m.uuid + (o.isInstancedMesh ? '|i' : '');
-    if (!seen.has(k)) seen.set(k, [m, o.isInstancedMesh, o.customDepthMaterial]);
+    const m = o.material, ic = !!(o.isInstancedMesh && o.instanceColor), k = m.uuid + (o.isInstancedMesh ? (ic ? '|ic' : '|i') : '');
+    if (!seen.has(k)) seen.set(k, [m, o.isInstancedMesh, o.customDepthMaterial, ic]);
   });
   const geo = new THREE.BufferGeometry(), tmp = new THREE.Group();
   geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0.001, 0, 0, 0, 0.001, 0], 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2));
-  for (const [m, inst, cd] of seen.values()) {
+  for (const [m, inst, cd, ic] of seen.values()) {
     const d = inst ? new THREE.InstancedMesh(geo, m, 1) : new THREE.Mesh(geo, m);
     if (inst) d.setMatrixAt(0, new THREE.Matrix4());
+    // couleur d'instance comme l'objet : three.js r147 garde le dernier programme d'une matière tant que rien d'autre ne change, sans regarder
+    // la couleur d'instance ; un triangle sans elle laissait aux props teintés (barils rouges, jerricans, cartons) un programme qui l'ignore :
+    // blancs jusqu'au premier changement des lumières (un éclair de tir), toute la partie sans éclairs (qualité minimale, téléphone). Une
+    // matière dont certains objets instanciés n'ont pas de couleur garde l'ancien triangle sans couleur (un programme qui la lit les rendrait noirs)
+    if (ic && !seen.has(m.uuid + '|i')) d.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array([1, 1, 1]), 3);
     d.castShadow = true; d.frustumCulled = false; if (cd) d.customDepthMaterial = cd;
     d.position.copy(camera.position); tmp.add(d);
   }

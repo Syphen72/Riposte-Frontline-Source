@@ -19,13 +19,13 @@ function aimTarget(maxAng) {
   const cp = Math.cos(PL.pitch), fx = -Math.sin(PL.yaw) * cp, fy = Math.sin(PL.pitch), fz = -Math.cos(PL.yaw) * cp, o = camera.position;
   let best = null, bs = Infinity;
   for (const e of entities) {
-    if (!e.alive || e === PL.ent || allied(e, PL.ent)) continue;
+    if (!e.alive || e.zSleep || e === PL.ent || allied(e, PL.ent)) continue;
     entChest(e, _aimC); _aimV.subVectors(_aimC, o);
     const d = _aimV.length(); if (d < 0.5 || d > 75) continue;
     const ang = Math.acos(clamp((_aimV.x * fx + _aimV.y * fy + _aimV.z * fz) / d, -1, 1)), rad = Math.atan2(0.42, d);
     if (ang > maxAng + rad) continue;
     const score = ang - rad; if (score >= bs) continue;
-    if (rayWorld(o.x, o.y, o.z, _aimV.x / d, _aimV.y / d, _aimV.z / d, d - 0.4) || smokeBlocks(o, _aimC)) continue; // caché derrière un mur, dans un fumigène
+    if (rayWorld(o.x, o.y, o.z, _aimV.x / d, _aimV.y / d, _aimV.z / d, d - 0.4) || smokeBlocks(o, _aimC) || cornBlocks(o, _aimC)) continue; // caché derrière un mur, dans un fumigène, dans le maïs
     bs = score; best = { e, ang, rad, d, yaw: Math.atan2(-_aimV.x, -_aimV.z), pitch: Math.asin(clamp(_aimV.y / d, -1, 1)) };
   }
   return best;

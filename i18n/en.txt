@@ -1781,10 +1781,12 @@ Extraction ⇒ Extraction
 Ferme isolée, la nuit ⇒ Isolated farm, at night
 Fin de la survie ⇒ Survival over
 Fuyez : tous au pick-up ⇒ Escape, everyone to the pickup
+Fuyez : tous au 4x4 ⇒ Escape, everyone to the 4x4
 Le chien robot est prêt ⇒ The robot dog is ready
 Le courant revient ⇒ The power is back
 Le groupe électrogène cale ⇒ The generator stalls
 Le pick-up démarre ⇒ The pickup starts
+Le 4x4 démarre ⇒ The 4x4 starts
 Lisière ⇒ Treeline
 Mort abattu ⇒ Dead put down
 Mort ⇒ Dead
@@ -1796,9 +1798,9 @@ Objectifs ⇒ Objectives
 Pas assez de points ⇒ Not enough points
 Planche ⇒ Plank
 Planches clouées ⇒ Planks nailed
-Points ⇒ Points
 Poser le meuble ⇒ Set the furniture down
 Pour fuir, rétablissez le courant et réparez le pick-up ⇒ To escape, restore the power and repair the pickup
+Pour fuir, rétablissez le courant et réparez le 4x4 ⇒ To escape, restore the power and repair the 4x4
 Pousser le meuble ⇒ Push the furniture
 Prendre des planches ⇒ Take planks
 Prendre la caisse à outils ⇒ Take the toolbox
@@ -1808,16 +1810,19 @@ Prochaine vague dans {0} s ⇒ Next wave in {0} s
 Préparation ⇒ Preparation
 Préparez la ferme avant la nuit ⇒ Get the farm ready before nightfall
 Rejoignez le pick-up ⇒ Get to the pickup
+Rejoignez le 4x4 ⇒ Get to the 4x4
 Relever {0} ⇒ Revive {0}
 Réparation ⇒ Repair
 Réparations ⇒ Repairs
 Réparer la barricade ⇒ Repair the barricade
 Réparer le pick-up ⇒ Repair the pickup
+Réparer le 4x4 ⇒ Repair the 4x4
 Sans fin ⇒ Endless
 Survie en coopération ⇒ Co-op survival
 Survie ⇒ Survival
 Survivants ⇒ Survivors
 Tenez près du pick-up : {0} s ⇒ Hold near the pickup, {0} s
+Tenez près du 4x4 : {0} s ⇒ Hold near the 4x4, {0} s
 Tenir la ferme contre les morts, seul ou à quatre ⇒ Hold the farm against the dead, alone or with up to four
 Tous les survivants sont tombés, {0} vagues tenues ⇒ Every survivor has fallen, {0} waves held
 Une horde arrive par {0} ⇒ A horde is coming from {0}
@@ -1826,7 +1831,6 @@ Vague {0} tenue ⇒ Wave {0} held
 Vague {0} ⇒ Wave {0}
 Vagues tenues ⇒ Waves held
 Vagues à tenir ⇒ Waves to hold
-Vous revenez à la prochaine vague ⇒ You return with the next wave
 Véranda ⇒ Porch
 clous ⇒ nails
 le nord ⇒ the north
@@ -1931,3 +1935,120 @@ Disparus ⇒ Missing
 Par ordre des autorités ⇒ By order of the authorities
 Quittez la galerie sans attendre ⇒ Leave the mall immediately
 Point de rassemblement au parking ⇒ Assembly point in the parking lot
+Munitions basses : cherchez les caisses de munitions ⇒ Low ammo, look for the ammo crates
+Munitions basses : des caisses chez Ridgeback, au quai, au poste de sécurité, chez Smokehouse et à l'étage de Whitcombe ⇒ Low ammo: crates at Ridgeback, on the loading dock, in the security office, at Smokehouse and upstairs in Whitcombe
+Médecin ⇒ Medic
+Ingénieur ⇒ Engineer
+la lisière nord ⇒ the north treeline
+le chemin ⇒ the dirt road
+le maïs ⇒ the cornfield
+les chaumes ⇒ the stubble field
+Doublé ⇒ Double
+Triplé ⇒ Triple
+Carnage ⇒ Carnage
+Nouveau record ⇒ New record
+Sonner la cloche ⇒ Ring the bell
+Cloche disponible dans {0} s ⇒ Bell ready in {0} s
+Sono disponible dans {0} s ⇒ PA ready in {0} s
+La cloche attire les morts ⇒ The bell draws the dead
+Une alarme de voiture attire les morts ⇒ A car alarm draws the dead
+Appeler les morts au parking (sono) ⇒ Call the dead to the parking lot (PA)
+Appeler les morts dans la cour de livraison (sono) ⇒ Call the dead to the delivery yard (PA)
+La sono attire les morts au parking ⇒ The PA draws the dead to the parking lot
+La sono attire les morts dans la cour de livraison ⇒ The PA draws the dead to the delivery yard
+Dans votre dos ! ⇒ Behind you!
+Les grillons se sont tus. Un mort approche. ⇒ The crickets went quiet. One of the dead is close.
+Votes pour lancer la vague, {0} sur {1} ⇒ Votes to start the wave, {0} of {1}
+Vague appelée, elle arrive dans {0} s ⇒ Wave called, it starts in {0} s
+Vague appelée ⇒ Wave called
+De retour parmi les vivants ⇒ Back among the living
+Vous avez voté, {0} sur {1} ⇒ You voted, {0} of {1}
+Voter pour lancer la vague ({0} sur {1}) ⇒ Vote to start the wave ({0} of {1})
+Lancer la vague maintenant ⇒ Start the wave now
+Fin du dernier carré ⇒ Last stand over
+Dernier carré ⇒ Last stand
+{0} tient le dernier carré ⇒ {0} is making a last stand
+Dernier carré {0} s ⇒ Last stand {0} s
+Moins de dégâts, actions plus rapides, points x2 ⇒ Less damage, faster actions, points x2
+Dernier carré de {0}, {1} s ⇒ {0}'s last stand, {1} s
+La cloche lance la vague plus tôt ⇒ The bell starts the wave early
+La sono lance la vague plus tôt ⇒ The PA starts the wave early
+Vous revenez à la fin de la vague ⇒ You return when the wave is held
+Vous revenez au début de la vague ⇒ You return when the wave starts
+Brume ⇒ Fog
+Moisson ⇒ Harvest
+Battue ⇒ Hunt
+Épouvantails ⇒ Scarecrows
+Coupure ⇒ Power cut
+Soldes ⇒ Sale
+Vitrines ⇒ Shop windows
+Carte de la nuit : {0} ⇒ Night card: {0}
+Brume : le brouillard tombe, ils ne voient qu'à 12 m ⇒ Fog: the mist rolls in, they only see 12 m ahead
+Moisson : ils sortent du maïs, beaucoup en rampant ⇒ Harvest: they come out of the corn, many of them crawling
+Battue : une meute de coureurs arrive par {0} ⇒ Hunt: a pack of runners is coming from {0}
+Épouvantails : des morts dorment sur les croix, ne les réveillez pas ⇒ Scarecrows: the dead sleep on the crosses, do not wake them
+Coupure : le courant tombera avec la vague ⇒ Power cut: the power goes out when the wave starts
+Soldes : les rideaux des boutiques vont se lever, et les morts sortent des réserves ⇒ Sale: the shop shutters are about to go up, and the dead come out of the stockrooms
+Vitrines : certains mannequins n'en sont pas ⇒ Shop windows: some of the mannequins are not mannequins
+Les morts des croix se réveillent ⇒ The dead on the crosses are waking up
+Les mannequins se mettent à bouger ⇒ The mannequins are starting to move
+Le vieux Holloway ⇒ Old Holloway
+Le vieux Holloway sort du bois, sa lanterne à la main ⇒ Old Holloway comes out of the woods, lantern in hand
+Le vieux Holloway s'embrase ⇒ Old Holloway goes up in flames
+Le vieux Holloway est tombé, sa clé est par terre ⇒ Old Holloway is down, his key is on the ground
+La clé de Holloway ouvre l'armoire à fusils de l'étage ⇒ Holloway's key opens the gun cabinet upstairs
+Ouvrir l'armoire à fusils ⇒ Open the gun cabinet
+L'armoire à fusils est fermée à clé ⇒ The gun cabinet is locked
+L'armoire à fusils est ouverte, une part pour chacun ⇒ The gun cabinet is open, a share for everyone
+Le responsable de permanence ⇒ The Duty Manager
+Le responsable de permanence fait sa ronde, ses clés à la ceinture ⇒ The Duty Manager is making his rounds, keys on his belt
+Le responsable de permanence est tombé, ses clés sont par terre ⇒ The Duty Manager is down, his keys are on the floor
+Les clés du responsable ouvrent le coffre de Lumière ⇒ The Duty Manager's keys open the Lumière safe
+Ouvrir le coffre de Lumière ⇒ Open the Lumière safe
+Le coffre de Lumière est fermé à clé ⇒ The Lumière safe is locked
+Le coffre de Lumière est ouvert, une part pour chacun ⇒ The Lumière safe is open, a share for everyone
+Butin de la cache ⇒ Stash loot
+{0} remonte, le responsable a les clés ⇒ {0} goes up, the Duty Manager has the keys
+{0} s'ouvre, le responsable a les clés ⇒ {0} opens, the Duty Manager has the keys
+Le responsable ouvre un passage avec ses clés ⇒ The Duty Manager unlocks a way in
+En feu ⇒ Burning
+Il déverrouille ⇒ Unlocking
+Clés en poche : {0} ⇒ Keys held: {0}
+Une tourelle de plus, prête dès que la première sera posée ⇒ One more turret, ready as soon as the first one is placed
+Épuisé ⇒ Sold out
+La vidéosurveillance ne se vole pas ⇒ The CCTV cannot be stolen
+La radio ne répond qu'entre les vagues ⇒ The radio only answers between waves
+Deux commandes par préparation, pas plus ⇒ Two orders per break, no more
+Pas de place pour la livraison ⇒ No room for the delivery
+Alarme antivol, les morts l'entendent ⇒ Shop alarm, the dead can hear it
+Alarme antivol, {0} morts de plus à la prochaine vague ⇒ Shop alarm, {0} more dead next wave
+Commande passée par radio, livraison dans {0} s ⇒ Radio order placed, delivery in {0} s
+Caisse de la radio tombée vers {0} ⇒ Radio crate landed on {0} side
+Vidéosurveillance, les morts sur la carte jusqu'à la fin de la vague ⇒ CCTV, the dead show on the map until the wave ends
+Fusée éclairante, les morts sur la carte pendant {0} s ⇒ Flare, the dead show on the map for {0} s
+Kit de clôture, +4 planches et des clous pour l'équipe ⇒ Fence kit, +4 planks and nails for the team
+Adrénaline ⇒ Adrenaline
+Boisson énergisante ⇒ Energy drink
+Veste matelassée ⇒ Padded jacket
+Vidéosurveillance ⇒ CCTV
+Fusée éclairante ⇒ Flare
+Kit de clôture ⇒ Fence kit
+Palette de munitions ⇒ Ammo pallet
+Voler {0} (l'alarme sonne) ⇒ Steal {0} (sets off the alarm)
+Acheter {0} ({1} points) ⇒ Buy {0} ({1} points)
+Commander {0} par radio ({1} points) ⇒ Order {0} by radio ({1} points)
+Prendre des munitions (palette) ⇒ Take ammo (pallet)
+Ouvrir la caisse ({0}) ⇒ Open the crate ({0})
+Volé ⇒ Stolen
+Adrénaline : vous vous relèverez seul une fois de plus ⇒ Adrenaline: you can get back up on your own once more
+Boisson énergisante : plus vif jusqu'à la fin de la vague ⇒ Energy drink: quicker until the wave ends
+Veste matelassée : les morsures font moins mal ⇒ Padded jacket: bites hurt less
+La veste matelassée est perdue ⇒ The padded jacket is lost
+Accroupi, on vole (l'alarme sonne) ⇒ Crouch to steal (sets off the alarm)
+Commandes restantes : {0} ⇒ Orders left: {0}
+Caisse de la radio : {0} m ⇒ Radio crate: {0} m
+Caisse de la radio dans {0} s ⇒ Radio crate in {0} s
+Radio ⇒ Radio
+Vous l'avez déjà ⇒ You already have it
+La radio de la cuisine livre du matériel en parachute ⇒ The kitchen radio orders gear, delivered by parachute
+Les caisses des boutiques vendent armes et matériel ⇒ The shop tills sell guns and gear

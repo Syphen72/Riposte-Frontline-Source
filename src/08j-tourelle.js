@@ -145,7 +145,8 @@ function sentrySpring(u, wy, wp, fast, dt) {
   return eY;
 }
 /* Cible : le soldat ennemi vivant le plus proche, vu du capteur, à portée (le précédent est gardé tant qu'il reste visible) */
-function sentryCanSee(u, e, eye) { return e.alive && !e.inMecha && !allied(e, u.owner) && e !== u.owner && e.pos.distanceTo(u.pos) < SENTRY.range && !smokeBlocks(eye, entChest(e, _stB)) && (lineClear(eye, entChest(e, _stB)) || lineClear(eye, entHead(e, _stB))); }
+// le maïs debout cache comme la fumée (cornBlocks, 09ib-survie-mais.js ; faux sur les cartes sans maïs)
+function sentryCanSee(u, e, eye) { return e.alive && !e.zSleep && !e.inMecha && !allied(e, u.owner) && e !== u.owner && e.pos.distanceTo(u.pos) < SENTRY.range && !smokeBlocks(eye, entChest(e, _stB)) && !cornBlocks(eye, entChest(e, _stB)) && (lineClear(eye, entChest(e, _stB)) || lineClear(eye, entHead(e, _stB))); }
 function sentryPick(u, eye) {
   if (u.tgt && sentryCanSee(u, u.tgt, eye)) return u.tgt;
   let best = null, bd = 1e9;

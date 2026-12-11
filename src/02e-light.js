@@ -88,7 +88,7 @@ function bakeLightStart() {
   // lampes du décor (Maker.lamp), en cellules : position, couleur fois puissance, portée, part rabattue vers le bas ; leurs couches couvrent les 9 premiers mètres
   const lamps = new Float32Array(LAMPS.length * 8);
   LAMPS.forEach((l, k) => lamps.set([(l.x - L.x0) / d, l.y / d, (l.z - L.z0) / d, l.c[0] * l.p, l.c[1] * l.p, l.c[2] * l.p, l.r / d, l.down || 0], k * 8));
-  L.nyL = LAMPS.length ? Math.min(ny, Math.ceil(9 / d)) : 0;
+  L.nyL = LAMPS.length ? Math.min(ny, Math.ceil(((LD && LD.lampH) || 9) / d)) : 0; // (MAP_DEFS.<id>.light.lampH : au-delà, la dernière couche resservait, et un toit au-dessus des lampes s'éclairait)
   const nW = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
   const jobs = []; for (let w = 0; w < nW; w++) { const lv = []; for (let iy = w; iy < ny; iy += nW) lv.push(iy); jobs.push(lv); }
   const base = { nx, ny, nz, occ, hdil, hmax, dirs, sun };

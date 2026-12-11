@@ -89,6 +89,7 @@ function setAmbience(on) {
   // timbre et force du vent propres à la carte (voir son ambiance)
   if (on && CURMAP.def) { const [f, g] = CURMAP.def.atmo.wind; AU.windF.frequency.value = f; AU.windG.gain.value = g; }
   ambSet(on); // lit et ponctuels enregistrés de la carte (05c-ambiance.js) : le vent synthétisé s'efface dès que le lit joue
+  if (!on) sonStop(); // (le bourdon de la survie : 09ib-survie-son.js)
   AU.windOut.gain.setTargetAtTime(on && !AMB.bed ? 1 : 0, AU.ctx.currentTime, 0.5);
   if (CURMAP.def && CURMAP.def.ambience) CURMAP.def.ambience(on); // sons propres à la carte (cascades, oiseaux...)
   sfxGate(on);
@@ -821,6 +822,11 @@ function sfxHeart() {
   if (!AU.ready) return; const t = AU.ctx.currentTime, o = auOut(null, 0, 1);
   if (sfxPlay('p_heart', uiOut(0.5), t)) return;
   tn(o, t, 0.12, 60, 40, 'sine', 0.55); tn(o, t + 0.18, 0.12, 55, 38, 'sine', 0.4);
+}
+/* Souffle coupé : un mort arme son coup dans le dos du joueur (09ib-survie-son.js) ; une inspiration brève et sifflante, sans espace */
+function sfxGasp() {
+  if (!AU.ready) return; const t = AU.ctx.currentTime, o = uiOut(0.9);
+  nz(o, t, 0.3, 'bandpass', 900, 2400, 1.4, 0.32, 0.04); nz(o, t + 0.02, 0.22, 'highpass', 2800, 4200, 0.8, 0.1, 0.05); tn(o, t + 0.03, 0.16, 380, 520, 'triangle', 0.025, 0.04);
 }
 /* Réception d'un saut ou d'une chute (k : violence, 0,3 à 1,3) */
 function sfxLand(surface = 'concrete', k = 1) {

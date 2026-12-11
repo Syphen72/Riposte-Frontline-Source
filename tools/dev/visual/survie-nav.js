@@ -11,6 +11,10 @@
      (une brute) finissent par entrer, au bout d'un bon moment ; plusieurs attaquent la même ouverture à la fois ; tôles et planches s'abîment à vue ;
    - COINCÉ : une bibliothèque posée dans le passage de la cloison sans prévenir le réseau (un chemin périmé) : le mort qui bute dessus s'en
      aperçoit (zStuck), s'y attaque, passe ;
+   - COULOIR : la porte de côté de la grange clouée (toutes ses planches), un vivant collé au mur est, entre l'escalier du fenil et cette
+     porte (le nœud de la porte, fermé, est le seul qui le voie) : six morts venus de la cour enfoncent la porte, puis le frappent (jusqu'à
+     6.4.0, ils l'attendaient dehors, derrière le mur) ; la porte ouverte, un mort seul, de la cour puis de la grange, le frappe (jusqu'à
+     6.4.0, entré dans le couloir, il repartait d'un nœud dehors, derrière le mur, et restait à 1,6 m du vivant) ;
    - REFUGES : de toutes les surfaces où un joueur peut se tenir (marche, saut de 1,45 m, chute, par une fenêtre accroupi), aucune hors de portée
      des morts (là où ils vont : près des nœuds du réseau, en glissant le long des meubles, en se laissant tomber, en grimpant rejoindre leur proie
      jusqu'à 2,1 m plus haut ; de là, la surface au plus 1,9 m au-dessus à 1,2 m : ils l'attrapent aux jambes) ;
@@ -152,6 +156,38 @@ const OUT = process.argv[2] || '';
       out.coince = { detecte: SV.stuckN, bibliotheque: Math.round(bk.hp) + '/' + hp0, arrivee: t < 0 ? null : r2(t), recuperes: SV.unstuck || 0 };
       if (!SV.stuckN) fail('coincé : le mort qui bute sur un obstacle inconnu du réseau ne s\'en aperçoit pas');
       if (t < 0) fail('coincé : le mort ne passe pas (bibliothèque ' + Math.round(bk.hp) + ')');
+    }
+
+    // ---------- COULOIR de la grange, la porte de côté clouée ----------
+    // (6.4.0) les nœuds libres les plus proches de ce vivant sont dehors, de l'autre côté du mur est : les morts s'y rangeaient, la porte
+    // intacte, sans un coup, tant que zombieGoal (07g-zombies.js) écartait les nœuds derrière une ouverture close. Leur proie leur est
+    // redonnée à chaque image : seul le chemin est jugé ici (l'odeur la leur garde à travers le mur, ZOMBIE.smell)
+    {
+      reset(); const op = SURV.open.find((o) => o.room === 'grange' && o.kind === 'porte'); nail((o) => o === op);
+      const at = new V3(-15.85, 0, -16.1); at.y = groundHeight(at.x, at.z, 0.5, 0.3);
+      place(E, at.x, at.y, at.z); hits = [];
+      for (const [x, zz] of [[-8, -12], [-8, -17], [-9, -6], [-21, -5], [-6, -22], [-12, -24]]) { const z = zombieSpawn('shambler', x, zz, 0); if (z) { z.zTgt = E; z.zRepT = 0; } }
+      const n0 = op.slots.filter((sl) => sl.hp > 0).length, g0 = zombieGoal(at), poche = g0 >= 0 && navGated(g0); let open = -1;
+      const t = run(90, (s) => {
+        place(E, at.x, at.y, at.z); for (const z of zombiesUp()) { z.zTgt = E; z.zLostT = MATCH.time; }
+        if (open < 0 && !survOpenShut(op)) open = s;
+        if (hits.some((h) => Math.abs(h.y - at.y) < 0.4)) return false;
+      });
+      out.couloir = { planches: n0, poche, ouverte: open < 0 ? null : r2(open), arrivee: t < 0 ? null : r2(t), restantes: op.slots.filter((sl) => sl.hp > 0).length };
+      if (!n0) fail('couloir de la grange : la porte de côté ne se cloue pas');
+      else if (!out.couloir.poche) fail('couloir de la grange : un nœud libre voit le vivant, la porte clouée (le cas ne passe plus par le nœud fermé de zombieGoal)');
+      else if (t < 0) fail('couloir de la grange : les morts ne frappent pas le vivant derrière la porte de côté clouée : ' + JSON.stringify(out.couloir));
+      else if (open < 0 || open > t) fail('couloir de la grange : le vivant frappé, la porte clouée encore debout : ' + JSON.stringify(out.couloir));
+      // la porte ouverte, un mort seul (aucune bousculade ne le pousse au fond du couloir), de la cour puis de la grange
+      out.couloirSeul = {};
+      for (const [k, x, zz] of [['cour', -8, -12], ['grange', -21, -15]]) {
+        reset(); place(E, at.x, at.y, at.z); hits = [];
+        const z = zombieSpawn('shambler', x, zz, 0); if (z) { z.zTgt = E; z.zRepT = 0; }
+        const t1 = run(90, () => { place(E, at.x, at.y, at.z); for (const q of zombiesUp()) { q.zTgt = E; q.zLostT = MATCH.time; } if (hits.some((h) => Math.abs(h.y - at.y) < 0.4)) return false; });
+        out.couloirSeul[k] = { arrivee: t1 < 0 ? null : r2(t1), fin: z ? [r2(z.pos.x), r2(z.pos.z), z.zs, r2(hyp(z.pos.x - at.x, z.pos.z - at.z))] : null };
+        if (!z) fail('couloir de la grange, porte ouverte : le mort de la ' + k + ' ne sort pas');
+        else if (t1 < 0) fail('couloir de la grange, porte ouverte : un mort seul venu de la ' + k + ' ne frappe pas le vivant : ' + JSON.stringify(out.couloirSeul[k]));
+      }
     }
 
     // ---------- REFUGES hors de portée ----------

@@ -594,7 +594,9 @@ function flatRoof(x0, x1, z0, z1, y, tint, R) {
   }
 }
 /* Toit à deux pans en tuiles : débords, rives, faîtage en tuiles rondes, gouttières, pignons enduits */
-function pitchedRoof(x0, x1, z0, z1, y, tint, R) {
+function pitchedRoof(x0, x1, z0, z1, y, tint, R, o = {}) {
+  // o.open (6.4.0) : bâtiment ouvert jusqu'au toit (grange, appentis) : les pignons ont aussi une face intérieure, posée à o.open mètres
+  // en dedans (l'épaisseur du mur), sinon on voyait le ciel par un triangle au-dessus de chaque mur d'about ; o.gable : leur matière
   const M = DECOR, alongX = x1 - x0 >= z1 - z0, span = alongX ? z1 - z0 : x1 - x0, len = alongX ? x1 - x0 : z1 - z0;
   const rise = Math.min(3.2, span * 0.24), ov = 0.4, drop = ov * (rise / (span / 2)), T = [0.92 + R() * 0.08, 0.85 + R() * 0.1, 0.82 + R() * 0.1];
   // repère local : x le long du faîtage (0..len), z en travers (-span/2..span/2)
@@ -617,8 +619,10 @@ function pitchedRoof(x0, x1, z0, z1, y, tint, R) {
   }
   // pignons
   M.color(tint).world(1);
+  const gk = o.gable || 'plaster';
   for (const [xx, dir] of [[0, -1], [len, 1]]) {
-    M.quad('plaster', [xx, 0, -span / 2], [xx, 0, span / 2], [xx, yr - 0.05, 0.001], [xx, yr - 0.05, -0.001], [dir, 0, 0]);
+    M.quad(gk, [xx, 0, -span / 2], [xx, 0, span / 2], [xx, yr - 0.05, 0.001], [xx, yr - 0.05, -0.001], [dir, 0, 0]);
+    if (o.open) { const xi = xx - dir * o.open; M.quad(gk, [xi, 0, span / 2], [xi, 0, -span / 2], [xi, yr - 0.05, -0.001], [xi, yr - 0.05, 0.001], [-dir, 0, 0]); }
   }
   // rives (planches de bord)
   M.color([0.42, 0.32, 0.24]).local(1);

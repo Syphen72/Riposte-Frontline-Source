@@ -114,6 +114,16 @@ function propSpawn(type, x, y, z, ry = 0, o = {}) {
   b.boom = propBoomOf(type, o); if (b.boom) b.hp = b.boom.hp; // baril rouge, bouteille de gaz, jerrican rouge : explosifs (04c-degats.js)
   const q = b.q; q.setFromEuler(_peul.set(o.rx || 0, ry, o.rz || 0, 'YXZ'));
   propRot(b);
+  // posé renversé (rx, rz) : relevé de ce que ses formes enfonceraient sous le sol (elles tournent autour de l'origine du prefab)
+  if (o.rx || o.rz) {
+    let lo = 0;
+    for (const sh of d.shapes) {
+      const [k, cx, cy, cz] = sh, r = sh[4], hy = k === 's' ? r : sh[5], hz = k === 'b' ? sh[6] : r;
+      if (k === 's') { lo = Math.min(lo, (b.R[3] * cx + b.R[4] * cy + b.R[5] * cz - r) * s); continue; }
+      for (let i = 0; i < 8; i++) { const px = cx + (i & 1 ? r : -r), py = cy + (i & 2 ? hy : -hy), pz = cz + (i & 4 ? hz : -hz); lo = Math.min(lo, (b.R[3] * px + b.R[4] * py + b.R[5] * pz) * s); }
+    }
+    y -= lo;
+  }
   b.p.set(x + (b.R[0] * d.com[0] + b.R[1] * d.com[1] + b.R[2] * d.com[2]) * s, y + (b.R[3] * d.com[0] + b.R[4] * d.com[1] + b.R[5] * d.com[2]) * s, z + (b.R[6] * d.com[0] + b.R[7] * d.com[1] + b.R[8] * d.com[2]) * s);
   b.origin = { x, y, z, ry, rx: o.rx || 0, rz: o.rz || 0 };
   // collision du prefab : les mêmes boîtes qu'avant, que les tirs ignorent (la forme du prop s'en charge) ; rendue au premier choc

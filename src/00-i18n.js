@@ -28,6 +28,8 @@ function _t(fr, ...a) {
 }
 /* Pluriel : one sert pour 1 en anglais, pour 0 et 1 en français ; les deux formes se traduisent séparément */
 function _tn(n, one, many, ...a) { return _t((LANG === 'en' ? n === 1 : n < 2) ? one : many, n, ...a); }
+/* Clé du dictionnaire gardée en français, traduite plus tard par _t (un texte envoyé sur le réseau est traduit par chaque joueur) */
+function _tk(fr) { return fr; }
 /* Nombre et date selon la langue */
 function fmtNum(n, digits) { return Number(n).toLocaleString(LOCALE, digits === undefined ? undefined : { minimumFractionDigits: digits, maximumFractionDigits: digits }); }
 function fmtDate(d, opts) { return d.toLocaleDateString(LOCALE, opts); }

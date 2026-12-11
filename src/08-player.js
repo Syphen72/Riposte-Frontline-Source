@@ -12,6 +12,7 @@ const PL = {
   bobT: 0, bobA: 0, stepPh: 0, wasAir: false, runShot: false, dmgInd: [], lastRegenSnd: 0, heartT: 0, crouchToggle: false, adsWant: false,
   stepOff: 0, stepV: 0, lastY: 0, lastOn: false, // vue qui glisse sur une marche (applyCamera)
   wasSprint: false, fovK: 0, // départ du sprint ; à-coup du champ de vision (degrés)
+  shoveT: 0, shoveCd: 0, // bourrade de la survie en cours, délai avant la suivante (src/07ga-corps-a-corps.js)
 };
 entities.push(PL.ent);
 initCtl(PL.ent, ['m4', 'm9']);
@@ -101,7 +102,7 @@ addEventListener('wheel', (e) => {
 addEventListener('blur', () => { for (const k in KEYS) KEYS[k] = false; PL.held = false; TPAD.down = false; PL.adsWant = false; PL.knifeBtn = null; });
 
 /* ---------- Actions ---------- */
-function busy() { return PL.switching > 0 || PL.knifeT > 0 || PL.nadeState || !PL.ent.alive || !!KS.mode || !!PILOT.d || !!MECHA_P.me; }
+function busy() { return PL.switching > 0 || PL.knifeT > 0 || PL.shoveT > 0 || PL.nadeState || !PL.ent.alive || !!KS.mode || !!PILOT.d || !!MECHA_P.me; }
 function startReload() { PL.ent.busy = busy(); ctlStartReload(PL.ent); }
 function switchWeapon(i) {
   if (PL.knifeT > 0 || PL.nadeState || !PL.ent.alive || KS.mode) return;
@@ -140,12 +141,13 @@ const KNIFE_HOLD = 0.3;
 function knifeButton(down, key) {
   if (down) {
     if (PL.knifeBtn) return;
-    const hit = PL.knifeOut || !!knifePick();
-    if (hit) knife();
-    PL.knifeBtn = { t: 0, hit, eq: false, key: !!key }; // eq : le couteau a été sorti par cet appui ; key : appui au clavier (KEYS.KeyF dit s'il dure)
+    const sv = survOn() && !PL.knifeOut; // (survie, couteau rangé : l'appui bref est la bourrade, 07ga-corps-a-corps.js)
+    const hit = sv ? survMeleePress() : PL.knifeOut || !!knifePick();
+    if (hit && !sv) knife();
+    PL.knifeBtn = { t: 0, hit, eq: false, key: !!key, sv }; // eq : le couteau a été sorti par cet appui ; key : appui au clavier (KEYS.KeyF dit s'il dure)
   } else {
     const b = PL.knifeBtn; PL.knifeBtn = null;
-    if (b && !b.hit && !b.eq) knife();
+    if (b && !b.hit && !b.eq) { if (b.sv) survShove(); else knife(); }
   }
 }
 function knifeButtonTick(dt) {
@@ -386,7 +388,7 @@ function updatePlayer(dt, now) {
     }
     if (!PL.knifeHit && PL.knifeT < KNIFE_DUR * (1 - KNIFE_HIT)) {
       PL.knifeHit = true;
-      if (T && T.alive && T.pos.distanceTo(e.pos) < 2.2) { sfxMelee(); bloodFx(entChest(T, new V3()), camFwd(new V3()), false); kcEvent('melee', { sid: e.kcI, p: entChest(T, new V3()), dir: camFwd(new V3()) }); T.lastForce = { dir: camFwd(new V3()), mag: 6, lift: 1.4, part: 'body' }; applyDamage(T, 200, e, _t('Couteau'), false, camFwd(new V3())); PL.vpY += 1.5; }
+      if (T && T.alive && T.pos.distanceTo(e.pos) < 2.2) { sfxMelee(); bloodFx(entChest(T, new V3()), camFwd(new V3()), false); kcEvent('melee', { sid: e.kcI, p: entChest(T, new V3()), dir: camFwd(new V3()) }); T.lastForce = { dir: camFwd(new V3()), mag: 6, lift: 1.4, part: 'body' }; if (T.isZombie) knifeStabZombie(T, e); else applyDamage(T, 200, e, _t('Couteau'), false, camFwd(new V3())); PL.vpY += 1.5; }
     }
     if (PL.knifeT <= 0) { VM.lowerTarget = PL.knifeOut ? 1 : 0; PL.knifeTarget = null; }
   }
@@ -415,7 +417,7 @@ function updatePlayer(dt, now) {
     }
   }
   // couteau en main : le clic donne des coups (tant qu'il est tenu, un coup après l'autre) à la place des tirs ; la main sort et rentre avec knifeHold
-  knifeButtonTick(dt);
+  knifeButtonTick(dt); survShoveTick(dt);
   if (PL.knifeOut) { if ((PL.queued || PL.held) && !hold) knife(); PL.queued = false; }
   PL.knifeHold = damp(PL.knifeHold, PL.knifeOut && !PL.nadeState && !KS.mode && !(PL.knifeT > 0 && !PL.knifeNew) ? 1 : 0, PL.knifeOut ? 8 : 12, dt); // la sortie se voit (0,3 s), le rangement est plus vif
   // arme : même contrôleur que les bots

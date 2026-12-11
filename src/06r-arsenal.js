@@ -124,6 +124,8 @@ function arsLocalXp(result) {
   if (dur < 30 || (typeof ACCT !== 'undefined' && ACCT.user)) return;
   const k = me.kills, h = Math.min(PL.hsKills || 0, k), l0 = playerLevel();
   let xp = k * 50 + h * 15 + me.assists * 20 + Math.floor(dur / 60) * 20 + 100 + (result === 'win' ? 150 : result === 'draw' ? 50 : 0);
+  // les morts abattus en survie (09ib-survie-score.js) : 25 chacun, la moitié d'une élimination (l'XP des armes n'en compte qu'un sur deux)
+  xp += (me.zKills | 0) * 25;
   if (!MATCH.online) xp *= 0.5;
   xp = Math.min(2500, Math.round(xp)); ARS.px += xp; arsSaveSoon();
   const l1 = playerLevel();

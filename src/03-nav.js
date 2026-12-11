@@ -294,9 +294,10 @@ function heapPop() {
 }
 /* sid : nœud de départ imposé (le plus proche qu'on rejoint en ligne droite), à défaut le plus proche tout court.
    soft (Breachline, survie) : les nœuds fermés (navGated) ne sont plus interdits mais coûtent soft(id) (négatif : interdit) ; le chemin passe alors
-   par ce qu'il faudrait abattre (barricade, meuble) et son premier point fermé porte .soft (NAV.softId : son nœud) */
-function findPath(from, to, sid = -1, soft = null) {
-  const s = sid >= 0 ? sid : navNode(from.x, from.y, from.z), e = navNode(to.x, to.y, to.z);
+   par ce qu'il faudrait abattre (barricade, meuble) et son premier point fermé porte .soft (NAV.softId : son nœud).
+   eid : nœud d'arrivée imposé (les morts : le plus proche du but qui le rejoint en ligne droite, zombieGoal), à défaut le plus proche tout court */
+function findPath(from, to, sid = -1, soft = null, eid = -1) {
+  const s = sid >= 0 ? sid : navNode(from.x, from.y, from.z), e = eid >= 0 ? eid : navNode(to.x, to.y, to.z);
   if (s < 0 || e < 0) return null;
   const gen = ++NAV.gen, g = NAV.g, f = NAV.f, fr = NAV.from, st = NAV.stamp, cl = NAV.closed, kd = NAV.kind;
   const ex = NAV.nx[e], ey = NAV.ny[e], ez = NAV.nz[e];

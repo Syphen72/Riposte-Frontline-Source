@@ -16,6 +16,7 @@ const HERB_LAYOUT = {
   schef: ['A', 5, 2, 1, 1], bird: ['A', 6, 2, 1, 1], orchidW: ['A', 7, 2, 1, 1], orchidP: ['A', 5, 3, 1, 1], orchidY: ['A', 6, 3, 1, 1], hibiscus: ['A', 7, 3, 1, 1],
   liana: ['A', 0, 4, 2, 2], calathea: ['A', 2, 4, 2, 2], papyrus: ['A', 4, 4, 2, 2], lily: ['A', 6, 4, 2, 2], bromel: ['A', 0, 6, 1, 1], heliconia: ['A', 1, 6, 1, 1],
   fernC: ['A', 2, 6, 1, 2], strap: ['A', 3, 6, 2, 1], trail: ['A', 3, 7, 2, 1], arum: ['A', 5, 6, 1, 1], anthurium: ['A', 6, 6, 1, 1],
+  cornDry: ['A', 7, 6, 1, 2],
   // atlas B
   oak: ['B', 0, 0, 2, 2], linden: ['B', 2, 0, 2, 2], maple: ['B', 4, 0, 2, 2], ginkgo: ['B', 6, 0, 2, 2],
   cherry: ['B', 0, 2, 2, 2], cherryW: ['B', 2, 2, 2, 2], cedar: ['B', 4, 2, 2, 2], willow: ['B', 6, 2, 2, 2],
@@ -386,6 +387,41 @@ function herbierDrawA(g, R) {
       g.save(); g.translate(x, y); g.rotate(a); hbHeartPath(g, 0, -4, 52, 0.7); const gr = g.createRadialGradient(-6, -10, 2, 0, 0, 40); gr.addColorStop(0, hbHsl(4, 90, 56)); gr.addColorStop(1, hbHsl(0, 92, 34)); g.fillStyle = gr; g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(80,0,0,0.5)'; g.stroke();
       g.fillStyle = hbHsl(52, 95, 74); g.beginPath(); g.ellipse(0, 2, 3, 14, 0, 0, TAU); g.fill(); g.restore();
     }
+  });
+  // maïs sec sur pied (la ferme, 02yoa-ferme-kit.js : PF.frmCorn) : tige à nœuds, longues feuilles en lanière qui montent puis retombent, déchirées
+  // au bout, un épi dans ses spathes et la panicule au sommet ; paille claire, le décor la nuance. Son propre tirage : les cases d'avant ne
+  // bougent pas
+  hbCell(g, 'cornDry', (W, H) => {
+    const Q = rngOf(7171), top = 34, sway = 6, X = (y) => 128 + sway * Math.pow(1 - (y - top) / (H - top), 2) * -1 + sway * 0.5;
+    const strap = (x, y, dir, L, w, droop, c0, c1) => {
+      const ex = x + dir * L * 0.8, ey = y - L * (0.28 - droop * 0.9), cx = x + dir * L * 0.36, cy = y - L * 0.48;
+      g.fillStyle = c0; g.beginPath(); g.moveTo(x, y - w);
+      g.quadraticCurveTo(cx + dir * w * 0.4, cy - w * 0.9, ex, ey); g.quadraticCurveTo(cx - dir * w * 0.4, cy + w * 1.3, x, y + w * 0.7); g.closePath(); g.fill();
+      g.strokeStyle = c1; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(cx, cy + w * 0.25, ex, ey); g.stroke();
+      if (Q() < 0.5) { g.strokeStyle = hbHsl(34, 30, 34); g.lineWidth = 1; g.beginPath(); g.moveTo(ex - dir * 8, ey - 3); g.lineTo(ex + dir * 3, ey + 9); g.stroke(); } // bout déchiré
+    };
+    // feuilles du bas, derrière la tige, plus sèches
+    for (let y = H - 60, k = 0; y > 150; y -= 40 + Q() * 12, k++) {
+      const dir = k % 2 ? 1 : -1, L = 96 + Q() * 46, w = 9 + Q() * 4, dry = y > H * 0.6;
+      strap(X(y), y, dir, L, w, dry ? 0.55 + Q() * 0.45 : 0.15 + Q() * 0.4, hbHsl(36 + Q() * 12, dry ? 26 : 38, dry ? 40 + Q() * 12 : 50 + Q() * 12), hbHsl(32, 34, 30));
+    }
+    // tige : du pied à la panicule, nœuds plus sombres
+    g.strokeStyle = hbHsl(40, 34, 48); g.lineCap = 'round';
+    for (let y = H - 2; y > top; y -= 8) { g.lineWidth = lerp(3, 8, (y - top) / (H - top)); g.beginPath(); g.moveTo(X(y), y); g.lineTo(X(y - 8), y - 8); g.stroke(); }
+    for (let y = H - 50; y > top + 40; y -= 44) { g.strokeStyle = hbHsl(36, 30, 34); g.lineWidth = 2; g.beginPath(); g.moveTo(X(y) - 5, y); g.lineTo(X(y) + 5, y); g.stroke(); }
+    // épi dans ses spathes, penché contre la tige, et sa soie
+    { const ey = H * 0.5, ex = X(ey) + 10; g.save(); g.translate(ex, ey); g.rotate(0.38);
+      g.fillStyle = hbHsl(44, 28, 62); g.beginPath(); g.ellipse(0, -30, 12, 38, 0, 0, TAU); g.fill();
+      g.strokeStyle = hbHsl(40, 26, 46); g.lineWidth = 1; for (const dx of [-6, 0, 6]) { g.beginPath(); g.moveTo(dx * 0.6, 4); g.quadraticCurveTo(dx, -30, dx * 0.3, -66); g.stroke(); }
+      g.strokeStyle = hbHsl(24, 46, 34); g.lineWidth = 1.2; for (let i = 0; i < 7; i++) { g.beginPath(); g.moveTo(0, -66); g.lineTo((Q() - 0.5) * 16, -84 - Q() * 10); g.stroke(); }
+      g.restore(); }
+    // feuilles du haut, devant
+    for (let y = H * 0.56, k = 1; y > top + 40; y -= 34 + Q() * 10, k++) {
+      const dir = k % 2 ? 1 : -1, L = 88 + Q() * 40, w = 8 + Q() * 3;
+      strap(X(y), y, dir, L, w, 0.05 + Q() * 0.35, hbHsl(40 + Q() * 10, 42, 54 + Q() * 12), hbHsl(34, 36, 34));
+    }
+    // panicule : rameaux fins qui partent en gerbe
+    for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 1.6, L = 26 + Q() * 22; hbStem(g, [[X(top + 8), top + 8], [X(top) + Math.sin(a) * L * 0.5, top - L * 0.3], [X(top) + Math.sin(a) * L, top + 6 - Math.cos(a) * L * 0.6]], 1.6, hbHsl(42, 44, 60)); }
   });
 }
 

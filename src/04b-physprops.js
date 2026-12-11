@@ -132,7 +132,7 @@ function propsReset() {
   PHYS.awake.length = 0; PHYS.slept.length = 0;
   for (const c of PHYS.pcols) if (c.o) { c.x0 = c.o[0]; c.x1 = c.o[1]; c.y0 = c.o[2]; c.y1 = c.o[3]; c.z0 = c.o[4]; c.z1 = c.o[5]; }
   for (const b of PHYS.bodies) {
-    b.vel.set(0, 0, 0); b.w.set(0, 0, 0); b.hp = b.boom ? b.boom.hp : b.d.hp; b.lit = 0; b.shock = 0; b.still = 0; b.sndT = 0; b.inSlept = false;
+    b.vel.set(0, 0, 0); b.w.set(0, 0, 0); b.hp = b.boom ? b.boom.hp : b.d.hp; b.lit = 0; b.lastBy = null; b.shock = 0; b.still = 0; b.sndT = 0; b.inSlept = false;
     if (b.pooled) { b.state = 0; b.setScale(1); b.q.set(0, 0, 0, 1); propRot(b); b.p.set(0, 0, 0); }
     else {
       const o = b.origin; b.state = 1; b.q.setFromEuler(_peul.set(o.rx, o.ry, o.rz, 'YXZ')); propRot(b);
@@ -571,6 +571,9 @@ function propPush(b, P, jx, jy, jz) {
 function propShot(b, P, dir, dmg, by) {
   const d = b.d; if (b.state === 0) return;
   const rest = b.state === 1;
+  // (6.4.0) un baril, une bouteille : le dernier joueur qui l'a touché, même d'un coup qu'il encaisse (crédité si le décor le fait sauter,
+  // 04c-degats.js)
+  if (b.boom) dmgNoteBy(b, by);
   // un corps au repos qui résiste (sac de sable d'un mur, caisse d'une pile) encaisse les premiers coups sans bouger
   if (rest && d.hold) {
     b.shock += dmg;
@@ -613,6 +616,7 @@ function propBlast(p, radius, maxDmg, by) {
     const hh = rayWorld(p.x, p.y + 0.3, p.z, ex / el, ey / el, ez / el, tt, 2);
     if (hh && hh.t < tt - 0.1 - clamp(b.p.y - b.rad, 0.15, 1.1)) continue;
     const f = Math.pow(1 - dist / reach, 0.8), L = dist || 1;
+    if (b.boom) dmgNoteBy(b, by);
     // un corps au repos qui résiste (mur de sacs, pile de caisses) ne cède qu'à un souffle assez fort, ou à des souffles répétés
     if (b.state === 1 && b.d.hold) { b.shock += maxDmg * f; if (b.shock < b.d.hold) continue; }
     if (!propWake(b, true)) continue;

@@ -133,7 +133,8 @@ function dogPathTo(u, g, speed, stopAt, out) {
   const dx = tx - u.pos.x, dz = tz - u.pos.z, l = Math.hypot(dx, dz) || 1, v = speed * clamp((d - stopAt) / 1.5, 0.35, 1);
   return out.set((dx / l) * v, 0, (dz / l) * v);
 }
-function dogCanSee(u, e, eye) { return e.alive && !e.inMecha && e !== u.owner && !allied(e, u.owner) && e.pos.distanceTo(u.pos) < DOG.range && !smokeBlocks(eye, entChest(e, _dgY)) && (lineClear(eye, entChest(e, _dgY)) || lineClear(eye, entHead(e, _dgY))); }
+// le maïs debout cache comme la fumée (cornBlocks, 09ib-survie-mais.js ; faux sur les cartes sans maïs)
+function dogCanSee(u, e, eye) { return e.alive && !e.zSleep && !e.inMecha && e !== u.owner && !allied(e, u.owner) && e.pos.distanceTo(u.pos) < DOG.range && !smokeBlocks(eye, entChest(e, _dgY)) && !cornBlocks(eye, entChest(e, _dgY)) && (lineClear(eye, entChest(e, _dgY)) || lineClear(eye, entHead(e, _dgY))); }
 function dogTick(u, dt) {
   if (u.state === 'dying') { dogDying(u, dt); return; }
   u.pathT -= dt;

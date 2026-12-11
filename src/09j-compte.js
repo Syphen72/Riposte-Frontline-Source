@@ -414,6 +414,8 @@ async function acctMatchEnd(result, show) {
   const r = await acctApi('match-end', { token: m.token, summary: {
     map: m.map, mode: m.mode || 'tdm', result, online: m.online, duration: dur, kills: me.kills, deaths: me.deaths, assists: me.assists,
     headshots: Math.min(PL.hsKills || 0, me.kills), shots: PL.shots, hits: Math.min(PL.hits, PL.shots), score: Math.max(0, me.score | 0), streak: Math.min(PL.bestStreak || 0, me.kills),
+    // survie : les morts abattus, à part (kills reste le nombre de joueurs éliminés ; un résumé d'un autre mode n'a pas ce champ)
+    ...(m.mode === 'zombie' ? { zKills: Math.max(0, me.zKills | 0) } : {}),
   } });
   if (!r.ok || !r.data) return;
   ACCT.level = r.data.level; ACCT.stats = r.data.stats; ACCT.recent = r.data.recent; acctChanged();

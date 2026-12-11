@@ -128,8 +128,8 @@ function grassTemplates() {
 /* Masque des cases (25 cm) où l'herbe peut pousser : sol au niveau 0 (îles flottantes : le dessus des îles seulement, pas les ponts),
    sans obstacle posé (boîte de collision qui monte au-dessus du sol), ni rampe, ni eau (mer, bassins), ni sous un toit (volume
    d'occlusion opaque à moins de 6 m : les intérieurs) */
-function grassMask() {
-  const r = 4, x0 = MAP.x0, z0 = MAP.z0, W = Math.ceil((MAP.x1 - MAP.x0) * r), H = Math.ceil((MAP.z1 - MAP.z0) * r), m = new Uint8Array(W * H).fill(VOID.on ? 0 : 1);
+function grassMask(P = 0) {
+  const r = 4, x0 = MAP.x0 - P, z0 = MAP.z0 - P, W = Math.ceil((MAP.x1 - MAP.x0 + 2 * P) * r), H = Math.ceil((MAP.z1 - MAP.z0 + 2 * P) * r), m = new Uint8Array(W * H).fill(VOID.on ? 0 : 1);
   const fill = (ax, bx, az, bz, v) => {
     const i0 = Math.max(0, Math.floor((ax - x0) * r)), i1 = Math.min(W - 1, Math.ceil((bx - x0) * r) - 1), j0 = Math.max(0, Math.floor((az - z0) * r)), j1 = Math.min(H - 1, Math.ceil((bz - z0) * r) - 1);
     for (let j = j0; j <= j1; j++) m.fill(v, j * W + i0, j * W + i1 + 1);
@@ -145,11 +145,12 @@ function grassMask() {
 /* Construit le gazon de la carte (après le décor et l'index des collisions) */
 function grassBuild(G) {
   if (!G || GFX_SAFE || ULTRA) return;
-  const t0 = performance.now(), ok = grassMask(), R = rngOf(G.seed || 5150), S = GRASS.size, step = 1 / Math.sqrt(G.dens || GRASS.dens), n1 = Math.round(S / step);
+  // G.pad : l'herbe déborde des bornes de tant de mètres (sous le premier rang d'arbres ; G.density décide de son éclaircie)
+  const P = G.pad || 0, t0 = performance.now(), ok = grassMask(P), R = rngOf(G.seed || 5150), S = GRASS.size, step = 1 / Math.sqrt(G.dens || GRASS.dens), n1 = Math.round(S / step);
   grassTemplates(); GRASS.mat = grassMaterial(); GRASS.width = G.width || 0.012;
   GRASS.root = new THREE.Group(); GRASS.root.name = 'gazon'; GRASS.root.matrixAutoUpdate = false; GRASS.root.visible = false; MAPL.root.add(GRASS.root);
   let total = 0;
-  for (let cz = Math.floor(MAP.z0 / S); cz * S < MAP.z1; cz++) for (let cx = Math.floor(MAP.x0 / S); cx * S < MAP.x1; cx++) {
+  for (let cz = Math.floor((MAP.z0 - P) / S); cz * S < MAP.z1 + P; cz++) for (let cx = Math.floor((MAP.x0 - P) / S); cx * S < MAP.x1 + P; cx++) {
     const x0 = cx * S, z0 = cz * S, b = [];
     for (let j = 0; j < n1; j++) for (let i = 0; i < n1; i++) {
       const x = x0 + (i + R()) * step, z = z0 + (j + R()) * step;

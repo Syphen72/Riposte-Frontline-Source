@@ -1,5 +1,133 @@
 [
   {
+    "version": "6.4.0",
+    "date": "2026-12-10",
+    "title": "Survie : nuits de siège",
+    "title_en": "Survival: siege nights",
+    "changes": [
+      {
+        "t": "new",
+        "x": "Les cartes de la nuit. Toutes les trois vagues, une carte est tirée et annoncée à l'avance. À Holloway, la Brume épaissit le brouillard et les morts n'y voient qu'à 12 mètres, la Moisson en fait sortir la plupart du maïs, beaucoup en rampant, la Battue fait de la vague une seule meute de coureurs, et les Épouvantails attachent des dormeurs aux croix. À Halcyon, la Coupure fait tomber le courant, les Soldes lèvent tous les rideaux des boutiques, et les Vitrines cachent des dormeurs parmi les mannequins. Un dormeur se réveille si on s'approche, si on le fixe, si on fait du bruit ou si on le touche, et tous se réveillent quand le courant revient ou quand tombe le dernier mort éveillé.",
+        "x_en": "Night cards. Every third wave draws a card, announced beforehand. On Holloway, Fog thickens the mist and the dead only see 12 meters ahead, Harvest brings most of them out of the corn, many crawling, Hunt makes the wave a single pack of runners, and Scarecrows ties sleepers to the crosses. On Halcyon, Power cut kills the power, Sale rolls up every shop shutter, and Shop windows hides sleepers among the mannequins. Sleepers wake if you come close, stare, make noise or hit them, and all wake when the power returns or the last awake zombie falls."
+      },
+      {
+        "t": "new",
+        "x": "Les nuits nommées. Toutes les cinq vagues arrive une élite, une brute plus grande avec sa barre de vie. À Holloway, une balle dans la lanterne du vieux Holloway et il s'embrase pour de bon, plus rapide mais plus facile à blesser, et enflamme les morts et les barils rouges qu'il touche. Il s'en prend à la fenêtre ou à la porte la plus faible de votre bâtiment et en arrache planches et tôles deux fois plus vite. À Halcyon, le responsable de permanence ouvre les rideaux et les portes qui ne sont pas barricadés. La clé de l'élite ouvre l'armoire à fusils de l'étage ou le coffre de Lumière, avec pour chaque survivant une tourelle, le plein de munitions, une grenade et 500 points.",
+        "x_en": "Named nights. Every fifth wave brings an elite, a bigger brute with a health bar. On Holloway, shoot Old Holloway's lantern and he burns for good, faster but easier to hurt, setting fire to the dead and red drums he touches. He goes for your weakest window or door and tears it open twice as fast. On Halcyon, the Duty Manager opens shutters and doors that are not barricaded. The elite's key opens the gun cabinet upstairs or the Lumière safe, with a turret, full ammo, a grenade and 500 points for each survivor."
+      },
+      {
+        "t": "new",
+        "x": "Des points à dépenser. À Halcyon, les caisses des comptoirs vendent trois armes, de l'adrénaline pour se relever seul, une boisson énergisante, une veste matelassée contre les morsures et la vidéosurveillance, qui montre les morts sur la carte de toute l'équipe jusqu'à la fin de la vague. Accroupi, on vole au lieu d'acheter, mais les portiques antivol hurlent et attirent les morts, et un vol pendant la préparation en amène trois de plus à la vague suivante. À Holloway, la radio de la cuisine propose trois objets à chaque préparation, dont deux à commander, parachutés dans les champs 20 à 30 secondes plus tard.",
+        "x_en": "Points to spend. On Halcyon, tills on the counters sell three guns, adrenaline to get back up on your own, an energy drink, a padded jacket against bites and the CCTV, which shows the dead on everyone's map until the wave ends. Crouch to steal instead, but the anti-theft gates wail and draw the dead, and stealing during the preparation brings three more dead next wave. On Holloway, the kitchen radio offers three items each preparation, two of which you can order, parachuted into the fields 20 to 30 seconds later."
+      },
+      {
+        "t": "new",
+        "x": "De retour au combat. Les survivants morts reviennent maintenant dès que la vague est tenue, à temps pour rebarricader. Pendant la préparation, quand tous les survivants debout ont voté à la cloche de la ferme ou à la sono de la galerie, la vague arrive plus tôt et chaque votant gagne 10 points par seconde de préparation en moins. Quand un seul survivant reste debout, ou en solo la première fois que la santé passe sous 25 dans une vague, un dernier carré de 45 secondes au plus adoucit les morsures, fait réparer et relever plus vite et double les points.",
+        "x_en": "Back in the fight. Survivors who died now come back as soon as the wave is held, in time to rebuild. During the preparation, once everyone standing has voted at the farm bell or the mall PA, the wave starts early and each voter earns 10 points per second cut. When only one survivor is left standing, or in solo the first time your health drops below 25 in a wave, a last stand of up to 45 seconds softens bites, speeds up repairs and revives and doubles points."
+      },
+      {
+        "t": "new",
+        "x": "On les entend venir. Les morts les plus proches font maintenant des pas qui sonnent selon le terrain. Les brutes font trembler la vue, les rampants raclent le sol et les coureurs hurlent quand ils choisissent leur proie. Un coup qui se prépare dans votre dos s'affiche en arc orange, avec un souffle coupé. Un bourdon sourd, lié au volume de la musique, monte quand davantage de morts chassent autour de vous. À Holloway, les grillons et les grenouilles se taisent quand un mort approche. Halcyon perd ses chants d'oiseaux. La galerie ronronne, sa fontaine coule, ses néons grésillent quand il y a du courant et sa sono joue un carillon déformé.",
+        "x_en": "Hear them coming. The nearest dead now make footsteps that match the ground. Brutes shake the view, crawlers scrape along and runners howl when they pick their prey. A blow winding up behind you flashes an amber arc, with a gasp. A low drone, tied to the music volume, rises as more of the dead hunt nearby. On Holloway, the crickets and frogs fall silent when one of the dead comes close. Halcyon loses its birdsong. The mall hums, its fountain splashes, its lights buzz with the power on and its PA plays a warped chime."
+      },
+      {
+        "t": "new",
+        "x": "Le corps-à-corps. Chaque mort arme son coup avant de frapper, et le coup manque si vous sortez de portée. Seuls quelques-uns frappent à la fois, et les autres se pressent à deux mètres en attendant leur tour. Ceux qui marchent peuvent vous agripper et vous ralentir, ceux qui courent bondissent et s'étalent s'ils vous ratent, et les brutes balaient tout ce qui est devant elles. Assez de dégâts font chanceler n'importe quel mort, ce qui annule son coup et lui fait lâcher prise. Une brute chancelle au plus une fois toutes les deux secondes et demie.",
+        "x_en": "Close quarters. Every zombie winds up before it strikes, and the blow misses if you get out of reach. Only a few strike at once, and the others crowd a couple of meters back and wait their turn. Shamblers can grab and slow you, runners lunge and sprawl when they miss, and brutes slam everything in front of them. Enough damage staggers any zombie, which cancels its blow and makes it let go. A brute staggers at most once every two and a half seconds."
+      },
+      {
+        "t": "new",
+        "x": "La bourrade et le couteau. En survie, un appui bref sur le bouton du couteau repousse les morts, par-dessus une rambarde, dans le puits de la ferme ou hors de la fenêtre qu'ils enjambent. Sur un mort qui chancelle ou qui vous tourne le dos, le même appui le poignarde aussitôt, à pleins dégâts. De face, le couteau blesse maintenant bien moins les morts qu'avant, mais il les déséquilibre. Un mort tué par une chute rapporte 50 points de plus.",
+        "x_en": "Shove and knife. In survival a quick press of the knife button shoves the dead back, over a railing, into the farm well or out of the window they are climbing through. On a staggered zombie, or one with its back to you, the same press stabs it at once for full damage. From the front the knife now does much less damage to the dead than before, but it knocks them off balance. A zombie killed by a fall is worth 50 extra points."
+      },
+      {
+        "t": "new",
+        "x": "Le maïs vous cache, et eux aussi. Les morts ne vous voient pas à travers le maïs debout et ne vous sentent que de près, mais ils vous entendent y courir, et vous entendez les tiges froisser quand ils approchent. En marchant, on reste silencieux. Les compagnons, la tourelle, le chien robot et l'aide à la visée n'y voient pas non plus, mais les balles le traversent. Le maïs et l'herbe s'écartent au passage de chacun, et les tirs et les explosions les couchent.",
+        "x_en": "Corn hides you, and them. The dead cannot see you through standing corn and only smell you up close, but they hear you run through it, and you hear the stalks rustle as they come. Walk and you stay silent. Companions, the turret, the robot dog and aim assist cannot see through it either, but bullets go through. Corn and grass part around anyone who moves through them, and shots and blasts flatten them."
+      },
+      {
+        "t": "new",
+        "x": "Le décor se défend. Les barils et les voitures qui sautent sans qu'un survivant les fasse exploser, crevés par un mort ou par une autre explosion, blessent maintenant les morts comme les vivants, et l'élimination revient au dernier survivant qui les a touchés. Une alarme de voiture attire les morts. Sonnez la cloche de la ferme, où les morts piétinent autour d'un baril de carburant rouge, ou lancez un appel à la sono de la galerie, au poste de sécurité de l'étage, pour attirer la horde ailleurs un moment.",
+        "x_en": "The world fights back. Barrels and cars that blow up with no survivor behind them, burst by the dead or by another explosion, now hurt the dead and the living alike, and the kill goes to the last survivor who hit them. A car alarm draws the dead. Ring the farm bell, where the dead mill around a red fuel drum, or call over the mall PA in the security office upstairs, to pull the horde away for a while."
+      },
+      {
+        "t": "improved",
+        "x": "Des parties qui comptent. Dépenser des points ne fait plus baisser votre score. La meilleure vague et le meilleur score sont gardés sur cet appareil pour chaque carte, difficulté et nombre de vagues à tenir, à part en solo et en équipe, et l'écran de fin annonce les nouveaux records. Les éliminations rapprochées rapportent des bonus d'enchaînement, et les morts abattus comptent au tableau des scores et font gagner de l'expérience aux armes, et au joueur dans les parties sans compte. Le tableau des scores ne montre plus que les survivants, sans les bots qui ne jouaient pas.",
+        "x_en": "Runs that count. Spending points no longer lowers your score. The best wave and best score are kept on this device for each map, difficulty and number of waves to hold, separately for solo and team games, and the end screen announces new records. Quick kills in a row earn chain bonuses, and zombie kills count on the scoreboard and give weapon XP, plus player XP in games without an account. The scoreboard now lists only the survivors, without the bots that were not playing."
+      },
+      {
+        "t": "improved",
+        "x": "En équipe. Les invités voient maintenant les annonces de vague, de horde, de groupe électrogène, de largage et de fuite, les hurlements qui en appellent d'autres, les murs et les portes qui cèdent, le tout dans leur langue, comme leurs messages de ramassage. Chaque classe a une spécialité, affichée dans le panneau de l'équipe. Le Nettoyeur est médecin et relève plus vite, la Brèche est ingénieur et répare et avance les objectifs plus vite. Les grenades incapacitantes aveuglent et étourdissent les morts.",
+        "x_en": "Playing together. Guests now see the wave, horde, generator, supply drop and escape banners, the screams that bring more of the dead, and walls and doors giving way, all in their own language, like their pickup messages. Each class has a specialty shown in the team panel. The Cleaner is a medic and revives faster, and the Breacher is an engineer and repairs and works objectives faster. Flashbangs blind and stagger the dead."
+      },
+      {
+        "t": "improved",
+        "x": "Holloway la nuit. La ferme se dresse maintenant au milieu d'un bois profond, avec des arbres morts, des fougères et des troncs couchés, sous un ciel étoilé, avec une brume basse au ras du sol. La cheminée fume et des lucioles clignotent au-dessus des champs. On y entend la campagne la nuit, le vent, les corbeaux et les charpentes qui craquent, au lieu d'un parc en plein jour.",
+        "x_en": "Holloway at night. The farm now stands in deep woods with dead trees, ferns and fallen logs, under a starry sky with a low mist along the ground. Smoke rises from the chimney and fireflies blink over the fields. It sounds like the countryside at night, with wind, crows and creaking timbers, instead of a park by day."
+      },
+      {
+        "t": "new",
+        "x": "Du nouveau autour de la ferme. Un champ de maïs sec plus haut qu'un homme, traversé d'un sentier piétiné et gardé par un épouvantail, un champ moissonné et ses balles rondes pour se mettre à couvert, un silo à grain, une éolienne de pompage et son abreuvoir, un vieux tracteur dans la grange, un poulailler dont l'enclos est resté ouvert, un portail et une boîte aux lettres au départ du chemin, une voiture abandonnée à la lisière du bois, et HELP peint sur le toit de la grange. Le puits est maintenant creux, avec son eau sombre, son treuil et son seau, et des ornières et des flaques marquent le chemin et la cour.",
+        "x_en": "New around the farm. A field of dry corn taller than a man, with a trampled trail and a scarecrow, a harvested field with round hay bales to hide behind, a grain silo, a windpump and its trough, an old tractor in the barn, a chicken coop with its run left open, a gate and mailbox where the road starts, an abandoned car at the edge of the woods, and HELP painted on the barn roof. The well is now hollow, with dark water, a winch and a bucket, and ruts and puddles mark the road and the yard."
+      },
+      {
+        "t": "improved",
+        "x": "La maison de la ferme est mieux meublée. Un plancher et des carreaux dans la cuisine au lieu du gravier de la cour, des murs enduits, une cuisinière émaillée, un évier sur meuble, de vrais lits, des cadres, des tapis et des lampes. Les bibliothèques sont des étagères ouvertes pleines de livres, et les meubles font face à la pièce au lieu de lui montrer leur dos, à Halcyon aussi. La grange montre sa charpente, avec des lampes de chantier et des stalles.",
+        "x_en": "The farmhouse is better furnished. Floorboards and kitchen tiles instead of the yard gravel, plastered walls, an enamel stove, a sink unit, real beds, picture frames, rugs and lamps. Bookcases are open shelves full of books, and furniture faces the room instead of showing its back, on Halcyon too. The barn shows its roof framing, with work lamps and stalls."
+      },
+      {
+        "t": "improved",
+        "x": "Halcyon la nuit. Un ciel étoilé et un brouillard plus léger sur le parking, une fontaine au bassin éclairé, un hall d'entrée aménagé, des chariots en grillage, une voiture de police dont le gyrophare tourne même quand le courant est coupé, une haie tout autour du terrain, trouée là où passent les morts, et un barrage de police, des conteneurs et des épaves autour du bâtiment.",
+        "x_en": "Halcyon at night. A starry sky and thinner fog over the parking lot, a fountain with a lit basin, a furnished entrance hall, wire shopping carts, a police car whose light bar keeps flashing when the power is cut, a hedge all around the grounds with gaps where the dead come through, and a police checkpoint, containers and wrecks around the building."
+      },
+      {
+        "t": "improved",
+        "x": "À la ferme, les hordes sortent maintenant du bois, remontent le chemin, traversent le maïs et les chaumes, et les largages tombent à découvert, jamais dans le maïs ni dans le bois. Les caisses de ravitaillement se posent sur un sol plat et dégagé, jamais sur une voiture, une clôture, une botte de foin ou un meuble, et à l'écart des objectifs et des caisses de munitions. À Halcyon, les largages arrivent maintenant même quand toutes les entrées extérieures sont fermées. Avant, il n'en venait aucun. Les hordes, les murs qui cèdent et les pannes de courant arrivent maintenant à 40 secondes d'écart au moins.",
+        "x_en": "On the farm, hordes now come out of the woods, up the road, through the corn and across the stubble, and supply drops land in the open, never in the corn or in the woods. Supply crates land on clear, flat ground, never on a car, a fence, a hay bale or furniture, and away from objectives and ammo crates. On Halcyon, supply drops now come even when every outside entrance is shut. Before, none did. Hordes, collapsing walls and power failures now come at least 40 seconds apart."
+      },
+      {
+        "t": "fixed",
+        "x": "À la ferme, les arbres ne poussent plus à travers la grange ni au milieu du chemin, et le ciel ne se voit plus par les pignons de la grange et de l'appentis. Le groupe électrogène ne s'enfonce plus dans l'escalier du fenil, le fenil a un vrai garde-corps, les marches de la véranda sont dans l'axe de la porte, le lampadaire de la cour s'allume et le bruit des pas suit le sol. Le 4x4 qu'il faut réparer pour fuir ne peut plus être détruit par les balles perdues, et les messages l'appellent un 4x4 et non plus un pick-up.",
+        "x_en": "On the farm, trees no longer grow through the barn or stand on the road, and the sky no longer shows through the barn and shed gables. The generator no longer sinks into the hayloft stairs, the hayloft has a real railing, the porch steps line up with the door, the yard lamp lights up and footsteps match the floor. The 4x4 you repair to escape can no longer be wrecked by stray fire, and the messages call it a 4x4 instead of a pickup."
+      },
+      {
+        "t": "fixed",
+        "x": "Les enseignes flottantes d'Halcyon ont disparu. Le P du parking tient sur un poteau, l'enseigne de l'aire de restauration pend à des tiges, le totem affiche HALCYON, les suspensions pendent aux poutres des verrières, et miroirs, affiches et décors des boutiques sont accrochés aux murs. Les objets couchés ne s'enfoncent plus dans le sol, cartons et chariots ne commencent plus la partie les uns dans les autres, et les aménagements des boutiques ne bloquent plus les portes de derrière.",
+        "x_en": "Halcyon's floating signs are gone. The parking P stands on a post, the food court sign hangs from rods, the HALCYON totem shows its name, lamps hang from the skylight beams, and mirrors, posters and shop decor sit on the walls. Objects lying on their side no longer sink into the floor, boxes and carts no longer start inside each other, and shop fittings no longer block back doors."
+      },
+      {
+        "t": "fixed",
+        "x": "En survie, les lampes et les dalles lumineuses baissent maintenant avec la pièce quand le courant est coupé, et le toit de la galerie ne s'éclaire plus des lampes de l'intérieur. À Halcyon, le message de munitions basses nomme les caisses de la galerie et non plus des endroits de la ferme, les murs ne reflètent plus un ciel de jour, le plafond du dernier étage n'a plus de trous entre les verrières et le sol du passage de l'entrée ne scintille plus.",
+        "x_en": "In survival, lamps and ceiling panels now dim with the room when the power is cut, and the mall roof no longer glows from the lamps inside. On Halcyon, the low-ammo message names the mall's own crates instead of places on the farm, the walls no longer reflect a daytime sky, the top floor ceiling no longer has gaps between the skylights and the floor of the entrance passage no longer flickers."
+      },
+      {
+        "t": "fixed",
+        "x": "Les morts ne restent plus coincés au bout des clôtures basses, comme celles de la cour de la ferme. Ils font aussi le tour d'un mur ou d'une clôture au lieu de s'entasser de l'autre côté quand un vivant s'y tient collé. En ligne, un invité ne croise plus un mort qui n'existe que sur son écran, ce qui arrivait quand les corps restaient plus longtemps chez lui que chez l'hôte. \"Pousser le meuble\" ne s'affiche plus que pour le meuble que vous regardez, et ne prend plus la main sur la caisse de munitions voisine de la commode de l'étage, à la ferme.",
+        "x_en": "The dead no longer get stuck at the free ends of low fences, like those of the farm yard. They also go round a wall or fence instead of crowding its far side when someone stands right behind it. Online, a guest no longer meets a zombie that only exists on their screen, which could happen when bodies lasted longer for the guest than for the host. \"Push the furniture\" now only shows for the furniture you face, and no longer takes over from the ammo crate beside the upstairs dresser on the farm."
+      },
+      {
+        "t": "fixed",
+        "x": "Dans tous les modes, un 4x4 ou un camion fourgon qui explose blesse maintenant ce qui l'entoure. Les collisions de sa propre épave pouvaient arrêter tout le souffle. Les barils rouges et les jerricans ne paraissent plus blancs jusqu'au premier éclair de tir, ce qui durait toute la partie en mode graphique économique et sur téléphone.",
+        "x_en": "In every mode, an exploding 4x4 or box truck now hurts what is around it. The wreck's own collision could stop the whole blast. Red barrels and jerrycans no longer look white until the first muzzle flash, which in economy graphics mode and on phones lasted the whole match."
+      },
+      {
+        "t": "fixed",
+        "x": "En survie, les morts vous atteignent maintenant dans des coins qui leur étaient fermés. À la ferme, les bottes de foin ne bouchent plus un coin du fenil, le groupe électrogène ne laisse plus de fente contre le mur de la grange, et les morts vous suivent dans le passage entre l'escalier du fenil et le mur de la grange, même quand la porte de côté est clouée. À Halcyon, l'allée du fond du magasin de jouets, l'allée entre les comptoirs de la bijouterie et les allées entre les tables du disquaire leur sont ouvertes.",
+        "x_en": "In survival, the dead can now reach you in corners that were closed to them. On the farm, the hay bales no longer block off a corner of the hayloft, the generator no longer leaves a gap against the barn wall, and the dead follow you into the passage between the hayloft stairs and the barn wall, even when the side door beside it is nailed shut. On Halcyon, the back aisle of the toy shop, the aisle between the jewelry counters and the aisles between the record shop's tables are open to them."
+      },
+      {
+        "t": "fixed",
+        "x": "En survie, le tableau des scores de l'équipe ne cache plus le titre de la vague, qui indique aussi le nombre de vagues à tenir, comme Vague 3 / 10. Sur téléphone, les planches et les points ne passent plus sous les boutons du coin.",
+        "x_en": "In survival, the team score panel no longer covers the wave title, which now also shows how many waves there are to hold, as in Wave 3 / 10. On phones, the planks and points no longer sit under the corner buttons."
+      },
+      {
+        "t": "fixed",
+        "x": "En ligne, quand l'hôte part pendant une vague de survie, celle-ci ne reste plus bloquée pour tous. Le survivant qui prend la main fait sortir le reste de la vague, brutes comprises, les derniers morts viennent toujours chercher les vivants, et le largage garanti de la vague ne tombe plus une seconde fois.",
+        "x_en": "Online, when the host leaves during a survival wave, that wave no longer stalls for everyone. The survivor who takes over brings out the rest of the wave, brutes included, the last stragglers still come for the living, and the wave's guaranteed supply drop no longer falls a second time."
+      }
+    ]
+  },
+  {
     "version": "6.3.1",
     "date": "2026-11-18",
     "title": "Survie : la tourelle, la galerie",

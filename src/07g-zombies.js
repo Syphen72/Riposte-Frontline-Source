@@ -64,7 +64,10 @@ function zombieMake() {
     zk: 'shambler', zs: 'wander', zt: 0, zTgt: null, zGoal: new V3(), zPath: null, zPathI: 0, zRepT: 0, zAtkT: 0, zAtk: 0, zStag: 0, zFlinch: 0, zOb: null, zClimb: 0, zClimbT: 1.1, zClimbH: 1, zClimbA: new V3(), zClimbB: new V3(),
     zStuck: 0, zForceSoft: false, zDetour: null, zDetourT: 0, zShoveT: 0, zNearT: 0, zClimbCd: 0,
     zSpd: 1, zPh: 0, zSeed: 0, zProg: new V3(), zProgT: 0, zHeard: null, zHeardT: -99, zScream: false, zFar: false, zAnimT: 0, zNet: null, zHeadOff: false, zLimb: 0,
+    // dormeur (les cartes de nuit), élite et brûlure (les nuits nommées) : publiés aux invités par a[11] (zombieNetFlags, 07ga-corps-a-corps.js)
+    zSleep: 0, zElite: 0, zBurn: 0,
   };
+  zombieMeleeReset(z); // (élan, équilibre, poussée : 07ga-corps-a-corps.js)
   z.model = makeSoldier('zfarmer', 1, null); z.model.root.visible = false;
   entities.push(z); ZOMBIES.push(z);
   return z;
@@ -74,21 +77,27 @@ const ZWEAPON = { id: 'zombie', key: null, name: 'Morsure', cat: 'melee', fam: '
 function zombiePoolReady() { zombiePrebuild(); while (ZOMBIES.length < ZOMBIE.pool) zombieMake(); }
 /* Fin de la partie de survie : la réserve quitte la liste des entités (les autres modes ne voient jamais de morts) */
 function zombiePoolClear() {
+  // (6.4.0) l'élite, ses clés au sol, sa lanterne, les lueurs du feu quittent la scène avec les morts (09ib-survie-elite.js)
+  eliteClear();
   for (const z of ZOMBIES) { if (z.model) { z.model.rag = null; scene.remove(z.model.root); } const i = entities.indexOf(z); if (i >= 0) entities.splice(i, 1); }
   ZOMBIES.length = 0;
   entities.forEach((e, i) => { e.id = i; });
 }
 const zombiesUp = () => ZOMBIES.filter((z) => z.alive);
-/* Un mort sort de la réserve : sorte, tenue, points de vie, place et cap */
-function zombieSpawn(kind, x, z, yaw, mul = {}) {
-  const e = ZOMBIES.find((q) => q.off && q.respawnT === Infinity); if (!e) return null;
+/* Un mort sort de la réserve : sorte, tenue, points de vie, place et cap. slot : la case imposée (l'invité reprend celle que l'hôte a
+   choisie ; prendre la première libre faisait naître chez lui un mort fantôme, mené par sa propre IA, quand ses corps duraient plus que
+   ceux de l'hôte) */
+function zombieSpawn(kind, x, z, yaw, mul = {}, slot = null) {
+  const e = slot || ZOMBIES.find((q) => q.off && q.respawnT === Infinity); if (!e) return null;
   const K = ZKIND[kind] || ZKIND.shambler, R = Math.random;
   e.zk = kind; e.off = false; e.alive = true; e.health = K.hp * (mul.hp || 1); e.maxHp = e.health; e.zDmg = K.dmg * (mul.dmg || 1);
   e.zSpd = lerp(K.spd[0], K.spd[1], R()) * (mul.spd || 1); e.zPh = R(); e.zSeed = R(); e.zScream = false; e.zLimb = R() < 0.5 ? 1 : -1;
   e.pos.set(x, groundHeight(x, z, 2, 0.3), z); e.vel.set(0, 0, 0); e.vy = 0; e.yaw = yaw; e.spawnAt = MATCH.time;
   e.zs = 'wander'; e.zt = 0; e.zTgt = null; e.zPath = null; e.zRepT = R() * 0.5; e.zAtkT = 0; e.zAtk = 0; e.zStag = 0; e.zFlinch = 0; e.zOb = null; e.zClimb = 0; e.zHeard = null;
-  e.zStuck = 0; e.zForceSoft = false; e.zDetour = null; e.zDetourT = 0; e.zShoveT = 0; e.zNearT = 0; e.zClimbCd = 0;
+  e.zStuck = 0; e.zForceSoft = false; e.zDetour = null; e.zDetourT = 0; e.zShoveT = 0; e.zNearT = 0; e.zClimbCd = 0; zombieMeleeReset(e);
+  e.zSleep = 0; e.zElite = 0; e.zBurn = 0;
   e.zProg.copy(e.pos); e.zProgT = 0; e.dmgBy.clear(); e.lastForce = null; e.respawnT = 0; e.zHeadOff = false;
+  e.zBlind = 0;
   const SK = zombieSkins(kind), skin = SK[Math.floor(R() * SK.length)]; e.skin = skin; soldierLook(e.model, skin, 1);
   e.model.root.scale.setScalar(1); e.model.rag = null; e.model.sink = 0; e.model.root.visible = true; e.model.cyc = undefined;
   zombiePose(e, 0); layoutSoldier(e.model, true);
@@ -107,23 +116,28 @@ function zombieTick(e, dt, now) {
     return;
   }
   if (e.zNet) { zombieRemote(e, dt); return; }
+  // (6.4.0) un dormeur ne fait rien d'autre que guetter ce qui le réveille (07gb-dormeurs.js)
+  if (e.zSleep && zombieSleepTick(e, dt, now)) return;
   const K = ZKIND[e.zk];
   e.zt += dt; e.zAtkT -= dt; e.zStag = Math.max(0, e.zStag - dt); e.zFlinch = damp(e.zFlinch, 0, 6, dt);
+  // ébloui (zombieFlash) : une proie au-delà de l'odeur, il la perd ; il titube lentement sans compter pour coincé (zombieMove)
+  if (e.zBlind > 0) { e.zBlind = Math.max(0, e.zBlind - dt); e.zProgT = 0; e.zProg.copy(e.pos); if (e.zTgt && e.zTgt.pos.distanceTo(e.pos) >= ZOMBIE.smell) e.zTgt = null; }
   const near = zombieNearest(e);
   e.zFar = !near || near.d > ZOMBIE.far;
   zombieSense(e, near, now);
+  if (zombieMeleePre(e, dt)) { zombieAnimate(e, dt); return; } // (basculé par-dessus un garde-corps, dans un puits : 07ga-corps-a-corps.js)
   // grimpe par une fenêtre ouverte : un pas scripté de l'ancre du dehors à celle du dedans
   if (e.zClimb > 0) { zombieClimbStep(e, dt); zombieAnimate(e, dt); return; }
   let speed = e.zSpd * (e.zStag > 0 ? 0.15 : 1);
   let goal = null, face = null;
   const T = e.zTgt;
-  if (T && T.alive) {
+  // (6.4.0) un leurre l'appelle (proie à plus de 6 m : 09ib-survie-leurres.js) : il y va, par la branche sans proie (e.zHeard)
+  if (T && T.alive && !e.zLure) {
     const tp = T.pos, d = hyp(tp.x - e.pos.x, tp.z - e.pos.z), dy = tp.y - e.pos.y;
-    if (K.charge && d < 9) speed = Math.max(speed, K.charge * (e.zStag > 0 ? 0.2 : 1));
+    if (K.charge && d < 9) speed = Math.max(speed, K.charge * (e.zStag > 0 ? ZMEL.bruteStagK : 1));
     if (K.scream && !e.zScream && d < 30) zombieScream(e);
-    if (d < K.reach && dy < 1.9 && dy > -1.3 && lineClear(_zA.set(e.pos.x, e.pos.y + 1.1, e.pos.z), _zB.set(tp.x, Math.min(tp.y + 1.0, e.pos.y + 1.6), tp.z))) { // au contact : il frappe
-      face = tp; speed = 0;
-      if (e.zAtkT <= 0 && e.zStag <= 0) { e.zAtkT = K.rate; e.zAtk = 1; zombieHit(e, T); }
+    if (zombieMelee(e, T, d, dy, dt)) { // au contact : il arme son coup, frappe, ou attend son tour (07ga-corps-a-corps.js)
+      face = ZMQ.face; speed = ZMQ.speed; goal = ZMQ.goal;
       e.zNearT = 0;
     } else {
       // juché tout près, hors de portée (capot, toit d'un pick-up, lit, botte de foin, clôture) : au bout d'un instant, il grimpe le rejoindre
@@ -136,7 +150,7 @@ function zombieTick(e, dt, now) {
     const home = e.zHeard && now - e.zHeardT < 20 ? e.zHeard : survHomeOf(e);
     goal = zombieRoute(e, home, dt);
     if (!e.zHeard && hyp(home.x - e.pos.x, home.z - e.pos.z) < 1.5) { e.zSeed = Math.random(); e.zRepT = 0; } // arrivé : il fait le tour de la maison
-    speed *= 0.75;
+    speed *= e.zLure ? 0.95 : 0.75;
   }
   if (e.zOb && e.zs === 'breach') { // devant l'obstacle : il frappe (la tôle, les planches, le meuble) jusqu'à ce qu'il cède
     const ob = e.zOb; face = ob.t === 'open' ? survOpenFace(ob.op, _zC) : _zC.set(ob.p.x, ob.p.y + 1, ob.p.z); speed = 0;
@@ -144,12 +158,13 @@ function zombieTick(e, dt, now) {
     // qu'il lui reste à abattre (le temps de le finir, compté en mètres de marche) ? il le lâche. Un chemin qui y passe quand même : un obstacle
     // que le réseau ignore, il continue de frapper ; un détour par l'autre bout de la maison pour un meuble presque cassé, aussi
     if ((e.zRepT -= dt) <= 0) {
-      e.zRepT = 3; const T2 = e.zTgt, s0 = T2 && T2.alive && NAV.nx ? zombieStart(e) : -1, p = s0 >= 0 && survOpenReach(e.pos, T2.pos, s0) ? findPath(e.pos, T2.pos, s0) : null;
+      e.zRepT = 3; const T2 = e.zTgt, s0 = T2 && T2.alive && NAV.nx ? zombieStart(e) : -1, e0 = s0 >= 0 ? zombieGoal(T2.pos) : -1, p = s0 >= 0 && survOpenReach(e.pos, T2.pos, s0, e0) ? findPath(e.pos, T2.pos, s0, null, e0) : null;
       const via = p && p.some((q, i) => i > 0 && i < 6 && (ob.t === 'open' ? survOpenDist(ob.op, q) : survPropDist(ob.p, q)) < 1.0);
       const left = ob.t === 'open' ? survOpenHp(ob.op) : ob.p.hp, dps = (e.zDmg * K.barr * BARR.zk) / (K.rate * 0.9);
       if (p && !via && zombiePathLen(p) < T2.pos.distanceTo(e.pos) + 2 + (left / Math.max(1, dps)) * e.zSpd) { e.zOb = null; e.zs = 'hunt'; e.zPath = p; e.zPathI = 1; }
     }
     if (!e.zOb) { /* (lâché : il repart) */ } else if (zombieObGone(e)) zombieObDone(e);
+    else if (e.zElite && eliteKeys(e, ob, dt)) { /* (le responsable de permanence ouvre avec ses clés : 09ib-survie-elite.js) */ }
     else if (e.zAtkT <= 0 && e.zStag <= 0) {
       e.zAtkT = K.rate * 0.9; e.zAtk = 1;
       const dmg = e.zDmg * K.barr * BARR.zk;
@@ -157,8 +172,10 @@ function zombieTick(e, dt, now) {
       if (zombieObGone(e)) zombieObDone(e);
     }
   }
+  // ébloui : il titube, vers le dernier bruit entendu s'il n'a pas de proie (l'odeur, à moins de 7 m, lui en rend une)
+  if (e.zBlind > 0) speed = Math.min(speed, e.zSpd * ZFLASH.spd);
   zombieSteer(e, goal, face, speed, dt);
-  zombieMove(e, dt);
+  zombieMove(e, dt, goal === ZMQ.hold);
   zombieAnimate(e, dt);
 }
 /* Vivant le plus proche (joueurs et compagnons) */
@@ -171,11 +188,16 @@ function zombieNearest(e) {
 /* Perception : vue (champ large, la nuit), odeur, bruits ; la proie gardée tant qu'elle n'est pas perdue depuis 6 s */
 function zombieSense(e, near, now) {
   if ((e.zSenseT = (e.zSenseT || 0) - 1) > 0) return; e.zSenseT = e.zFar ? 20 : 6; // une fois toutes les quelques images
+  // ébloui : ni la vue ni les pas, l'odeur seule (à moins de ZOMBIE.smell)
+  if (e.zBlind > 0 && near && near.e.pos.distanceTo(e.pos) >= ZOMBIE.smell) near = null;
   if (near) {
     const p = near.e, d = near.d, eye = _zA.set(e.pos.x, e.pos.y + (ZKIND[e.zk].low ? 0.5 : 1.55), e.pos.z), room = survRoomAt(e.pos);
     // l'odeur passe les planchers (distance vraie) ; dans la même pièce, à moins de 24 m, il entend les pas (la galerie est une seule pièce de 60 m)
-    const see = p.pos.distanceTo(e.pos) < ZOMBIE.smell || (room && d < 24 && room === survRoomAt(p.pos)) || (d < ZOMBIE.sight && lineClear(eye, entChest(p, _zB)));
-    if (see) { if (e.zTgt !== p) zombieGroan(e, 'spot'); e.zTgt = p; e.zLostT = now; e.zs = e.zs === 'wander' ? 'hunt' : e.zs; }
+    // (le maïs debout de Holloway arrête le regard, pas l'odeur : cornBlocks, 09ib-survie-mais.js ; la Brume des cartes de la nuit le raccourcit,
+    // survCardSight, 09ib-survie-cartes.js)
+    const see = p.pos.distanceTo(e.pos) < ZOMBIE.smell || (room && d < 24 && room === survRoomAt(p.pos)) || (d < survCardSight() && lineClear(eye, entChest(p, _zB)) && !cornBlocks(eye, _zB));
+    // (6.4.0) le coureur qui prend une proie hurle, au plus une fois toutes les 8 s (sonSpotKind, 09ib-survie-son.js)
+    if (see) { if (e.zTgt !== p) zombieGroan(e, sonSpotKind(e)); e.zTgt = p; e.zLostT = now; e.zs = e.zs === 'wander' ? 'hunt' : e.zs; }
     else if (e.zTgt && now - (e.zLostT || 0) > 6) e.zTgt = null;
   }
   // bruits : le dernier tir ou la dernière explosion à portée
@@ -184,6 +206,8 @@ function zombieSense(e, near, now) {
     const r = s.loud && !s.who ? ZOMBIE.boom : s.quiet ? ZOMBIE.hearQuiet : s.loud ? ZOMBIE.boom : ZOMBIE.hear, d = s.pos.distanceTo(e.pos);
     if (d < r) { e.zHeard = (e.zHeard || new V3()).copy(s.pos); e.zHeardT = now; break; }
   }
+  // (6.4.0) les leurres : cloche, sono, alarme de voiture (09ib-survie-leurres.js)
+  lureSense(e, near, now);
 }
 /* Route vers g. Un plan (zombiePlan) à chaque recherche ; entre deux, il suit son chemin ; arrivé devant l'obstacle de son plan, il l'enjambe
    (meuble bas) ou l'attaque (état breach) */
@@ -193,6 +217,9 @@ function zombieRoute(e, g, dt) {
   if (e.zRepT <= 0 && e.zs !== 'breach') { // (sans chemin trouvé, on attend aussi la prochaine recherche : un chemin introuvable cherché à chaque image coûtait tout)
     e.zRepT = e.zFar ? 3 : rand(0.9, 1.6);
     zombiePlan(e, e.zDetour || g);
+    // (le point qui suit le nœud de départ ne se rejoint pas en ligne droite d'ici, collé à la face d'une clôture près de son bout : il va
+    // d'abord à ce nœud, comme les bots, setPath dans 07-bots.js)
+    if (e.zPath && e.zPath.length > 1 && !navWalkable(e.pos, e.zPath[1])) e.zPathI = 0;
   }
   if (e.zs === 'toObs' && e.zOb) {
     if (zombieObGone(e)) zombieObDone(e);
@@ -200,7 +227,7 @@ function zombieRoute(e, g, dt) {
   }
   const P = e.zPath;
   if (P && P.length > 1) {
-    while (e.zPathI < P.length - 1 && hyp(P[e.zPathI].x - e.pos.x, P[e.zPathI].z - e.pos.z) < 0.6 && Math.abs(P[e.zPathI].y - e.pos.y) < 1.0) e.zPathI++;
+    while (e.zPathI < P.length - 1 && hyp(P[e.zPathI].x - e.pos.x, P[e.zPathI].z - e.pos.z) < 0.6 && Math.abs(P[e.zPathI].y - e.pos.y) < 1.0 && zombiePathNext(e, P)) e.zPathI++;
     const n = P[Math.min(e.zPathI, P.length - 1)], end = e.zPathI >= P.length - 1 && hyp(n.x - e.pos.x, n.z - e.pos.z) < 0.7;
     if (e.zs === 'toObs' && e.zOb && end) return zombieObPoint(e, _zE); // au bout du chemin : jusqu'à l'obstacle
     if (end && e.zs === 'hunt' && zombieCloseIn(e, g)) return _zE.copy(g); // au bout du chemin : les derniers mètres, droit sur la proie
@@ -209,6 +236,12 @@ function zombieRoute(e, g, dt) {
   if (e.zs === 'hunt' && zombieCloseIn(e, g)) return _zE.copy(g);
   return e.zs === 'toObs' && e.zOb ? zombieObPoint(e, _zE) : _zE.copy(e.zDetour || g);
 }
+/* Passer au point suivant du chemin (à moins de 60 cm du point visé) : seulement si le suivant se rejoint en ligne droite d'ici, sinon à 30 cm,
+   comme les bots (pathDir, 07-bots.js). Au bout d'une clôture basse ou d'un mur mince, le nœud du coin est à 40 cm du bout : passé au point
+   suivant à 60 cm de ce nœud, encore de l'autre côté du bout, le mort marchait droit dans la face et glissait le long, à l'opposé du bout ; le
+   chemin suivant repartait du même coin, et il restait collé là, sans que l'échelle des coincés aille au bout (6.4.0, Holloway : un mort errant
+   en (14,4 ; -7,9), contre la clôture de l'est de la cour, jusqu'à la fin de la partie) */
+function zombiePathNext(e, P) { const q = P[e.zPathI]; return hyp(q.x - e.pos.x, q.z - e.pos.z) < 0.3 || navWalkable(e.pos, P[e.zPathI + 1]); }
 /* Les derniers mètres : le chemin finit au nœud le plus proche de la proie, à une case d'elle (sur une clôture, un meuble, une botte de foin :
    les nœuds s'écartent des obstacles) ; il va droit sur elle si rien ne l'en sépare */
 function zombieCloseIn(e, g) {
@@ -218,6 +251,8 @@ const zombiePathLen = (P) => { let L = 0; for (let i = 1; i < P.length; i++) L +
 /* Le plan : le chemin ouvert ; sinon le moins coûteux de ce qu'il faudrait franchir (le premier obstacle du chemin « soft » : barricade de
    porte, meuble ; ou une fenêtre du bâtiment de g, que le réseau ne traverse pas), en comptant les morts qui s'y pressent déjà */
 function zombiePlan(e, g) {
+  // (le vieux Holloway : l'ouverture la plus faible, 09ib-survie-elite.js)
+  if (e.zElite && elitePlan(e, g)) return;
   e.zOb = null; e.zs = e.zTgt ? 'hunt' : 'wander';
   if (!NAV.nx) { e.zPath = null; return; }
   // (aucun chemin ouvert entre lui et g, les composantes ouvertes le disent tout de suite : le chercher parcourait tout ce que le mort pouvait
@@ -225,12 +260,12 @@ function zombiePlan(e, g) {
   // (le siège : toujours le chemin le moins coûteux, ce qu'il faudrait forcer compris, pesé par surv.softK ; une porte vitrée à côté plutôt que
   // 90 m de détour jusqu'à une entrée déjà ouverte. Le même calcul dedans et dehors : un mort entré par le quai, qui reprenait le chemin ouvert
   // d'abord une fois dedans, ressortait faire le tour, puis rentrait, sur le seuil. Ailleurs, le chemin ouvert d'abord)
-  const s0 = zombieStart(e), open = !SURV.open.length || survOpenReach(e.pos, g, s0);
-  if (!e.zForceSoft && open && !survDef().siege) { e.zPath = findPath(e.pos, g, s0); e.zPathI = 1; if (e.zPath) return; }
+  const s0 = zombieStart(e), e0 = zombieGoal(g), open = !SURV.open.length || survOpenReach(e.pos, g, s0, e0);
+  if (!e.zForceSoft && open && !survDef().siege) { e.zPath = findPath(e.pos, g, s0, null, e0); e.zPathI = 1; if (e.zPath) return; }
   e.zForceSoft = false;
   let best = null, bc = 1e9;
   if (NAV.gate && SURV.open.length + SURV.props.length) {
-    const sp = findPath(e.pos, g, s0, survSoftCost), sid = NAV.softId;
+    const sp = findPath(e.pos, g, s0, survSoftCost, e0), sid = NAV.softId;
     if (sp && sid < 0) { e.zPath = sp; e.zPathI = 1; return; } // (le chemin « soft » ne passe par rien de fermé : un chemin ouvert, tout simplement)
     if (sp && sid >= 0) {
       const i = sp.findIndex((p) => p.soft), ob = survObstacleOf(sid);
@@ -253,10 +288,14 @@ function zombiePlan(e, g) {
   e.zOb = best.ob; e.zPath = best.path; e.zPathI = 1; e.zs = 'toObs';
 }
 /* Le nœud d'où part son chemin : le plus proche qu'il rejoint en ligne droite (navNode prend le plus proche tout court, parfois de l'autre côté
-   d'un mur : collé à la face d'un mur près d'une porte, un plan partait de dedans, le suivant de dehors, et le mort oscillait contre le mur) */
+   d'un mur : collé à la face d'un mur près d'une porte, un plan partait de dedans, le suivant de dehors, et le mort oscillait contre le mur).
+   Les cases voisines d'abord ; rien en vue là, jusqu'à trois cases (6.4.0 : le couloir entre l'escalier du fenil et le mur est de la grange
+   de Holloway n'a de nœud qu'à la porte de côté ; le mort entré au fond repartait du plus proche tout court, dehors, derrière le mur, y
+   marchait, et restait à 1,6 m du vivant sans jamais le frapper) */
 function zombieStart(e) {
   const p = e.pos, cx0 = Math.floor(p.x - NAV.x0), cz0 = Math.floor(p.z - NAV.z0); let best = -1, bd = 1e9;
-  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+  for (let r = 0; r <= 3 && !(r >= 2 && best >= 0 && (r === 2 || bd < r - 0.5)); r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
     const cx = cx0 + dx, cz = cz0 + dz; if (cx < 0 || cz < 0 || cx >= NAV.W || cz >= NAV.H) continue;
     for (const id of NAV.cells[cz * NAV.W + cx]) {
       if (NAV.comp[id] !== NAV.mainComp || (NAV.gate && navGated(id))) continue;
@@ -266,6 +305,34 @@ function zombieStart(e) {
     }
   }
   return best >= 0 ? best : navNode(p.x, p.y, p.z);
+}
+/* Le nœud où finit son chemin vers g : le plus proche de g qui le rejoint en ligne droite (dans les quatre cases autour), à défaut le plus
+   proche tout court. (6.4.0) Le plus proche tout court était parfois de l'autre côté d'un mur ou d'une clôture : un vivant poussé dans le coin
+   d'une stalle de la grange de Holloway, entre le mur et le foin, avait son nœud dehors, derrière le mur ; tous les morts venaient s'y écraser,
+   aucun ne le frappait, et la vague ne finissait plus. Collé à la clôture de la cour, de même. (La ligne est mince : une fente de 10 cm entre
+   deux objets la laisse passer, pas un corps.) */
+function zombieGoal(g) {
+  if (!NAV.nx) return -1;
+  const cx0 = Math.floor(g.x - NAV.x0), cz0 = Math.floor(g.z - NAV.z0); let best = -1, bd = 1e9, shut = -1, sd = 1e9;
+  for (let r = 0; r <= 4 && !(best >= 0 && bd < r - 0.5); r++) {
+    for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+      const cx = cx0 + dx, cz = cz0 + dz; if (cx < 0 || cz < 0 || cx >= NAV.W || cz >= NAV.H) continue;
+      for (const id of NAV.cells[cz * NAV.W + cx]) {
+        if (NAV.comp[id] !== NAV.mainComp) continue;
+        const dy = NAV.ny[id] - g.y; if (dy > 0.9) continue;
+        const d = Math.abs(dy) * 3 + hyp(NAV.nx[id] - g.x, NAV.nz[id] - g.z);
+        if (NAV.gate && navGated(id)) { if (d < sd && survSoftCost(id) >= 0 && navLinkClear(NAV.nx[id], NAV.nz[id], NAV.ny[id], g.x, g.z, g.y)) { sd = d; shut = id; } continue; }
+        if (d < bd && navLinkClear(NAV.nx[id], NAV.nz[id], NAV.ny[id], g.x, g.z, g.y)) { bd = d; best = id; }
+      }
+    }
+  }
+  // (6.4.0) aucun nœud libre ne le rejoint en ligne droite, mais celui d'une ouverture barricadée ou d'un meuble, si : le chemin finit là, et
+  // zombiePlan passe par ce qu'il faut forcer (le chemin « soft », survOpenReach ne trouvant pas ce nœud fermé ; pas un panneau de brèche
+  // intact, que le chemin « soft » ne traverse pas : survSoftCost). Un vivant au fond du couloir entre l'escalier
+  // et le mur est de la grange de Holloway, la porte de côté clouée, n'avait que ce nœud-là : les morts allaient au plus proche, dehors,
+  // derrière le mur, et attendaient là sans le frapper
+  return best >= 0 ? best : shut >= 0 ? shut : navNode(g.x, g.y, g.z);
 }
 /* Places devant une ouverture : les morts se répartissent le long du mur (trois de front, plus devant un portail) */
 function zombieLat(e, op) { const w = op.a1 - op.a0, n = Math.max(op.kind === 'portail' ? 5 : 3, Math.min(7, Math.round(w / 1.3))); return ((e.id % n) - (n - 1) / 2) * Math.min(w > 3 ? 0.9 : 0.5, w / n); } // (une vitrine de 8 m : jusqu'à sept de front)
@@ -326,19 +393,23 @@ function zombieSteer(e, goal, face, speed, dt) {
   const look = face ? Math.atan2(-(face.x - e.pos.x), -(face.z - e.pos.z)) : hyp(e.vel.x, e.vel.z) > 0.2 ? Math.atan2(-e.vel.x, -e.vel.z) : e.yaw;
   e.yaw += Math.atan2(Math.sin(look - e.yaw), Math.cos(look - e.yaw)) * (1 - Math.exp(-dt * (e.zk === 'runner' ? 9 : 4)));
 }
-/* Déplacement : collisions du décor par pas de 25 cm (comme les soldats), sol, gravité ; coincé : nouveau chemin et un écart de côté */
-function zombieMove(e, dt) {
-  const ox = e.pos.x, oz = e.pos.z, mx = e.vel.x * dt, mz = e.vel.z * dt, n = Math.min(6, Math.max(1, Math.ceil(hyp(mx, mz) / 0.25))), h = ZKIND[e.zk].low ? 0.9 : 1.75;
+/* Déplacement : collisions du décor par pas de 25 cm (comme les soldats), sol, gravité ; coincé : nouveau chemin et un écart de côté (hold : il
+   attend son tour près de sa proie, 07ga-corps-a-corps.js) */
+function zombieMove(e, dt, hold) {
+  const ox = e.pos.x, oz = e.pos.z, mx = (e.vel.x + e.zPx) * dt, mz = (e.vel.z + e.zPz) * dt, n = Math.min(6, Math.max(1, Math.ceil(hyp(mx, mz) / 0.25))), h = ZKIND[e.zk].low ? 0.9 : 1.75;
   for (let k = 0; k < n; k++) { e.pos.x += mx / n; e.pos.z += mz / n; collideCircle(e.pos, ZOMBIE.r, h); }
+  if (e.zPx || e.zPz) zombiePushDecay(e, dt); // (bourrade, bond du coureur)
   e.vy -= 19 * dt; e.pos.y += e.vy * dt;
   const g = groundHeight(e.pos.x, e.pos.z, e.pos.y + 0.1, 0.25);
   if (e.pos.y <= g) { e.pos.y = g; e.vy = 0; e.onGround = true; } else if (e.pos.y - g < STEP + 0.05 && e.vy <= 0) { e.pos.y = g; e.vy = 0; e.onGround = true; } else e.onGround = false;
   // une chaise, une table (props physiques) en travers : il force le passage
   e.zShoveT -= dt;
   if (e.zShoveT <= 0 && hyp(mx, mz) > 1e-3 && hyp(e.pos.x - (ox + mx), e.pos.z - (oz + mz)) > hyp(mx, mz) * 0.5) zombieShove(e, mx, mz);
-  // coincé : il veut avancer et, en une seconde, n'a pas fait 30 cm
+  // coincé : il veut avancer et, en une seconde, n'a pas fait 30 cm. Pas celui qui attend son tour : sa place d'attente, à 1,6-2,2 m de la
+  // proie, tombe parfois dans un meuble ou un mur, sans qu'il ait nulle part où aller ; l'échelle des coincés le secouait, puis lui faisait
+  // frapper le meuble contre lequel il attendait (6.4.0 : la bibliothèque à côté d'un vivant immobile, entamée par ceux qui faisaient la queue)
   if ((e.zProgT += dt) > 1) {
-    const wants = e.zs !== 'breach' && e.zClimb <= 0 && hyp(e.vel.x, e.vel.z) > 0.25;
+    const wants = !hold && e.zs !== 'breach' && e.zClimb <= 0 && hyp(e.vel.x, e.vel.z) > 0.25;
     e.zStuck = wants && e.zProg.distanceTo(e.pos) < 0.3 ? e.zStuck + 1 : 0;
     e.zProgT = 0; e.zProg.copy(e.pos);
     if (e.zStuck > 1) zombieUnstick(e);
@@ -387,15 +458,19 @@ function zombieUnstick(e) {
       const d = hyp(NAV.nx[id] - e.pos.x, NAV.nz[id] - e.pos.z);
       if (d < 2.5 && d > 0.4 && survRoomAt(_zA.set(NAV.nx[id], NAV.ny[id], NAV.nz[id])) === room) { e.pos.set(NAV.nx[id], NAV.ny[id], NAV.nz[id]); e.vel.set(0, 0, 0); e.zRepT = 0; SV.unstuck = (SV.unstuck || 0) + 1; return; }
     }
-    if (n >= 16) { zombieStow(e); if (survLocal() && SV.phase !== 'over') SV.toSpawn++; SV.unstuck = (SV.unstuck || 0) + 1; }
+    // (l'élite rangée revient seule, avec ce qu'il lui restait de vie : 09ib-survie-elite.js ; pas un mort de plus à sa place)
+    if (n >= 16) { zombieStow(e); if (survLocal() && SV.phase !== 'over' && !e.zElite) SV.toSpawn++; SV.unstuck = (SV.unstuck || 0) + 1; }
   }
 }
-/* Coup : sur un vivant à portée (dégâts pesés par la difficulté de la survie) */
+/* Coup : sur un vivant à portée (dégâts pesés par la difficulté de la survie), à la fin de l'élan (zombieStrike, 07ga-corps-a-corps.js) ;
+   la prise du marcheur (moitié des dégâts, la proie tenue), le coup de la brute (recul). Le grognement est à l'élan. (La direction est prise
+   après lui : zombieGroan se sert aussi de _zA, et le coup partait vers la tête du mort quand le son était prêt.) */
 function zombieHit(e, T) {
-  const dir = _zA.set(T.pos.x - e.pos.x, 0.2, T.pos.z - e.pos.z).normalize();
-  zombieGroan(e, 'attack');
-  if (T.isRemote) survBiteRemote(e, T, e.zDmg, dir); // (un joueur distant applique le coup chez lui, 09ia-survie.js)
-  else applyDamage(T, e.zDmg, e, 'Zombie', false, dir.clone(), e.pos.clone());
+  // (6.4.0) un survivant en dernier carré n'en prend que 0,7 (survCarreMorsure, 09ib-survie-retour.js), un invité aussi : son coup part réduit
+  const g = e.zAtkK === 'grab' ? ZMEL.grabT : 0, kb = e.zAtkK === 'slam' ? ZMEL.slamKb : 0, dmg = e.zDmg * (g ? ZMEL.grabDmg : 1) * survCarreMorsure(T);
+  const dir = _zA.set(T.pos.x - e.pos.x, 0.2, T.pos.z - e.pos.z).normalize(), dx = dir.x, dz = dir.z;
+  if (T.isRemote) survBiteRemote(e, T, dmg, dir, g, kb); // (un joueur distant applique le coup chez lui, 09ia-survie.js)
+  else { applyDamage(T, dmg, e, 'Zombie', false, dir.clone(), e.pos.clone()); zombieBiteApply(T, e, g, kb, dx, dz); }
   sfxZombieHit(T.pos);
 }
 /* Le hurleur : il appelle les morts à 40 m vers sa proie, et quelques autres sortent du bois (09ia-survie.js) */
@@ -441,14 +516,30 @@ function zombieSegBlocked(ax, az, bx, bz, y0, y1) {
   }
   return false;
 }
-/* Touché (applyDamage, 09-game.js) : tressaillement ; un gros coup ou une explosion le fait chanceler */
+/* Touché (applyDamage, 09-game.js) : tressaillement ; la touche entame son équilibre, qui, rompu, le fait chanceler (07ga-corps-a-corps.js) */
 function zombieHurt(e, dmg, head) {
+  // (6.4.0) un dormeur touché se réveille (07gb-dormeurs.js)
+  if (e.zSleep) zombieWake(e, 'hit');
+  // (l'élite : sa lanterne touchée, le feu qui alourdit les coups, 09ib-survie-elite.js)
+  if (e.zElite && eliteHurt(e, dmg, head)) return;
   e.zFlinch = Math.min(1, e.zFlinch + (head ? 0.8 : 0.45));
-  if (dmg > 35 || (e.zk !== 'brute' && dmg > 22 && Math.random() < 0.35)) e.zStag = Math.max(e.zStag, e.zk === 'brute' ? 0.35 : rand(0.4, 0.8));
+  zombiePoiseHurt(e, dmg, head);
   if (Math.random() < 0.3) zombieGroan(e, 'hurt');
+}
+/* Ébloui par une grenade aveuglante (flashBang, 07-bots.js ; k : sa force, de 0,12 à 1) : il chancelle (de 0,6 à 1 s, son élan coupé), puis
+   titube à l'aveugle (ZFLASH.spd de son allure) pendant ZFLASH.blind x k secondes : il ne voit plus, ne sent qu'à moins de 7 m, et va vers
+   le dernier bruit entendu (la détonation). Chez l'hôte ou en solo (un mort d'invité suit l'hôte) */
+const ZFLASH = { blind: 2.5, stag: [0.6, 1.0], spd: 0.4 };
+function zombieFlash(e, k) {
+  if (!e.alive || e.zNet || !(k > 0)) return;
+  k = Math.min(1, k);
+  e.zBlind = Math.max(e.zBlind || 0, ZFLASH.blind * k); e.zStag = Math.max(e.zStag, lerp(ZFLASH.stag[0], ZFLASH.stag[1], k));
+  e.vel.x *= 0.25; e.vel.z *= 0.25; e.zAtk = 0; e.zRepT = 0; e.zSenseT = 0;
+  if (Math.random() < 0.5) zombieGroan(e, 'hurt');
 }
 /* Mort (killEnt, 09-game.js) : ragdoll dans le sens du coup, corps laissé 5 s, points au tueur */
 function zombieDie(e, a, weapon, head, dir) {
+  zombieMeleeDie(e, a, head); // (sa cause : corps, tête, chute, explosion, couteau ; 07ga-corps-a-corps.js)
   e.alive = false; e.health = 0; e.respawnT = 5; e.zTgt = null; e.zPath = null;
   if (!e.lastForce) e.lastForce = { dir: dir.clone().normalize(), mag: e.zk === 'brute' ? 1.5 : 2.6, lift: 0.8, part: head ? 'head' : 'body' };
   e.model.rag = null;
@@ -461,10 +552,11 @@ function zombieAnimate(e, dt) {
   // loin de tout vivant : une image sur deux (le corps se voit à peine dans la brume)
   if (e.zFar && (e.zAnimT = (e.zAnimT || 0) + dt) < 0.066) return;
   const d = e.zFar ? e.zAnimT : dt; e.zAnimT = 0;
-  zombiePose(e, d); layoutSoldier(e.model, true);
+  // (l'élite, plus grande : 09ib-survie-elite.js)
+  zombiePose(e, d); if (e.zElite || e.model.eliteK) eliteLayout(e); else layoutSoldier(e.model, true);
 }
 function zombiePose(e, dt) {
-  const S = e.model, J = S.J, L = ZL, K = ZKIND[e.zk], k = K.k, v = hyp(e.vel.x, e.vel.z), t = (S.t = (S.t || 0) + dt), low = !!K.low;
+  const S = e.model, J = S.J, L = ZL, K = ZKIND[e.zk], k = K.k, v = hyp(e.vel.x, e.vel.z), t = (S.t = (S.t || 0) + dt), low = zombieLow(e, K);
   for (let i = 0; i < 15; i++) S.Jp[i].copy(J[i]);
   if (dt > 0) S.pdt = dt;
   S.cyc = 0;
@@ -472,7 +564,7 @@ function zombiePose(e, dt) {
   const stride = e.zk === 'runner' ? 1.25 : e.zk === 'brute' ? 0.8 : low ? 0.5 : 0.55;
   e.zPh += (v / Math.max(0.3, stride)) * dt * 0.5 + (v < 0.1 ? 0 : 0);
   const ph = e.zPh * TAU, mv = clamp(v / 1.2, 0, 1), atk = (e.zAtk = Math.max(0, e.zAtk - dt * 2.2)), fl = e.zFlinch, st = e.zStag > 0 ? 1 : 0;
-  const lean = K.lean + fl * -0.25 + st * Math.sin(t * 9) * 0.08 + (e.zClimb > 0 ? 0.5 : 0), sway = Math.sin(t * 1.3 + e.zSeed * 6) * 0.06;
+  const lean = K.lean + fl * -0.25 + st * Math.sin(t * 9) * 0.08 + (e.zClimb > 0 ? 0.5 : 0) + zombieLeanAdd(e), sway = Math.sin(t * 1.3 + e.zSeed * 6) * 0.06;
   const pel = low ? 0.34 : (SD.pel - 0.06 - Math.abs(Math.sin(ph)) * 0.03 * mv) * k;
   L[J_PEL].set(sway * 0.3, pel, 0);
   // tronc penché en avant, la tête qui tombe sur le côté
@@ -487,6 +579,9 @@ function zombiePose(e, dt) {
     if (low) _zA.set(sh.x + sx * 0.12, 0.05, sh.z - 0.42 - Math.max(0, Math.sin(ap)) * 0.25);
     else if (e.zk === 'runner') _zA.set(sh.x + sx * 0.18, sh.y - 0.25 + Math.sin(ap) * 0.15 * mv, sh.z - 0.25 - Math.cos(ap) * 0.35 * mv);
     else _zA.set(sh.x + sx * (0.06 + 0.04 * Math.sin(t * 1.1 + sx)), sh.y - 0.05 + Math.sin(t * 1.7 + sx * 2 + e.zSeed * 4) * 0.06, sh.z - 0.5);
+    if (e.zWu > 0 || e.zDown > 0 || e.zTip || e.zAtkS === 3) zombieArmPose(e, sh, sx, t, _zA); // (élan, prise, à terre : 07ga-corps-a-corps.js)
+    // (6.4.0) le dormeur : bras en croix sur sa croix, le long du corps parmi les mannequins (07gb-dormeurs.js)
+    if (e.zSleep) zombieSleepArm(e, sh, sx, t, _zA);
     if (atk > 0) { const a = 1 - atk, up = a < 0.4 ? a / 0.4 : 1 - (a - 0.4) / 0.6; _zA.set(sh.x + sx * 0.08, sh.y + up * 0.35 - (1 - up) * 0.2, sh.z - 0.35 - (1 - up) * 0.25); }
     _zB.copy(sh).add(_zC.set(sx * 0.35, -0.4, 0.05));
     ik2(sh, _zA, SD.ua * k, SD.fa * k, _zB, L[b.jEl], L[b.jHa]);
@@ -494,6 +589,7 @@ function zombiePose(e, dt) {
     const hip = L[b.jHi].set(L[J_PEL].x + sx * SD.hipX * k, pel + SD.hipY * k, 0), lp = ph + (sx > 0 ? Math.PI : 0), drag = e.zk === 'shambler' && sx === e.zLimb ? 0.3 : 1;
     if (low) _zA.set(hip.x + sx * 0.14, 0.08, hip.z + 0.75 + Math.sin(lp) * 0.08);
     else _zA.set(hip.x + sx * 0.03, Math.max(0, Math.cos(lp)) * (e.zk === 'runner' ? 0.2 : 0.09) * mv * drag, hip.z - Math.sin(lp) * stride * 0.5 * mv * (drag < 1 ? 0.6 : 1));
+    if (e.zDown > 0 || e.zTip) zombieLegPose(e, hip, sx, t, _zA);
     _zB.copy(hip).add(_zC.set(0, -0.3, -0.6));
     ik2(hip, _zA, SD.thigh * k, SD.shin * k, _zB, L[b.jKn], L[b.jFt]);
   }
@@ -511,7 +607,7 @@ function zombieRemote(e, dt) {
   e.yaw += Math.atan2(Math.sin(N.yaw - e.yaw), Math.cos(N.yaw - e.yaw)) * k;
   e.vel.set((e.pos.x - ox) / Math.max(dt, 1e-3), 0, (e.pos.z - oz) / Math.max(dt, 1e-3));
   if (N.atk) { e.zAtk = 1; N.atk = 0; }
-  e.zFar = false; e.zFlinch = damp(e.zFlinch, 0, 6, dt);
+  e.zFar = false; e.zFlinch = damp(e.zFlinch, 0, 6, dt); zombieNetTick(e, dt);
   zombieAnimate(e, dt);
 }
 
@@ -522,6 +618,8 @@ function zombieGroan(e, kind) {
   if (!auAfford || !auAfford(3, d)) return;
   const t = AU.ctx.currentTime, o = auOut(p, 0.25, kind === 'scream' ? 1.4 : 0.9, 1, 3), base = (e.zk === 'brute' ? 70 : e.zk === 'runner' ? 140 : 105) * (0.85 + e.zSeed * 0.3);
   if (kind === 'scream') { tn(o, t, 1.4, 620, 900, 'sawtooth', 0.14, 0.05); nz(o, t, 1.3, 'bandpass', 1800, 2600, 3, 0.18, 0.06); tn(o, t + 0.05, 1.2, 640, 860, 'square', 0.05, 0.05); return; }
+  // (6.4.0) le hurlement du coureur : une plainte qui monte, puis retombe (09ib-survie-son.js)
+  if (kind === 'howl') { tn(o, t, 0.45, base * 1.5, base * 2.5, 'sawtooth', 0.12, 0.06); tn(o, t + 0.4, 0.85, base * 2.5, base * 1.3, 'sawtooth', 0.1, 0.03); nz(o, t, 1.2, 'bandpass', base * 9, base * 6, 2.5, 0.1, 0.1); return; }
   const dur = kind === 'attack' ? 0.45 : kind === 'die' ? 0.9 : kind === 'spot' ? 0.8 : 0.6;
   tn(o, t, dur, base * 1.1, base * (kind === 'die' ? 0.6 : 0.85), 'sawtooth', kind === 'attack' ? 0.11 : 0.07, 0.04);
   nz(o, t, dur, 'bandpass', base * 6, base * 4.5, 2.2, kind === 'attack' ? 0.12 : 0.08, 0.05);
@@ -530,7 +628,8 @@ function zombieGroan(e, kind) {
 function zombieAmbience(dt) {
   if ((ZAMB.t -= dt) > 0) return;
   ZAMB.t = rand(0.8, 2.4);
-  const up = ZOMBIES.filter((z) => z.alive); if (!up.length) return;
+  // (6.4.0 : un dormeur ne gémit pas, 07gb-dormeurs.js)
+  const up = ZOMBIES.filter((z) => z.alive && !z.zSleep); if (!up.length) return;
   zombieGroan(up[Math.floor(Math.random() * up.length)], 'groan');
 }
 const ZAMB = { t: 2 };

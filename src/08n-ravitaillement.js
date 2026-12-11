@@ -157,28 +157,59 @@ function survLootSync(L) {
 }
 
 /* ---------- Largage ---------- */
+/* Le dehors de l'entrée extérieure de plain-pied (ext) la plus proche de (x, z) : on lève son rideau et la caisse est à portée. Null sur une carte
+   qui n'en a pas (la ferme) */
+const _sdA = new V3();
+function survDropFrom(x, z) {
+  let best = null, bd = 1e9;
+  for (const op of SURV.open) { if (!op.ext || op.fl > 1) continue; const a = survOpenAnchor(op, 'out', _sdA), d = hyp(a.x - x, a.z - z); if (d < bd) { bd = d; best = op; } }
+  return best ? survOpenAnchor(best, 'out', _sdA).clone() : null;
+}
 /* Une caisse tombe dehors, sur un nœud libre que les vivants peuvent rejoindre : à 17-25 m de la maison, ou dans l'une des zones de largage de la
-   carte (surv.drops : [x0, x1, z0, z1], le parking de la galerie) ; fumée rouge, et les morts l'entendent */
+   carte (surv.drops : [x0, x1, z0, z1], le parking de la galerie, les chaumes et la cour de la ferme) ; fumée rouge, et les morts l'entendent */
 function survAirdrop() {
   if (!survLocal()) return;
   const c = SURV.caches.find((q) => q.kind === 'drop'); if (!c) return;
-  const H = survStanding()[0] || PL.ent, Z = CURMAP.def && CURMAP.def.surv && CURMAP.def.surv.drops;
-  for (let k = 0; k < 24; k++) {
+  // (la place : survDropSpot, ci-dessous, que la radio de Holloway partage ; à l'écart de ses caisses, 09ib-survie-boutiques.js)
+  const P = survDropSpot(CURMAP.def && CURMAP.def.surv && CURMAP.def.surv.drops, shopDropAway);
+  if (P) {
+    const { x, y, z } = P;
+    c.x = x; c.y = y; c.z = z; c.left = 1; c.t = 90; c.claims = new Set(); c.first = true;
+    SV.drop = [+x.toFixed(2), +z.toFixed(2)]; SV.dropId = (SV.dropId || 0) + 1; SV.dirty = true;
+    survDropMesh(x, z);
+    soundEvents.push({ pos: new V3(x, 1, z), team: 0, who: null, t: MATCH.time, loud: true }); while (soundEvents.length > 60) soundEvents.shift();
+    const dir = Math.abs(x) > Math.abs(z) ? (x > 0 ? _tk('l\u0027est') : _tk('l\u0027ouest')) : z > 0 ? _tk('le sud') : _tk('le nord');
+    survSay(_tk('Ravitaillement largué vers {0}, des munitions pour tous'), [{ t: dir }], 'xp', new V3(x, 2, z));
+    survPub();
+    return;
+  }
+}
+/* La place d'une caisse qui tombe du ciel (le largage, une livraison de la radio de Holloway) : dans l'une des zones Z ([x0, x1, z0, z1] ; sans
+   zones, à 17-25 m de la maison), à ciel ouvert, à plus de SURV_DROP_SPAWN m de chaque apparition des morts, là où la carte l'accepte, au bout d'un
+   chemin des vivants ; ok(x, y, z), s'il est donné : une condition de plus. { x, y, z } ou null */
+const SURV_DROP_SPAWN = 8;
+function survDropSpot(Z, ok) {
+  const H = survStanding()[0] || PL.ent, S = (CURMAP.def && CURMAP.def.zspawns) || [];
+  // (40 essais, mais au plus 24 chemins cherchés, comme avant 6.4 : un chemin qui manque explore tout le réseau ; la galerie aux portes closes les
+  // manque tous, et l'hôte s'arrêtait alors une demi-seconde à une seconde, deux fois plus qu'avant)
+  let chemins = 24;
+  for (let k = 0; k < 40; k++) {
     let px, pz; if (Z) { const r = Z[Math.floor(Math.random() * Z.length)]; px = rand(r[0], r[1]); pz = rand(r[2], r[3]); } else { const a = Math.random() * TAU, r = rand(17, 25); px = Math.cos(a) * r; pz = Math.sin(a) * r; }
     const id = navNode(px, 0, pz); if (id < 0) continue;
     const x = NAV.nx[id], z = NAV.nz[id], y = NAV.ny[id];
     if (survRoomAt(_saA.set(x, y, z)) || ceilingAbove(x, z, y + 0.3, 0.3) < y + 30) continue; // (à ciel ouvert)
     if (!Z && (hyp(x, z) < 15 || Math.abs(x) > 29 || Math.abs(z) > 30)) continue;
-    if (H && !findPath(H.pos, new V3(x, y, z))) continue;
-    c.x = x; c.y = y; c.z = z; c.left = 1; c.t = 90; c.claims = new Set(); c.first = true;
-    SV.drop = [+x.toFixed(2), +z.toFixed(2)]; SV.dropId = (SV.dropId || 0) + 1; SV.dirty = true;
-    survDropMesh(x, z);
-    soundEvents.push({ pos: new V3(x, 1, z), team: 0, who: null, t: MATCH.time, loud: true }); while (soundEvents.length > 60) soundEvents.shift();
-    const dir = Math.abs(x) > Math.abs(z) ? (x > 0 ? _t('l\u0027est') : _t('l\u0027ouest')) : z > 0 ? _t('le sud') : _t('le nord');
-    survAnnounce(_t('Ravitaillement largué vers {0}, des munitions pour tous', dir), 'xp', new V3(x, 2, z));
-    survPub();
-    return;
+    // (dans sa zone, là où la carte l'accepte, à une place dégagée : rien du décor, d'un véhicule ou d'un meuble sous la caisse, 09ib-survie-equipe.js)
+    if (!survDropOk(x, y, z, Z)) continue;
+    // (loin des apparitions des morts : une caisse tombée sur l'une d'elles se prend au milieu de ceux qui en sortent)
+    if (S.some((s) => hyp(x - s[0], z - s[1]) < SURV_DROP_SPAWN) || (ok && !ok(x, y, z))) continue;
+    // le chemin part du dehors de l'entrée extérieure la plus proche (la galerie) : enfermé derrière les rideaux baissés du début de partie, un
+    // vivant n'en trouvait aucun et aucun largage ne tombait ; sur une carte sans entrées extérieures, il part du premier vivant debout
+    const from = survDropFrom(x, z) || (H && H.pos);
+    if (from && !findPath(from, new V3(x, y, z))) { if (--chemins <= 0) break; continue; }
+    return { x, y, z };
   }
+  return null;
 }
 /* Le largage pris : le plein et une grenade pour chacun (une fois), des planches et une tôle pour l'équipe au premier */
 function survDropTake(c, by) {
@@ -187,7 +218,7 @@ function survDropTake(c, by) {
   c.claims.add(key); survAmmoGrant(by, 'drop');
   if (by !== PL.ent && by && by.isRemote) netEvent({ k: 'ag', to: netIdOf(by), a: 'dropmark', d: SV.dropId });
   else SAMMO.dropTaken = SV.dropId;
-  if (c.first) { c.first = false; SURV_RES.planks += 3; SURV_RES.metal += 1; hudMsgTo(by, _t('+3 planches, +1 tôle pour l\u0027équipe')); }
+  if (c.first) { c.first = false; SURV_RES.planks += 3; SURV_RES.metal += 1; hudMsgTo(by, _tk('+3 planches, +1 tôle pour l\u0027équipe')); }
   if (c.claims.size >= survHumans().length) survDropEnd(c);
   return true;
 }
@@ -223,7 +254,7 @@ function survAmmoTick(dt) {
   SAMMO.emT = e.alive && !e.downed && SV.phase !== 'over' && ammoEmpty(e) ? SAMMO.emT + dt : 0;
   if (SAMMO.emT > SAMMO_K.emAfter && SAMMO.emCd <= 0) { SAMMO.emT = 0; SAMMO.emCd = SAMMO_K.emCd; survAmmoApply('emergency'); }
   // à court : où trouver de quoi tirer (une fois toutes les 45 s)
-  if ((SAMMO.lowT -= dt) <= 0 && e.alive && SV.phase === 'wave' && F < 0.12) { SAMMO.lowT = 45; hudMsg(_t('Munitions basses : des caisses à l\u0027étage, sous le fenil, dans l\u0027appentis et sur la véranda'), 'enemy', 3.5); }
+  if ((SAMMO.lowT -= dt) <= 0 && e.alive && SV.phase === 'wave' && F < 0.12) { SAMMO.lowT = 45; hudMsg(survDef().ammoHint || _t('Munitions basses : cherchez les caisses de munitions'), 'enemy', 3.5); } // (chaque carte nomme ses caisses : survDef().ammoHint)
   // un invité annonce sa réserve à l'hôte (le taux des cartouchières suit l'équipe)
   if (MATCH.online && !survLocal() && (SAMMO.afT -= dt) <= 0) { SAMMO.afT = 3; if (Math.abs(F - SAMMO.afSent) > 0.05) { SAMMO.afSent = F; netEvent({ k: 'af', f: +F.toFixed(2) }); } }
   // cartouchières : on marche dessus (si elles servent)
@@ -256,9 +287,11 @@ function survAmmoHostTick(dt) {
     } else if (c.kind === 'drop' && c.left > 0 && (c.t -= dt) <= 0) survDropEnd(c);
   }
   for (const l of SAMMO.loot.slice()) if ((l.t -= dt) <= 0) { survLootRemove(l); survPub(); }
-  // largage garanti : à partir de la vague 4, une vague sur deux, quand un bon tiers de la vague est sorti
+  // largage garanti : à partir de la vague 4, une vague sur deux, quand un bon tiers de la vague est sorti. (6.4.0) L'invité devenu hôte en
+  // pleine vague ne savait pas que l'hôte parti avait déjà largué, et larguait une seconde fois : SV.airDone lui vient à présent du paquet
+  // (s.wb) ; la composition de la vague, qu'il n'a pas reçue, de survComp
   if (SV.phase === 'wave' && !SV.airDone && SV.wave >= SAMMO_K.airFrom && (SV.wave - SAMMO_K.airFrom) % SAMMO_K.airEvery === 0) {
-    const C = SV.comp, tot = C ? C.n + C.brutes : 1;
+    const C = survComp(), tot = C.n + C.brutes;
     if (tot - SV.toSpawn >= tot * 0.35) { SV.airDone = true; survAirdrop(); }
   }
 }

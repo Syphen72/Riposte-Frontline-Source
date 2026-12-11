@@ -2,7 +2,7 @@
 
 Produite à partir du code par `python3 tools/dev/assets.py`, que `build.py` lance à chaque construction : ne pas la modifier à la main. Tout le jeu est construit par le code (README, « Direction artistique : tout en code ») ; seules les textures photo, les ciels et les HDRI viennent de fichiers, tous en CC0. La description d'un asset est le commentaire écrit au-dessus de sa définition : pour la changer, changer le commentaire.
 
-223 prefabs, 40 props physiques, 47 surfaces photo, 62 surfaces procédurales, 16 atlas dessinés au chargement, 8 ciels photographiés, 3 HDRI, 19 armes, 18 accessoires.
+246 prefabs, 40 props physiques, 47 surfaces photo, 62 surfaces procédurales, 16 atlas dessinés au chargement, 8 ciels photographiés, 3 HDRI, 19 armes, 18 accessoires.
 
 ## Cartes
 
@@ -17,8 +17,8 @@ Produite à partir du code par `python3 tools/dev/assets.py`, que `build.py` lan
 | Stratus | `src/02yj-stratus.js` | wood, stone, strata, lawn, dirt, flagstone, humus, canvas, burlap, timber, bark | qwantani_dawn |
 | Simoun | `src/02yl-simoun.js` | stone, wood, sand, dirt, pise, adobe, galets, vase, strata, reg, canvas, laine, steel, burlap, timber, palmbark | quarry_01 |
 | French Dream | `src/02yn-french-dream.js` | plaster, slate, rooftiles, asphalt, concrete, pavers, lawn, pathgravel, wood, paintwood, rollshutter, steel, timber, bark, dirt, sand, canvas, cardboard | kloofendal_48d |
-| Holloway | `src/02yo-ferme.js` | plaster, slate, asphalt, sand, stone, rooftiles, concrete, pavers, lawn, pathgravel, wood, paintwood, steel, timber, bark, dirt, canvas, crate, burlap, cardboard, ashlar, rollshutter |  |
-| Halcyon | `src/02yp-galerie.js` | plaster, concrete, steel, asphalt, pavers, lawn, wood, paintwood, crate, cardboard, canvas, rollshutter, stone, slate, bark, dirt, pathgravel, rooftiles, timber |  |
+| Holloway | `src/02yo-ferme.js` | plaster, slate, asphalt, sand, stone, rooftiles, concrete, pavers, lawn, pathgravel, wood, paintwood, steel, timber, bark, dirt, canvas, crate, burlap, cardboard, ashlar, rollshutter | kloppenheim_02 |
+| Halcyon | `src/02yp-galerie.js` | plaster, concrete, steel, asphalt, pavers, lawn, wood, paintwood, crate, cardboard, canvas, rollshutter, stone, slate, bark, dirt, pathgravel, rooftiles, timber | kloppenheim_02 |
 
 ## Prefabs du décor
 
@@ -59,14 +59,14 @@ Construits une fois en coordonnées locales (posés sur y = 0, face principale v
 
 | Prefab | Paramètres | Description | Posé dans |
 | --- | --- | --- | --- |
-| `lampPost` | lit = litOn() | Lampadaire : socle, fût conique, crosse, lanterne ; allumé (lit, par défaut selon l'ambiance) : verre lumineux et lumière cuite sous la lanterne, rabattue vers le sol | 02s-sable (Khamsin), 02t-givre (Val-Blanc), 02yo-ferme (Holloway), 02yp-galerie (Halcyon) |
+| `lampPost` | lit = litOn() | Lampadaire : socle, fût conique, crosse, lanterne ; allumé (lit, par défaut selon l'ambiance) : verre lumineux et lumière cuite sous la lanterne, rabattue vers le sol | 02s-sable (Khamsin), 02t-givre (Val-Blanc), 02yp-galerie (Halcyon) |
 | `manhole` |  | Bouche d'égout (plaque en fonte) et grille d'avaloir, affleurantes | 02s-sable (Khamsin), 02yn-french-dream (French Dream) |
 | `drain` |  |  | 02s-sable (Khamsin), 02yn-french-dream (French Dream) |
 | `pebbles` | seed = 1 | Gravillons et petits débris épars (menus détails) | 02s-sable (Khamsin) |
 | `bollard` |  | Borne anti-stationnement | 02u-embruns (Kervénec) |
 | `dumpster` |  | Benne à ordures à chargement frontal (d'après photos) : cuve à face avant inclinée et dos droit, rebord, nervures verticales, fourreaux de levage sur les bouts, deux couvercles de plastique noir... | 02s-sable (Khamsin), 02u-embruns (Kervénec), 02yp-galerie (Halcyon) |
-| `tire` |  | Pile de pneus | 02k-dynprops |
-| `pole` |  | Poteau électrique en bois avec traverse et isolateurs | 02t-givre (Val-Blanc) |
+| `tire` |  | Pile de pneus | 02k-dynprops, 02yo-ferme (Holloway) |
+| `pole` |  | Poteau électrique en bois avec traverse et isolateurs | 02t-givre (Val-Blanc), 02yo-ferme (Holloway) |
 
 **Façades et toits**
 
@@ -93,7 +93,7 @@ Construits une fois en coordonnées locales (posés sur y = 0, face principale v
 | --- | --- | --- | --- |
 | `chair` |  | Chaise de terrasse en plastique moulé d'une pièce (d'après photos) : assise à bord roulé, dossier galbé et incliné, accoudoirs qui se prolongent en pieds avant, pieds arrière écartés ; teinte de... | 02k-dynprops |
 | `cafeTable` |  |  | 02k-dynprops |
-| `jar` | s = 1 | Jarre en terre cuite (d'après photos de jarres à eau) : pied tourné, panse ronde, épaule, col étroit et lèvre roulée ; l'intérieur du col descend dans l'ombre | 02k-dynprops |
+| `jar` | s = 1 | Jarre en terre cuite (d'après photos de jarres à eau) : pied tourné, panse ronde, épaule, col étroit et lèvre roulée ; l'intérieur du col descend dans l'ombre | 02k-dynprops, 02yo-ferme (Holloway) |
 | `spiceSack` |  | Sac d'épices ouvert, rebord roulé et monticule coloré | 02k-dynprops |
 
 **Pièces uniques des cartes (réutilisables)**
@@ -110,7 +110,7 @@ Construits une fois en coordonnées locales (posés sur y = 0, face principale v
 | `truss` | L | Ferme de toiture en treillis (le long de z, longueur L), en acier | 02s-sable (Khamsin) |
 | `column` | h | Colonne du souk : base moulurée, fût, chapiteau, sur hauteur h (teintable) | 02s-sable (Khamsin) |
 | `counter` |  | Comptoir de marchand (1,6 x 2,4 m) : caisson en planches verticales dans un cadre (montants d'angle, traverse haute), socle en retrait, plateau débordant, marchandises | 02s-sable (Khamsin) |
-| `lantern` |  | Lanterne marocaine en laiton suspendue par une chaîne (d'après photos) : maillons, dôme en bulbe et sa flèche, corps à six pans vitrés entre des montants, coupelle et goutte en bas ; flamme cuite... | 02s-sable (Khamsin), 02t-givre (Val-Blanc), 02yo-ferme (Holloway) |
+| `lantern` |  | Lanterne marocaine en laiton suspendue par une chaîne (d'après photos) : maillons, dôme en bulbe et sa flèche, corps à six pans vitrés entre des montants, coupelle et goutte en bas ; flamme cuite... | 02s-sable (Khamsin), 02t-givre (Val-Blanc) |
 | `hangLamp` | cool, len = 0.8 | Suspension sous un plafond (posée au plafond, pend de len m) : câble, abat-jour émaillé, ampoule ; sa lumière est cuite dans le volume d'éclairage. | 02s-sable (Khamsin), 02yo-ferme (Holloway), 02yp-galerie (Halcyon) |
 | `stall` | color | Étal de marché (2,4 x 1,2 m) : table, montants, toile tendue (simulée : Maker.toile, tenue aux bords avant et arrière et sur les montants, son lambrequin bat au vent), marchandises. | 02s-sable (Khamsin) |
 
@@ -138,12 +138,12 @@ Construits une fois en coordonnées locales (posés sur y = 0, face principale v
 | Prefab | Paramètres | Description | Posé dans |
 | --- | --- | --- | --- |
 | `palm` | h = 7, seed = 1, o = {} | Palmier dattier : tronc losangé à pied évasé, couronne dense de palmes arquées en V, palmes sèches pendantes, régimes de dattes ; variantes par o.v (PALM_KINDS) ; o.lite : version allégée pour une... | 02s-sable (Khamsin), 02yl-simoun (Simoun) |
-| `bush` | s = 1 | Buisson (cartes croisées) | 02s-sable (Khamsin), 02yo-ferme (Holloway), 02yp-galerie (Halcyon) |
+| `bush` | s = 1 | Buisson (cartes croisées) | 02s-sable (Khamsin), 02yp-galerie (Halcyon) |
 | `grass` | s = 1 | Touffe d'herbes sèches | 02s-sable (Khamsin) |
 | `bougainvillea` | w = 2.2, h = 2.6 | Bougainvillier grimpant sur une façade (repère de façade : plan du mur en z = 0) | 02s-sable (Khamsin) |
 | `rubble` | seed = 1, r = 1.2 | Gravats : blocs de béton et de brique chanfreinés, poussière | 02s-sable (Khamsin) |
 | `gravel` | seed = 1 | Gravillons : quelques galets serrés | 02h-nature |
-| `stone` | seed = 1 | Pierre isolée, lisse ou éclatée | 02h-nature |
+| `stone` | seed = 1 | Pierre isolée, lisse ou éclatée | 02h-nature, 02yo-ferme (Holloway) |
 | `chunk` | seed = 1 | Morceau de béton ou de parpaing : très anguleux, parfois un bout de fer à béton qui dépasse | 02h-nature |
 | `brick` | seed = 1, half = false | Brique pleine (22 x 10,5 x 6,5 cm) ou demi-brique, arêtes chanfreinées | 02h-nature |
 | `brickPile` | seed = 1 | Petit tas de briques tombées d'un mur : quelques-unes à plat, une ou deux de chant ou en appui | 02h-nature |
@@ -170,7 +170,7 @@ Construits une fois en coordonnées locales (posés sur y = 0, face principale v
 
 | Prefab | Paramètres | Description | Posé dans |
 | --- | --- | --- | --- |
-| `woodpile` | L = 2.4, H = 1.2, D = 0.5 | Bûcher : rondins fendus empilés (bois de bout en façade), petit toit de planches ; longueur L, hauteur H, profondeur D | 02i-hiver, 02t-givre (Val-Blanc) |
+| `woodpile` | L = 2.4, H = 1.2, D = 0.5 | Bûcher : rondins fendus empilés (bois de bout en façade), petit toit de planches ; longueur L, hauteur H, profondeur D | 02i-hiver, 02t-givre (Val-Blanc), 02yo-ferme (Holloway) |
 | `fence` | L = 4 | Barrière de bois (poteaux et deux lisses), longueur L le long de x ; sans collision (posée hors des passages) | 02yo-ferme (Holloway) |
 | `sled` |  | Luge de bois | 02k-dynprops |
 | `snowman` |  | Bonhomme de neige : trois boules, yeux de charbon, nez en carotte, bras en branches, écharpe et bonnet | 02k-dynprops |
@@ -303,9 +303,9 @@ Construits une fois en coordonnées locales (posés sur y = 0, face principale v
 
 | Prefab | Paramètres | Description | Posé dans |
 | --- | --- | --- | --- |
-| `fern` | kind = 'fernA', s = 1, seed = 1, n = 9 | Fougère au sol : une dizaine de frondes qui retombent. | 02r-serre, 02w-jardins |
+| `fern` | kind = 'fernA', s = 1, seed = 1, n = 9 | Fougère au sol : une dizaine de frondes qui retombent. | 02r-serre, 02w-jardins, 02yo-ferme (Holloway) |
 | `rosette` | kind = 'monstera', atlas = 'leafA', size = 1, n = 6, seed = 1, o = {} | Rosette de grandes feuilles dressées (monstera, alocasia, philodendron, bananier nain, calathea, hosta...) : n cartes inclinées vers l'extérieur | 02r-serre, 02w-jardins |
-| `clump` | kind = 'grass', atlas = 'leafB', w = 0.7, h = 0.6, n = 3, seed = 1, o = {} | Touffe de cartes croisées (fleurs, herbes, lavande, tulipes...) : n cartes verticales de largeur w et hauteur h autour de l'axe | 02q-jardin, 02r-serre, 02v-floreal (Hortus), 02w-jardins |
+| `clump` | kind = 'grass', atlas = 'leafB', w = 0.7, h = 0.6, n = 3, seed = 1, o = {} | Touffe de cartes croisées (fleurs, herbes, lavande, tulipes...) : n cartes verticales de largeur w et hauteur h autour de l'axe | 02q-jardin, 02r-serre, 02v-floreal (Hortus), 02w-jardins, 02yo-ferme (Holloway), 02yoa-ferme-kit |
 | `liana` | w = 1.4, h = 2.6, seed = 1 | Liane qui pend (sprite A, accrochée en haut) : carte verticale de largeur w, hauteur h, du sol y = 0 au point d'accroche y = h | 02r-serre |
 | `hanging` | kind = 'wisteria', w = 1.0, h = 2.4, seed = 1 | Lierre ou glycine plaqués : même principe, pendant d'un support horizontal (sprite B) | 02w-jardins |
 | `reeds` | h = 2.0, seed = 1 | Roseaux, papyrus, quenouilles : cartes croisées hautes | 02w-jardins |
@@ -318,7 +318,7 @@ Construits une fois en coordonnées locales (posés sur y = 0, face principale v
 
 | Prefab | Paramètres | Description | Posé dans |
 | --- | --- | --- | --- |
-| `topiary` | kind = 'cone', s = 1 | Topiaire en pot de pierre : cône, boule, spirale ou cube de buis, h hauteur du feuillage | 02v-floreal (Hortus) |
+| `topiary` | kind = 'cone', s = 1 | Topiaire en pot de pierre : cône, boule, spirale ou cube de buis, h hauteur du feuillage | 02v-floreal (Hortus), 02yp-galerie (Halcyon) |
 | `gbench` |  | Banc de parc : lattes de bois sur flancs de fonte, dossier. | 02q-jardin |
 | `urn` | kind = 'roseP', atlas = 'leafB', s = 1 | Urne de pierre sur piédestal, avec sa plante (kind : sprite de PF.clump) | 02w-jardins |
 
@@ -474,7 +474,7 @@ Construits une fois en coordonnées locales (posés sur y = 0, face principale v
 | Prefab | Paramètres | Description | Posé dans |
 | --- | --- | --- | --- |
 | `fdBin` | lid = [0.98, 0.78, 0.12] | Poubelle à roulettes (cuve gris anthracite, couvercle de la couleur de la collecte) | 02ym-pavillons-kit |
-| `fdMailbox` |  | Boîte aux lettres sur pied (plastique beige, comme sur les photos) | 02yn-french-dream (French Dream) |
+| `fdMailbox` |  | Boîte aux lettres sur pied (plastique beige, comme sur les photos) | 02yn-french-dream (French Dream), 02yo-ferme (Holloway) |
 | `fdLamp` |  | Lampadaire de lotissement : mât gris effilé, lanterne plate | 02yn-french-dream (French Dream) |
 | `fdPool` | r = 2.2 | Piscine hors-sol à structure tubulaire (diamètre 2 r, haute de 1,22 m) : liner bleu clair, margelle de PVC, poteaux, échelle ; l'eau est posée à part (pondAdd, bassin où l'on entre), ses collisions... | 02yn-french-dream (French Dream) |
 | `fdTrampoline` | r = 1.8 | Trampoline à filet de protection : cadre et tapis à 0,8 m, poteaux mousse, filet tendu ; collisions à part (fdNetCols : le filet arrête les soldats, ni les tirs ni la vue) | 02yn-french-dream (French Dream) |
@@ -498,9 +498,73 @@ Construits une fois en coordonnées locales (posés sur y = 0, face principale v
 | Prefab | Paramètres | Description | Posé dans |
 | --- | --- | --- | --- |
 | `fdMixer` |  | Bétonnière de chantier (prop physique, fdMixer) : châssis de tubes rouges en A sur deux roues et deux pieds, cuve orange inclinée sur sa fourche, moteur, volant de basculement ; roues vers +z | 02ym-pavillons-kit |
-| `fdBrouette` |  | Brouette de chantier (prop physique, fdBrouette) : bac de tôle galvanisée évasé et ouvert, un peu de sable dedans, brancards de tube posés sur la roue (devant, +z) et sur deux pieds à l'arrière,... | 02ym-pavillons-kit |
+| `fdBrouette` |  | Brouette de chantier (prop physique, fdBrouette) : bac de tôle galvanisée évasé et ouvert, un peu de sable dedans, brancards de tube posés sur la roue (devant, +z) et sur deux pieds à l'arrière,... | 02ym-pavillons-kit, 02yo-ferme (Holloway) |
 | `fdBlockPallet` |  | Palette de parpaings filmée (1,2 x 1,0, 1 m) | 02yn-french-dream (French Dream) |
 | `fdSkip` |  | Benne de chantier (3,6 x 1,8) : tôle jaune, côtés évasés, gravats | 02yn-french-dream (French Dream) |
+
+### `src/02yoa-ferme-kit.js`
+
+**Silo à grain : fût de douves de béton cerclé d'acier, dôme de tôle, évent, échelle à crinoline (côté +z), goulotte au pied**
+
+| Prefab | Paramètres | Description | Posé dans |
+| --- | --- | --- | --- |
+| `frmSilo` | h = 11, r = 2.3 |  | 02yo-ferme (Holloway) |
+| `frmWindpump` | h = 9 |  | 02yo-ferme (Holloway) |
+
+**Abreuvoir de tôle galvanisée (demi-fût sur pieds), eau sombre**
+
+| Prefab | Paramètres | Description | Posé dans |
+| --- | --- | --- | --- |
+| `frmTrough` | L = 2.2 |  | 02yo-ferme (Holloway) |
+
+**Épouvantail : poteau et traverse, chemise rouge délavée, pantalon de toile, tête de jute, chapeau de paille, paille aux poignets**
+
+| Prefab | Paramètres | Description | Posé dans |
+| --- | --- | --- | --- |
+| `frmScarecrow` | seed = 1 |  | 02yo-ferme (Holloway) |
+| `frmCross` |  | (6.4.0) Croix nue : le poteau et la traverse d'un épouvantail dont il ne reste rien, des tours de corde aux poignets et à la taille, un bout qui pend. | 02yo-ferme (Holloway) |
+
+**Balle ronde de foin, couchée (axe x), cœur roulé plus sombre sur les faces**
+
+| Prefab | Paramètres | Description | Posé dans |
+| --- | --- | --- | --- |
+| `frmRoundBale` | seed = 1 |  | 02yo-ferme (Holloway) |
+
+**Maïs sec sur pied (jamais récolté) : la plante peinte de l'herbier (case cornDry), en cartes croisées**
+
+| Prefab | Paramètres | Description | Posé dans |
+| --- | --- | --- | --- |
+| `frmCorn` | h = 1.9, seed = 1 |  | 02yo-ferme (Holloway) |
+| `frmStubble` | seed = 1 | Chaume (champ moissonné) : touffe d'herbe haute très courte, teinte paille | 02yo-ferme (Holloway) |
+
+**Arbre mort : tronc gris nu, branches tordues qui se divisent (silhouette dans la brume)**
+
+| Prefab | Paramètres | Description | Posé dans |
+| --- | --- | --- | --- |
+| `frmDeadTree` | h = 9, seed = 1 |  | 02yo-ferme (Holloway) |
+| `frmStump` | seed = 1 | Souche : tronc scié court, cernes clairs dessus, racines qui plongent | 02yo-ferme (Holloway) |
+| `frmLog` | L = 4, r = 0.3, seed = 1 | Tronc couché (axe x), bouts sciés ou cassés, mousse sur le dessus | 02yo-ferme (Holloway) |
+
+**Poulailler : cabane sur pieds, toit de tôle à un pan, rampe, enclos grillagé (piquets et fils)**
+
+| Prefab | Paramètres | Description | Posé dans |
+| --- | --- | --- | --- |
+| `frmCoop` |  |  | 02yo-ferme (Holloway) |
+| `frmWell` |  |  | 02yo-ferme (Holloway) |
+| `frmBarnLight` | tint = [0.16, 0.26, 0.2] |  | 02yo-ferme (Holloway), 02yoa-ferme-kit |
+| `frmYardLight` |  | Lampe de cour : poteau de bois, traverse, lampe à col de cygne en tête (vers +z), câble d'arrivée ---------- | 02yo-ferme (Holloway) |
+| `frmBellPost` |  |  | 02yo-ferme (Holloway) |
+| `frmBell` |  | La cloche : fonte rouillée, bouche en bas, sous un joug de chêne ; l'axe en 0 (le long de x), le levier vers +z. | 02yo-ferme (Holloway) |
+| `frmTractor` |  |  | 02yo-ferme (Holloway) |
+
+**Mobilier de la maison**
+
+| Prefab | Paramètres | Description | Posé dans |
+| --- | --- | --- | --- |
+| `frmBed` | quilt = [0.5, 0.2, 0.18] | Lit de ferme (tête en -x, 2 x 1,4 m) : tête et pied de bois, matelas, couette, oreiller, couverture en travers | 02yo-ferme (Holloway) |
+| `frmNightstand` |  | Table de chevet : tiroir, bougeoir | 02yo-ferme (Holloway) |
+| `frmStove` |  | Cuisinière émaillée (devant +z) : four et sa vitre, quatre feux, manettes, dosseret, une marmite | 02yo-ferme (Holloway) |
+| `frmSink` | L = 1.5 | Évier sur meuble bas (devant +z, L m de long) : portes et poignées, plan de travail, bac émaillé, robinet col de cygne, égouttoir | 02yo-ferme (Holloway) |
 
 ### `src/02yp-galerie.js` (Halcyon)
 
@@ -515,6 +579,12 @@ Construits une fois en coordonnées locales (posés sur y = 0, face principale v
 | Prefab | Paramètres | Description | Posé dans |
 | --- | --- | --- | --- |
 | `galCart` |  |  | 02yp-galerie (Halcyon) |
+
+**Barrière de police (cadre de tubes, barreaux, deux pieds plats) ; fallen : couchée à plat, sans ses pieds**
+
+| Prefab | Paramètres | Description | Posé dans |
+| --- | --- | --- | --- |
+| `galBarrier` | fallen = false |  | 02yp-galerie (Halcyon) |
 
 ## Props physiques
 

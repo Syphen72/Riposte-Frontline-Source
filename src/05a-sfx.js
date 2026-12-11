@@ -65,8 +65,9 @@ function sfxLead(b, n, pk, rate) {
   if (b.length < n * r + best - 64) best = 0; // tampon trop court pour contenir ce délai : le décodeur l'a déjà enlevé
   return best / b.sampleRate;
 }
-/* Charge et décode un paquet (une seule fois) ; renvoie une promesse vraie si le paquet est prêt */
-function sfxLoad(key) {
+/* Charge et décode un paquet (une seule fois) ; renvoie une promesse vraie si le paquet est prêt. only : les seules banques à décoder (une
+   ambiance qui prend une banque ou deux à un autre paquet : 05c-ambiance.js) */
+function sfxLoad(key, only) {
   const cur = SFX.state.get(key); if (cur) return cur.p;
   const st = { s: 'loading', p: null }; SFX.state.set(key, st);
   st.p = (async () => {
@@ -76,6 +77,7 @@ function sfxLoad(key) {
     for (const id of Object.keys(d.s)) {
       if (SFX.state.get(key) !== st || !AU.ctx) return false; // paquet libéré pendant le décodage
       if (COARSE && +((id.match(/-(\d+)$/) || [])[1] || 0) > 2) continue; // téléphone : deux variantes par banque
+      if (only && !only.includes(id.replace(/-\d+$/, ''))) continue;
       const v = d.s[id], b = await sfxDecode(sfxDecodeCtx(key, id), v[2]);
       if (!b || SFX.state.get(key) !== st) continue;
       const g = id.replace(/-\d+$/, '');

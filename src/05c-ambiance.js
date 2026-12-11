@@ -47,42 +47,83 @@ function sfxAt(id, pos, gain = 1, o) {
 
 /* ---------- Ambiance des cartes ----------
    MAP_DEFS.<id>.sound = {
-     pack : paquet d'échantillons de la carte (chargé au lancement de la carte, libéré avec elle),
-     bed : gain du lit stéréo bouclé (a_bed : vent, mer, jardin...), qui remplace le vent synthétisé,
+     pack : paquet d'échantillons de la carte, ou liste de paquets (chargés au lancement de la carte, libérés avec elle ; l'ambiance démarre
+            quand tous sont prêts),
+     keep : les seules banques à garder des paquets une fois décodés (les autres sont libérées aussitôt : d'un paquet, la fontaine seule),
+     bed : gain du lit stéréo bouclé (a_bed : vent, mer, jardin...), qui remplace le vent synthétisé ; bedId : une autre banque pour le lit,
+     bedIn : le lit est un son du dedans (le ronflement d'un bâtiment) : c'est dehors qu'il s'étouffe et baisse,
      spots : ponctuels { id, every : [min, max] s entre deux, gain, dist : [min, max] m autour du joueur, y : [min, max] hauteur,
-             at : fonction qui renvoie une position (sinon autour du joueur), ref, roll },
-     loops : (fonction qui renvoie) des sources fixes en boucle { id, p : [x, y, z], gain, ref, roll, max },
+             at : fonction qui renvoie une position (sinon autour du joueur) ou une liste de positions (la même prise jouée de chacune : les
+             pavillons d'une sono), ref, roll, grp : groupe, inner : un son du dedans, que le toit ne baisse pas },
+     loops : (fonction qui renvoie) des sources fixes en boucle { id, p : [x, y, z], gain, ref, roll, max, grp : groupe },
+     synth : banques calculées { id : fonction qui renvoie ses prises }, au chargement de la carte (l'écran de chargement couvre leur calcul ;
+             sans contexte audio à ce moment, au départ de l'ambiance), libérées avec elle,
      fountain : gain des fontaines (jets d'eau posés par pondAdd, banque a_fountain) }.
+   Groupes : les boucles et les ponctuels d'un même groupe passent par un gain commun, que ambLevel(groupe, v) règle de dehors (les grillons
+   qui se taisent, les néons sans courant : 09ib-survie-son.js) ; le niveau demandé reste d'un départ de l'ambiance à l'autre, sur la carte.
    Sous un toit (AU.inside), le lit s'étouffe et baisse, les ponctuels aussi. */
-const AMB = { def: null, pack: null, on: false, out: null, lp: null, bed: null, loops: [], next: [] };
+const AMB = { def: null, pack: null, on: false, out: null, lp: null, bed: null, loops: [], next: [], grp: null, gv: {} };
 const AMBW = []; // jets d'eau des fontaines de la carte (pondAdd) : { x, y, z }, vidés avec elle
+/* Les paquets d'une ambiance (pack : un nom ou une liste) */
+const ambPacks = (S) => (Array.isArray(S.pack) ? S.pack : [S.pack]);
 function ambLoad(def) {
   ambUnload();
-  const S = def && def.sound; if (!S || !SFX_PACKS[S.pack]) return;
-  AMB.def = S; AMB.pack = S.pack;
-  if (AU.ctx) sfxLoad(S.pack).then((ok) => { if (ok && AMB.on && AMB.pack === S.pack) ambStart(); });
+  const S = def && def.sound; if (!S || !ambPacks(S).every((k) => SFX_PACKS[k])) return;
+  AMB.def = S; AMB.pack = ambPacks(S).slice();
+  ambSynth(S);
+  if (AU.ctx) ambFetch();
+}
+/* Les banques calculées de l'ambiance qui manquent, si le contexte audio est là */
+function ambSynth(S) {
+  if (S.synth && AU.ctx) for (const id in S.synth) if (!sfxHas(id)) SFX.bank.set(id, S.synth[id]());
+}
+/* Charge les paquets (chacun une seule fois ; keep : ses seules banques décodées) ; l'ambiance démarre quand tous sont prêts, s'ils sont
+   encore ceux de la carte */
+function ambFetch() {
+  const P = AMB.pack, S = AMB.def;
+  Promise.all(P.map((k) => sfxLoad(k, S.keep))).then((ok) => { if (ok.every(Boolean) && AMB.on && AMB.pack === P) { ambKeep(S, P); ambStart(); } });
+}
+/* keep : ce qui n'y est pas quitte la mémoire (un paquet déjà décodé en entier) */
+function ambKeep(S, P) {
+  if (!S.keep) return;
+  for (const k of P) for (const g of SFX.of.get(k) || []) if (!S.keep.includes(g)) { SFX.bank.delete(g); SFX.last.delete(g); }
 }
 function ambUnload() {
   ambStop(true);
-  if (AMB.pack) sfxUnload(AMB.pack);
-  AMB.pack = null; AMB.def = null; AMBW.length = 0;
+  if (AMB.pack) for (const k of AMB.pack) sfxUnload(k);
+  if (AMB.def && AMB.def.synth) for (const id in AMB.def.synth) SFX.bank.delete(id);
+  AMB.pack = null; AMB.def = null; AMBW.length = 0; AMB.gv = {};
 }
 /* Allumée au lancement d'une partie, éteinte au retour aux menus (setAmbience) */
 function ambSet(on) {
   AMB.on = on;
   if (!on) { ambStop(false); return; }
-  if (AMB.pack && AU.ctx) sfxLoad(AMB.pack).then((ok) => { if (ok && AMB.on && AMB.def) ambStart(); });
+  if (AMB.pack && AU.ctx) ambFetch();
+}
+/* Le gain commun du groupe g (créé au premier appel, au niveau demandé), ou la sortie de l'ambiance sans groupe */
+function ambGroup(g) {
+  if (!g) return AMB.out;
+  let n = AMB.grp[g];
+  if (!n) { n = AMB.grp[g] = AU.ctx.createGain(); n.gain.value = AMB.gv[g] === undefined ? 1 : AMB.gv[g]; n.connect(AMB.out); }
+  return n;
+}
+/* Niveau v du groupe g (fondu de constante tau), gardé pour le prochain départ de l'ambiance */
+function ambLevel(g, v, tau = 0.15) {
+  AMB.gv[g] = v;
+  const n = AMB.grp && AMB.grp[g]; if (n) n.gain.setTargetAtTime(v, AU.ctx.currentTime, tau);
 }
 function ambStart() {
-  if (AMB.out || !AMB.def || !AU.ready || !sfxReady(AMB.pack)) return;
+  if (AMB.out || !AMB.def || !AU.ready || !AMB.pack || !AMB.pack.every(sfxReady)) return;
   const S = AMB.def, ctx = AU.ctx, t = ctx.currentTime;
+  ambSynth(S);
   AMB.out = ctx.createGain(); AMB.out.gain.value = 0.0001; AMB.out.gain.setTargetAtTime(1, t, 1.2); AMB.out.connect(AU.bus);
   AMB.lp = ctx.createBiquadFilter(); AMB.lp.type = 'lowpass'; AMB.lp.frequency.value = 18000; AMB.lp.connect(AMB.out);
-  AMB.bed = sfxPlay('a_bed', AMB.lp, t, { loop: true, off: rand(0, 20), gain: S.bed || 0.5 });
+  AMB.grp = {};
+  AMB.bed = sfxPlay(S.bedId || 'a_bed', AMB.lp, t, { loop: true, off: rand(0, 20), gain: S.bed || 0.5 });
   if (AMB.bed && AU.windOut) AU.windOut.gain.setTargetAtTime(0, t, 1.2);
   const L = typeof S.loops === 'function' ? S.loops() : (S.loops || []);
   for (const l of L) {
-    const E = sfxEmitter(l.id, new V3(l.p[0], l.p[1], l.p[2]), { loop: true, off: rand(0, 4), rate: rand(0.96, 1.04), gain: l.gain || 0.5, ref: l.ref || 4, roll: l.roll || 1.4, max: l.max || 150, air: 60, dest: AMB.out, verb: 0.1 });
+    const E = sfxEmitter(l.id, new V3(l.p[0], l.p[1], l.p[2]), { loop: true, off: rand(0, 4), rate: rand(0.96, 1.04), gain: l.gain || 0.5, ref: l.ref || 4, roll: l.roll || 1.4, max: l.max || 150, air: 60, dest: ambGroup(l.grp), verb: 0.1 });
     if (E) AMB.loops.push(E);
   }
   if (S.fountain) {
@@ -104,7 +145,7 @@ function ambStop(now) {
     for (const E of loops) { try { E.v.s.stop(); } catch (e) { /* idem */ } }
     o.disconnect();
   }, tau * 6000 + 100);
-  AMB.out = null; AMB.lp = null; AMB.bed = null; AMB.loops = []; AMB.next = [];
+  AMB.out = null; AMB.lp = null; AMB.bed = null; AMB.loops = []; AMB.next = []; AMB.grp = null;
 }
 /* À chaque image (sfxTick) : intérieur/extérieur, ponctuels */
 function ambTick(dt) {
@@ -112,8 +153,10 @@ function ambTick(dt) {
   const S = AMB.def, ins = AU.inside || 0, t = AU.ctx.currentTime;
   // lit fait d'eau (S.water : distance de la caméra à l'eau, en m) : plein au bord, plus bas et plus sourd en s'éloignant (-4 dB à 18 m, -13 dB à 30 m)
   const far = S.water ? smoothstep(3, 35, S.water(camera.position.x, camera.position.z)) : 0;
-  AMB.lp.frequency.setTargetAtTime(Math.min(lerp(18000, 1100, ins), lerp(18000, 2500, far)), t, 0.25);
-  if (AMB.bed) AMB.bed.g.gain.setTargetAtTime((S.bed || 0.5) * (1 - 0.45 * ins) * (1 - 0.85 * far), t, 0.25);
+  // (un lit du dedans, bedIn : étouffé dehors, plein sous le toit)
+  const bi = S.bedIn ? 1 - ins : ins;
+  AMB.lp.frequency.setTargetAtTime(Math.min(lerp(18000, 1100, bi), lerp(18000, 2500, far)), t, 0.25);
+  if (AMB.bed) AMB.bed.g.gain.setTargetAtTime((S.bed || 0.5) * (1 - 0.45 * bi) * (1 - 0.85 * far), t, 0.25);
   const spots = S.spots || [];
   for (let i = 0; i < spots.length; i++) {
     if ((AMB.next[i] -= dt) > 0) continue;
@@ -122,7 +165,9 @@ function ambTick(dt) {
     let p;
     if (sp.at) p = sp.at();
     else { const a = rand(0, TAU), d = rand(sp.dist[0], sp.dist[1]), c = camera.position; p = new V3(c.x + Math.cos(a) * d, rand(sp.y[0], sp.y[1]), c.z + Math.sin(a) * d); }
-    sfxEmitter(sp.id, p, { gain: sp.gain * (1 - 0.6 * ins), ref: sp.ref || 8, roll: sp.roll || 1, max: 400, air: 120, dest: AMB.out, verb: 0.25, rate: rand(0.94, 1.06) });
+    const o = { gain: sp.gain * (sp.inner ? 1 : 1 - 0.6 * ins), ref: sp.ref || 8, roll: sp.roll || 1, max: 400, air: 120, dest: ambGroup(sp.grp), verb: 0.25, rate: rand(0.94, 1.06) };
+    // une liste de positions : la même prise, jouée de chacune
+    if (Array.isArray(p)) { o.e = sfxPick(sp.id); for (const q of p) sfxEmitter(sp.id, q, o); } else sfxEmitter(sp.id, p, o);
   }
 }
 

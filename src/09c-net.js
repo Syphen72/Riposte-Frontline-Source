@@ -771,6 +771,8 @@ function netClientMsg(m) {
       for (const it of m.l) if (Array.isArray(it) && typeof it[0] === 'string') netApply(it[0], it[1]);
       if (typeof m.tl === 'number' && isFinite(m.tl)) { MATCH.timeLeft = m.tl; cdNetIn(m.cd); } // (tl : l'envoi de l'hôte lui-même, pas un état relayé)
       if (m.dm && MATCH.mode === 'dom') domNetApply(m.dm);
+      // (survie : l'arme de chacun de mes morts que l'hôte va me créditer, 09ib-survie-score.js)
+      if (m.sv && MATCH.mode === 'zombie') survNetKillsPre(m.sv);
       if (m.sv && MATCH.mode === 'zombie') survNetSnapIn(m.sv); // (survie : morts, vague, barricades, 09ia-survie.js)
       if (m.ws) dmgNetSnapIn(m.ws); // état du décor (04c-degats.js)
       break;
@@ -919,6 +921,8 @@ function netApply(id, P) {
   e.health = clamp(numOr(s[11]), 0, 100);
   if (P.ak && typeof P.ak === 'object') NET.ak.set(id, P.ak); // événements appliqués par cet expéditeur, par expéditeur (netAckOf) : lu avant ses événements, qui le suivent dans le même état
   e.kills = P.k | 0; e.deaths = P.d | 0; e.assists = P.a | 0; e.score = P.sc | 0;
+  // survie : ses morts abattus et son score (zk, zs : 09ib-survie-score.js)
+  survPresIn(e, P);
   if (P.dr) fpvNet(e, P.dr);
   if (P.mk) mechaNet(e, P.mk);
   if (P.u) unitsNet(e, P.u); // unités posées : mines, tourelle, chien robot (08h-unites.js)
@@ -1185,6 +1189,8 @@ function netPresence(e, now) {
   const s = [r(e.pos.x), r(e.pos.y), r(e.pos.z), r(me ? (PILOT.d ? PILOT.yaw : PL.yaw) : e.yaw, 3), r(me ? (PILOT.d ? PILOT.pitch : PL.pitch) : e.pitch, 3), r(e.vel.x, 1), r(e.vel.z, 1),
     e.crouch ? ((e.slideT || 0) > 0 ? 2 : 1) : 0, e.sprinting ? 1 : 0, e.alive ? 1 : 0, (me ? VM.ads : e.arms.adsW) > 0.5 ? 1 : 0, Math.max(0, Math.round(e.health))];
   const p = { ts: Math.round(now), n: me ? NET.nick : e.name, t: e.team, w: me ? curW().def.id : armsW(e).def.id, g: me ? curW().def.key : armsW(e).def.key, s, f: me ? NET.shots : e.arms.shots, k: e.kills, d: e.deaths, a: e.assists, sc: e.score, sk: skinOf(e), ev: netEvList(e, now) };
+  // survie : morts abattus et score (zk, zs : 09ib-survie-score.js)
+  survPresOut(e, p);
   const dr = fpvPub(e); if (dr) p.dr = dr; // drone kamikaze en vol (08e-fpv.js)
   const un = unitsPub(e); if (un) p.u = un;
   if (e === PL.ent) { const gr = grapplePub(); if (gr) p.gr = gr; } // câble de grappin (08k-grappin.js)

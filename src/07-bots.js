@@ -109,6 +109,11 @@ function spawnEntity(e) {
   e.pos.copy(chooseSpawn(e)); e.vel.set(0, 0, 0); e.vy = 0; spawnNote(e);
   e.yaw = spawnYaw(e, e.pos); e.pitch = 0; e.protT = modeDef().prot;
   e.alive = true; e.health = 100; e.streak = 0; e.comboN = 0; e.crouch = false; e.crouchAmt = 0; e.slideT = 0; e.slideCd = 0; e.slideBuf = 0; e.slideAmt = 0; e.dmgBy.clear(); e.voidDead = false;
+  // (survie : le recul d'un coup de brute et la prise d'un mort, posés sur un corps qui vient de mourir, ne le suivent pas quand il réapparaît)
+  e.kbx = 0; e.kbz = 0; e.zGrabT = 0; e.zGrabBy = null;
+  // (survie : qui apparaît est debout ; une partie perdue à terre laissait le drapeau au joueur, qui rampait dans la partie suivante, quel
+  // qu'en soit le mode)
+  e.downed = false; e.dnRev = false;
   if (!e.isPlayer) {
     e.arms = makeArms([e.weapon.id], 60); e.input = makeInput(); e.onGround = true; e.vy = 0; e.eyeH = 1.62; e.sprinting = false; e.lastShots = 0; e.burstLeft = 0;
     e.target = null; e.visible = false; e.lastSeenT = -99; e.path = null; e.goal = null; e.nades = NADE_COUNT; e.nadeType = botNadeType(); e.nadeCd = rand(8, 28); e.nadeOn = Math.random() < 0.8 * botDiff().nade; e.aw.clear(); e.aimT = null; e.lookAtT = 0; e.fear = 0; e.sq = null; e.lastHitT = -9;
@@ -195,7 +200,7 @@ function botSense(b, now) {
   const fx = -Math.sin(b.lookYaw), fz = -Math.cos(b.lookYaw);
   let best = null, bd = 1e9, glance = null, gw = 0;
   for (const e of entities) {
-    if (!e.alive || e.off || e.inMecha || allied(e, b)) continue; // (un pilote à bord ne se voit pas : on tire sur le mecha, mechaBotsShoot)
+    if (!e.alive || e.off || e.inMecha || e.zSleep || allied(e, b)) continue; // (un pilote à bord ne se voit pas : on tire sur le mecha, mechaBotsShoot)
     const dx = e.pos.x - b.pos.x, dz = e.pos.z - b.pos.z, d = hyp(dx, dz);
     let aw = b.aw.get(e) || 0;
     if (d > 100) { if (aw > 0) b.aw.set(e, Math.max(0, aw - D.see * sdt)); continue; }
@@ -207,8 +212,9 @@ function botSense(b, now) {
     if (tracking) f = Math.max(f, 0.7);
     let seen = 0;
     if (f > 0 && !blind) { // tête et buste : deux lignes de vue ; un adversaire à demi caché se repère plus lentement ; pas à travers un fumigène
-      if (lineClear(eye, entHead(e, _v2)) && !smokeBlocks(eye, _v2)) seen += 0.55;
-      if (lineClear(eye, entChest(e, _v3)) && !smokeBlocks(eye, _v3)) seen += 0.55;
+      // (ni à travers le maïs debout de Holloway : cornBlocks, 09ib-survie-mais.js)
+      if (lineClear(eye, entHead(e, _v2)) && !smokeBlocks(eye, _v2) && !cornBlocks(eye, _v2)) seen += 0.55;
+      if (lineClear(eye, entChest(e, _v3)) && !smokeBlocks(eye, _v3) && !cornBlocks(eye, _v3)) seen += 0.55;
     }
     if (seen > 0) {
       const sp = hyp(e.vel.x, e.vel.z), A = e.arms ? armsW(e).def : null;
@@ -643,10 +649,13 @@ function flashBang(p, owner) {
   let hit = 0;
   for (const b of entities) {
     if (b.isPlayer || !b.alive || b.off) continue;
-    const kb = flashSeen(q, entEye(b, _flE), -Math.sin(b.lookYaw) * Math.cos(b.pitch || 0), Math.sin(b.pitch || 0), -Math.cos(b.lookYaw) * Math.cos(b.pitch || 0));
-    if (kb <= 0.12) continue;
+    // (un mort n'a pas de regard à part : son corps, yaw ; sans quoi la force valait NaN, et chaque mort à portée donnait la croix)
+    const yw = b.isZombie ? b.yaw : b.lookYaw;
+    const kb = flashSeen(q, entEye(b, _flE), -Math.sin(yw) * Math.cos(b.pitch || 0), Math.sin(b.pitch || 0), -Math.cos(yw) * Math.cos(b.pitch || 0));
+    if (!(kb > 0.12)) continue;
     if (owner === PL.ent && !allied(b, owner)) hit++;
-    if (!b.isRemote) { b.blindT = Math.max(b.blindT || 0, MATCH.time + FLASH.max * kb); b.visible = false; b.forceDecide = true; }
+    if (b.isZombie) zombieFlash(b, kb);
+    else if (!b.isRemote) { b.blindT = Math.max(b.blindT || 0, MATCH.time + FLASH.max * kb); b.visible = false; b.forceDecide = true; }
   }
   if (hit && MATCH.state === 'playing') hitFeedback(false, false);
 }
@@ -714,6 +723,8 @@ function explode(p, owner, weaponName, radius, maxDmg, life, roofK) {
   PL.shake = Math.max(PL.shake, clamp(1 - dc / 34, 0, 1) * 1.5); // la secousse décroît avec la distance
   if (dc < 14) FinalShader.uniforms.uFlash.value = Math.max(FinalShader.uniforms.uFlash.value, (1 - dc / 14) * 0.45);
   if (owner && owner.isRemote) return; // grenade d'un joueur distant : c'est son lanceur qui calcule les dégâts
+  // (6.4.0) le décor en survie (DMG_WORLD, 04c-degats.js) : l'hôte calcule ses coups, un invité ne fait que voir l'explosion
+  if (owner === DMG_WORLD && !dmgAuth()) return;
   if (MECHAS.length && owner) mechaBlast(p, owner, radius, maxDmg); // le blindage d'un mecha ennemi (08f-mecha.js)
   if (KS.helis.length && owner) heliBlast(p, owner, radius, maxDmg); // un hélicoptère ennemi à portée du souffle (Breachline : roquette, grenade sur un hélicoptère bas)
   const c = new V3(p.x, p.y + 0.35, p.z), open = roofK !== undefined && !roofAbove(p.x, p.y + 0.5, p.z, 30);
@@ -728,7 +739,9 @@ function explode(p, owner, weaponName, radius, maxDmg, life, roofK) {
     if (open && roofAbove(hd.x, hd.y + 0.1, hd.z, 30)) dmg *= roofK; // à l'abri d'un toit, d'une bombe tombée dehors
     const rd = ch.clone().sub(c); rd.y = Math.max(rd.y, 0) + 0.8; rd.normalize();
     e.lastForce = { dir: rd, mag: 7 + 10 * (1 - d / radius), lift: 7 + 9 * (1 - d / radius), part: 'body', radial: true };
-    applyDamage(e, dmg, owner, weaponName, false, ch.clone().sub(c).normalize(), undefined, life);
+    // (6.4.0) le décor : un survivant distant reçoit son coup par 'wd', un mort abattu revient au dernier joueur qui avait touché le danger
+    if (owner === DMG_WORLD && e.isRemote) { dmgWorldRemote(e, dmg, weaponName, ch.clone().sub(c).normalize(), p); continue; }
+    applyDamage(e, dmg, owner === DMG_WORLD ? dmgWorldBy(e) : owner, weaponName, false, ch.clone().sub(c).normalize(), owner === DMG_WORLD ? DMG_WORLD.pos : undefined, life);
   }
   soundEvents.push({ pos: p.clone(), team: owner.team, who: owner, t: MATCH.time, loud: true }); while (soundEvents.length > 60) soundEvents.shift();
 }

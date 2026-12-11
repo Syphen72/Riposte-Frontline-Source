@@ -46,6 +46,7 @@ const SWITCH = { dur: 0.44, swap: 0.24 };
 function ctlMove(ent, dt) {
   const I = ent.input, A = ent.arms, d = armsW(ent).def;
   let sprint = I.sprint && I.mz > 0.3 && !I.ads && !ent.blockSprint && A.boltT <= 0 && (!ent.busy || ent.sprintBusyOk);
+  if (ent.zGrabT > 0) { sprint = false; ent.slideT = 0; ent.slideBuf = 0; } // (survie : tenu par un mort, ni course ni glissade, 07ga-corps-a-corps.js)
   // glissade : démarrage, puis la course n'est plus « un sprint » (on peut tirer et viser)
   ent.slideCd = Math.max(0, (ent.slideCd || 0) - dt);
   let slid = false, sliding = (ent.slideT || 0) > 0;
@@ -72,6 +73,9 @@ function ctlMove(ent, dt) {
   if (sprint) spd *= SPRINT_MUL; else if (A.adsW > 0.5) spd *= d.scope ? 0.4 : 0.58;
   if (ent.crouch) spd *= 0.6;
   if (ent.downed) { spd *= 0.3; sprint = false; ent.crouch = true; } // (survie : à terre, on rampe, 09ia-survie.js)
+  if (ent.zGrabT > 0) spd *= ZMEL.grabMove;
+  // (survie : la boisson énergisante, 09ib-survie-boutiques.js)
+  if (ent.svFast && SV.on) spd *= ent.svFast;
   const fx = -Math.sin(ent.yaw), fz = -Math.cos(ent.yaw), rx = Math.cos(ent.yaw), rz = -Math.sin(ent.yaw);
   let wx = fx * I.mz + rx * I.mx, wz = fz * I.mz + rz * I.mx; const wl = hyp(wx, wz);
   if (wl > 1) { wx /= wl; wz /= wl; }
@@ -93,11 +97,12 @@ function ctlMove(ent, dt) {
     if (ent.slideT <= 0) { ent.slideT = 0; ent.slideCd = SLIDE.cd; }
   } else { ent.vel.x = damp(ent.vel.x, wx * spd, acc, dt); ent.vel.z = damp(ent.vel.z, wz * spd, acc, dt); }
   let jumped = false;
-  if (I.jump && ent.onGround && !ent.jumpHeld && !ent.downed) { // on saute même en lançant une grenade ou en changeant d'arme
+  if (I.jump && ent.onGround && !ent.jumpHeld && !ent.downed && !(ent.zGrabT > 0)) { // on saute même en lançant une grenade ou en changeant d'arme
     if (sliding) { ent.slideT = 0; ent.slideCd = SLIDE.cd; ent.crouch = false; sliding = false; ent.vy = 6.3; ent.onGround = false; jumped = true; } // saut de glissade : l'élan est gardé
     else if (ent.crouch) ent.crouch = false; else { ent.vy = 6.3; ent.onGround = false; jumped = true; }
   }
   ent.jumpHeld = !!I.jump;
+  if (ent.zGrabT > 0 || ent.kbx || ent.kbz) ctlZombieTouch(ent, dt); // (survie : la prise d'un mort, le recul d'un coup de brute)
   const px0 = ent.pos.x, pz0 = ent.pos.z, py0 = ent.pos.y;
   // (Breachline) un déplacement rapide (grappin, élan, image lente) avance par pas de 25 cm au plus, chacun repoussé par les murs : d'un seul
   // pas, un mur fin pouvait être sauté

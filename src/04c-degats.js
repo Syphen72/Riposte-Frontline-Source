@@ -18,6 +18,11 @@ const DMG = { panes: [], pgrid: new Map(), veh: [], fires: [], gbOut: [], gbT: 0
 const DMG_VEH = { car: 300, truck: 520, bullet: 0.45, heavy: 1, blast: 1.6, burn: 3.2, r: 7.5, dmg: 170, wreckFire: 16 };
 /* Propriétaire neutre d'une explosion dont l'auteur est parti : explode ne blesse personne (isRemote), seuls les effets jouent */
 const DMG_NOBODY = { team: -2, isRemote: true, name: '', pos: new V3(), alive: false };
+/* (6.4.0) Le décor, en survie seulement : propriétaire des explosions sans joueur (baril crevé par un mort ou par rien, voiture qui brûle seule,
+   souffle en chaîne). Pas distant : chez l'hôte, il blesse les morts et les survivants (un survivant distant reçoit son coup par 'wd',
+   dmgWorldRemote). credit : le dernier joueur qui avait touché le danger (lastBy), à qui revient un mort abattu ; pos : le centre de
+   l'explosion en cours. Hors survie, rien ne change : DMG_NOBODY */
+const DMG_WORLD = { team: -3, isRemote: false, isPlayer: false, name: _t('Explosion'), pos: new V3(), alive: false, kills: 0, deaths: 0, score: 0, assists: 0, streak: 0, comboN: 0, comboT: -99, credit: null };
 function dmgAuth() { return !MATCH.online || NET.role === 'host'; }
 /* Morts sans killcam ni distance à l'écran de mort (l'auteur n'a pas tiré lui-même) : explosions du décor, engins de Breachline */
 function wsNoCam(w) { const W = NET_WSPECIAL; return w === W.veh || w === W.boom || w === W.mine || w === W.claymore || w === W.turret || w === W.dog; }
@@ -167,13 +172,17 @@ function vehReg(pf, x, y, z, rot, o) {
   rec.c.set((x0 + x1) / 2, y + y1 * 0.5, (z0 + z1) / 2); rec.r = Math.max(x1 - x0, z1 - z0) / 2;
   // le moteur : sur le premier tronçon des collisions du modèle (capot d'une voiture, caisse d'un 4x4), à un huitième de son long côté avant (-z du modèle)
   const h = pf.vcols[0]; rec.hood.set((h[0] + h[1]) / 2, h[3] + 0.05, h[4] + (h[5] - h[4]) * 0.12).applyMatrix4(_dgM.makeRotationY(rot).setPosition(x, y, z));
+  // (6.4.0) la pose et les boîtes du modèle : les feux de détresse de l'alarme y sont placés (lureCarLights, 09ib-survie-leurres.js)
+  rec.pose = { x, y, z, rot, vc: pf.vcols };
   DMG.veh.push(rec);
 }
 /* Dégâts sur un véhicule. by : l'auteur ; P : point touché (effets) */
 function vehDamage(rec, dmg, by) {
   if (rec.state !== 0 || !(dmg > 0)) return;
   rec.hp -= dmg; rec.last = MATCH.time; if (by) rec.by = by;
-  if (!rec.alarm && rec.kind === 'car' && rec.hp < rec.hpMax * 0.85) { rec.alarm = true; sfxCarAlarm(rec.c); }
+  dmgNoteBy(rec, by);
+  // (6.4.0) en survie, l'alarme devient un leurre (une seule fois par voiture : 09ib-survie-leurres.js)
+  if (!rec.alarm && rec.kind === 'car' && rec.hp < rec.hpMax * 0.85) { rec.alarm = true; if (MATCH.mode === 'zombie') lureCar(rec); else sfxCarAlarm(rec.c); }
   if (rec.hp <= 0 && dmgAuth()) { vehIgnite(rec, by || rec.by); if (MATCH.online) netEvent({ k: 'vb', n: rec.id, by: rec.by ? netIdOf(rec.by) : '' }, PL.ent); }
 }
 /* Tir sur un véhicule : le tireur local l'annonce (les autres pairs, l'hôte surtout, comptent les mêmes points) */
@@ -197,15 +206,19 @@ function vehIgnite(rec, by) {
 }
 function vehBoom(rec) {
   rec.state = 2; rec.fireT = DMG_VEH.wreckFire; rec.lift = 0.7;
-  rec.g.visible = false; rec.w.visible = true; dmgColsOn(rec.cols, false); dmgColsOn(rec.wcols, true);
+  rec.g.visible = false; rec.w.visible = true; dmgColsOn(rec.cols, false);
   const p = _dgA.copy(rec.c); p.y += 0.4;
   dmgDebrisFx(p, 1.2);
-  explode(p, rec.by || DMG_NOBODY, NET_WSPECIAL.veh, DMG_VEH.r, DMG_VEH.dmg, -1);
+  // (6.4.0) le souffle part avant que l'épave n'ait ses collisions : le centre du souffle d'un 4x4 tombe dans l'habitacle plein de son
+  // épave, celui d'un fourgon dans sa caisse, qui arrêtaient tous ses rayons (jusqu'en 6.3.1, l'un ou l'autre explosait sans blesser
+  // personne ; l'habitacle vitré des autres voitures ne bloque pas les rayons)
+  dmgBoom(p, rec.by, rec, NET_WSPECIAL.veh, DMG_VEH.r, DMG_VEH.dmg);
+  dmgColsOn(rec.wcols, true);
   flashLight(p, 9, 22, 0.5, 0xffa040);
 }
 /* Remise à neuf (nouvelle partie) */
 function vehReset(rec) {
-  rec.state = 0; rec.hp = rec.hpMax; rec.by = null; rec.alarm = false; rec.burnT = rec.fireT = rec.lift = 0;
+  rec.state = 0; rec.hp = rec.hpMax; rec.by = null; rec.lastBy = null; rec.alarm = false; rec.burnT = rec.fireT = rec.lift = 0;
   rec.g.visible = true; rec.w.visible = false; rec.w.position.y = 0; dmgColsOn(rec.cols, true); dmgColsOn(rec.wcols, false);
 }
 /* Fumée, flammes et épave qui brûle (une image) */
@@ -268,8 +281,32 @@ function propBoomTick(f, dt) {
   if (f.t > 0) return false;
   const p = b.p.clone(); propHide(b);
   dmgDebrisFx(p, 0.7);
-  explode(p, f.by || DMG_NOBODY, NET_WSPECIAL.boom, b.boom.r, b.boom.dmg, -1);
+  dmgBoom(p, f.by, b, NET_WSPECIAL.boom, b.boom.r, b.boom.dmg);
   return true;
+}
+/* (6.4.0) Qui peut être crédité d'un danger du décor : un survivant (joueur, invité, compagnon), jamais un mort ni un propriétaire neutre ;
+   un souffle du décor transmet le crédit de l'explosion qui l'a causé (explosions en chaîne) */
+function dmgCredit(by) { const c = by === DMG_WORLD ? DMG_WORLD.credit : by; return c && c !== DMG_NOBODY && c !== DMG_WORLD && !c.isZombie && c.team >= 0 ? c : null; }
+/* Un coup sur un danger (baril, véhicule) : le dernier joueur qui l'a touché est retenu (o.lastBy) */
+function dmgNoteBy(o, by) { const c = dmgCredit(by); if (c) o.lastBy = c; }
+/* Propriétaire de l'explosion d'un danger : son auteur ; sans auteur, ou un mort (il l'a crevé en le bousculant), le décor en survie
+   (DMG_WORLD), personne ailleurs (DMG_NOBODY : en match à mort par équipes, une explosion sans auteur ne blesse toujours personne) */
+function dmgBoomOwner(by) {
+  if (MATCH.mode !== 'zombie') return by || DMG_NOBODY;
+  return by && by !== DMG_NOBODY && !by.isZombie ? by : DMG_WORLD;
+}
+/* Explosion d'un danger hz (baril, véhicule) en p : le décor, s'il en est le propriétaire, crédite le dernier joueur qui l'avait touché */
+function dmgBoom(p, by, hz, w, r, dmg) {
+  const o = dmgBoomOwner(by);
+  if (o !== DMG_WORLD) { explode(p, o, w, r, dmg, -1); return; }
+  const c0 = DMG_WORLD.credit; DMG_WORLD.credit = (hz && hz.lastBy) || null; DMG_WORLD.pos.copy(p);
+  try { explode(p, DMG_WORLD, w, r, dmg, -1); } finally { DMG_WORLD.credit = c0; }
+}
+/* Dans explode, chez l'hôte : l'auteur d'un coup du décor (le joueur crédité pour un mort, le décor pour un survivant : pas de tir allié) */
+function dmgWorldBy(e) { return (e.isZombie && DMG_WORLD.credit) || DMG_WORLD; }
+/* Un survivant distant pris dans une explosion du décor : le coup part chez lui, qui l'applique (lureNet, 09ib-survie-leurres.js) */
+function dmgWorldRemote(e, dmg, w, dir, p) {
+  netEvent({ k: 'wd', to: netIdOf(e), d: Math.round(dmg), w: w === NET_WSPECIAL.veh ? 'veh' : 'boom', x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), dx: +dir.x.toFixed(2), dz: +dir.z.toFixed(2) }, PL.ent);
 }
 
 /* ---------- Effets communs ---------- */
@@ -287,6 +324,9 @@ function dmgDebrisFx(p, k) {
 function dmgCrackle(p, dt, k) {
   if (!AU.ready || Math.random() > dt * 9 * k) return;
   const d = p.distanceTo(camera.position); if (d > 32) return;
+  // (sur téléphone, un crépitement paie ses nœuds, sans la marge des sons proches : ceux-là passent encore quand une dizaine de morts
+  // qu'a enflammés l'élite crépitent ensemble, 09ib-survie-elite.js)
+  if (!auAfford(7, d + 20)) return;
   const t = AU.ctx.currentTime, o = auOut(p, 0.2, 0.55 * k, 1, 4);
   nz(o, t, rand(0.015, 0.04), 'bandpass', rand(700, 2600), rand(500, 1500), 1.4, rand(0.25, 0.6), 0.001);
   if (Math.random() < 0.3) nz(o, t, 0.3, 'lowpass', 400, 160, 0.7, 0.25, 0.05); // souffle du feu
@@ -324,6 +364,8 @@ function dmgBlast(p, r, maxDmg, owner) {
 }
 /* Une image de partie */
 function dmgTick(dt) {
+  // (6.4.0) leurres de la survie : alarmes, cloche, sono (09ib-survie-leurres.js)
+  lureTick(dt);
   for (const rec of DMG.veh) vehTick(rec, dt);
   for (let i = DMG.fires.length - 1; i >= 0; i--) if (propBoomTick(DMG.fires[i], dt)) DMG.fires.splice(i, 1);
   glassFlush();
@@ -342,11 +384,13 @@ function dmgReset() {
   for (const rec of DMG.veh) vehReset(rec);
   breachReset();
   DMG.fires.length = 0; DMG.gbOut.length = 0; DMG.wsT = 0;
+  lureReset();
 }
 /* Carte déchargée (ses maillages partent avec la racine de la carte) */
 function dmgClear() {
   breachClear();
   DMG.panes.length = 0; DMG.pgrid.clear(); WORLD.win.length = 0; DMG.veh.length = 0; DMG.fires.length = 0; DMG.gbOut.length = 0;
+  lureClear();
 }
 
 /* ---------- Réseau ---------- */

@@ -2,10 +2,12 @@
    - FIN DE VAGUE : à sec, la fin d'une vague (par le directeur) remet chaque arme à sa part de réserve pleine ; toutes les cinq vagues, le plein ;
    - CAISSES : quatre caisses, chacune donne à chaque arme sa part (au moins un chargeur) ; deux prises, puis vide ; l'invite disparaît à munitions
      pleines ; une prise revient au bout de son temps ; toutes reviennent à la fin de la vague ;
+   - COMMODE (6.4.0) : de chaque place libre à portée de la caisse de l'étage (grille de 10 cm), le regard sur la caisse (à 15 degrés près),
+     jamais « Pousser le meuble » ; face au meuble voisin, on peut le pousser ; dos à lui, jamais ;
    - CARTOUCHIÈRES : l'équipe à court, des morts en laissent ; chacune sur un nœud libre du réseau (ni dans un mur ni sous un meuble) ; on la
      ramasse en marchant dessus ; elle disparaît au bout de 35 s ;
    - SECOURS : à sec depuis 5 s, un chargeur et demi d'arme de poing ; pas deux fois en 40 s ;
-   - LARGAGE : à la vague 4, une fois le tiers de la vague sorti, une caisse tombe dehors, à 15-26 m, qu'un chemin rejoint ; le plein et une
+   - LARGAGE : à la vague 4, une fois le tiers de la vague sorti, une caisse tombe dehors, dans l'une des zones de largage de la carte (à 15-26 m sans zones), qu'un chemin rejoint ; le plein et une
      grenade, des planches et une tôle pour l'équipe ; une seule prise par survivant ;
    - CAISSE DE LA SALLE : le plein contre 250 points ; pleine, rien n'est payé ; OBJECTIF : le plein ;
    - LONGUE PARTIE : douze vagues en solo, un tireur immobile dans la salle (portes ouvertes) qui vise, tire, recharge, change d'arme et finit
@@ -55,6 +57,43 @@ const { openGame } = require('./common');
     for (const c of boxes) c.left = 0; SV.phase = 'wave'; SV.wave = 1; survWaveClear(); hold();
     if (boxes.some((c) => c.left !== c.max)) fail('caisses : pas toutes refaites à la fin de la vague');
 
+    // ---------- COMMODE ----------
+    // la caisse de l'étage et la commode voisine (jusqu'à la 6.4.0, la commode prenait parfois la main sur la caisse qu'on regardait)
+    {
+      const c = boxes.filter((x) => x.y > 1.5).sort((a, b) => a.y - b.y)[0];
+      const q = c && SURV.props.filter((p) => p.hp > 0 && Math.abs(p.y - c.y) < 1).sort((a, b) => hyp(a.x - c.x, a.z - c.z) - hyp(b.x - c.x, b.z - c.z))[0];
+      const look = (x, z, da) => { E.yaw = Math.atan2(-(x - E.pos.x), -(z - E.pos.z)) + da; };
+      const st = { caisse: c ? [r2(c.x), r2(c.y), r2(c.z)] : null, meuble: q ? q.kind + ' à ' + r2(hyp(q.x - c.x, q.z - c.z)) + ' m' : null, places: 0, faceCaisse: {}, faceMeuble: { n: 0, pousser: 0 }, dos: { n: 0, pousser: 0 }, pire: null };
+      out.commode = st;
+      if (!c || !q) fail('commode : pas de caisse à l\'étage, ou aucun meuble à son niveau');
+      else {
+        const rq = BARR.reach + 0.3 + q.w * 0.25, cx = (c.x + q.x) / 2, cz = (c.z + q.z) / 2, span = Math.max(BARR.reach, rq) + hyp(c.x - q.x, c.z - q.z) / 2;
+        for (let gx = cx - span; gx <= cx + span; gx += 0.1) for (let gz = cz - span; gz <= cz + span; gz += 0.1) {
+          const dc = hyp(gx - c.x, gz - c.z), dq = hyp(gx - q.x, gz - q.z);
+          if (dc > BARR.reach - 0.05 && dq > rq) continue;
+          if (!botSpotFree(gx, gz, c.y) || Math.abs(groundHeight(gx, gz, c.y + 0.5, 0.2) - c.y) > 0.2) continue;
+          st.places++; drain(); c.left = c.max; place(gx, c.y, gz);
+          if (dc <= BARR.reach - 0.05 && lineClear(new V3(gx, c.y + 1.5, gz), new V3(c.x, c.y + 0.4, c.z))) {
+            for (const da of [-0.26, -0.13, 0, 0.13, 0.26]) {
+              look(c.x, c.z, da); const a = survActionAt(E), k = a ? a.k : 'rien'; st.faceCaisse[k] = (st.faceCaisse[k] || 0) + 1;
+              if (k === 'carry' && !st.pire) st.pire = [r2(gx), r2(gz), r2(da)];
+            }
+          }
+          if (dq <= rq) {
+            look(q.x, q.z, 0); let a = survActionAt(E); st.faceMeuble.n++; if (a && a.k === 'carry') st.faceMeuble.pousser++;
+            E.yaw += Math.PI; a = survActionAt(E); st.dos.n++; if (a && a.k === 'carry') st.dos.pousser++;
+          }
+        }
+        if (!Object.keys(st.faceCaisse).length) fail('commode : aucune place libre à portée de la caisse de l\'étage');
+        if (st.faceCaisse.carry) fail('commode : le regard sur la caisse de l\'étage, « Pousser le meuble » prend la main ' + st.faceCaisse.carry + ' fois (première en ' + st.pire + ')');
+        if (!st.faceCaisse.take) fail('commode : le regard sur la caisse de l\'étage, jamais d\'invite pour la caisse');
+        if (!st.faceMeuble.pousser) fail('commode : face au meuble, « Pousser le meuble » ne vient jamais');
+        if (st.dos.pousser) fail('commode : dos au meuble, « Pousser le meuble » vient ' + st.dos.pousser + ' fois');
+      }
+      if (c) c.left = c.max;
+      fill();
+    }
+
     // ---------- CARTOUCHIÈRES ----------
     hold(); drain(); SV.wave = 6; run(0.1);
     for (const l of SAMMO.loot.slice()) survLootRemove(l);
@@ -97,7 +136,10 @@ const { openGame } = require('./common');
     if (!SV.drop) fail('largage : rien à la vague 4');
     else {
       const p = findPath(new V3(-3, 0, 0), new V3(dc.x, dc.y, dc.z)); out.largage.chemin = !!p;
-      if (!p) fail('largage : aucun chemin de la maison au largage'); if (out.largage.distance < 15 || out.largage.distance > 26.5) fail('largage : à ' + out.largage.distance + ' m de la maison');
+      if (!p) fail('largage : aucun chemin de la maison au largage');
+      // (une carte qui a ses zones de largage, surv.drops, la ferme depuis 6.4 : dans l'une d'elles ; sinon à 15-26 m de la maison)
+      const Z = survDef().drops; out.largage.zone = Z ? Z.findIndex((r) => dc.x >= r[0] && dc.x <= r[1] && dc.z >= r[2] && dc.z <= r[3]) : null;
+      if (Z ? out.largage.zone < 0 : out.largage.distance < 15 || out.largage.distance > 26.5) fail('largage : à ' + out.largage.distance + ' m de la maison' + (Z ? ', hors des zones de la carte' : ''));
       if (!out.largage.dehors) fail('largage : tombé dans un bâtiment');
       drain(); const nd = PL.nades || 0, pl = SURV_RES.planks, mt = SURV_RES.metal; place(dc.x + 0.9, dc.y, dc.z);
       const a = survActionAt(E); out.largage.invite = a ? a.label : null;
@@ -128,7 +170,7 @@ const { openGame } = require('./common');
         E.health = 1e9; const dt = 1 / 30; t += dt;
         if (SV.phase === 'prep') { SV.t = Math.min(SV.t, 4); if (cur) { cur.end = r2(ammoFracOf(E)); cur = null; } visitBoxes(); grabDrop(); }
         else if (SV.phase === 'wave') {
-          if (!cur || cur.w !== SV.wave) { cur = { w: SV.wave, n: SV.comp.n + SV.comp.brutes, min: 1, dry: 0, t0: t }; waves.push(cur); }
+          if (!cur || cur.w !== SV.wave) { cur = { w: SV.wave, n: SV.comp.n + SV.comp.brutes, min: 1, dry: 0, t0: t, k: SV.kills, kt: t, gap: 0 }; waves.push(cur); }
           combat += dt; cur.min = Math.min(cur.min, ammoFracOf(E));
           if (ammoFracOf(E) < 0.35) grabDrop();
           if (ammoFracOf(E) < 0.15) visitBoxes(0.3); // (presque à sec : une course jusqu'à une caisse, comme le ferait un joueur)
@@ -149,14 +191,21 @@ const { openGame } = require('./common');
             } else if (tg.pos.distanceTo(E.pos) < 1.7) { knife++; shootT = 0.6; applyDamage(tg, 55, E, 'Couteau', false, aim.copy(tg.pos).sub(E.pos).normalize(), E.pos.clone()); }
           }
           if (ammoEmpty(E)) { dry += dt; cur.dry += dt; }
-          if (t - cur.t0 > 420 && !stall) stall = { vague: SV.wave, reste: SV.toSpawn, debout: zombiesUp().map((z) => ({ p: [r2(z.pos.x), r2(z.pos.y), r2(z.pos.z)], v: [r2(z.vel.x), r2(z.vel.z)], zs: z.zs, st: z.zStuck, tgt: z.zTgt === E, ob: z.zOb ? z.zOb.t + (z.zOb.op ? z.zOb.op.id : z.zOb.p.id) : null, path: z.zPath ? z.zPath.slice(Math.max(0, z.zPathI - 1), z.zPathI + 3).map((q) => [q.x, r2(q.y), q.z]) : null, pi: z.zPathI, rep: r2(z.zRepT), climb: r2(z.zClimb) })) };
-          if (t - cur.t0 > 420) break;
+          if (SV.kills !== cur.k) { cur.k = SV.kills; cur.kt = t; }
+          cur.gap = Math.max(cur.gap, t - cur.kt);
+          // (6.4.0) une vague bloquée : aucun mort tué depuis 150 s, ou plus de 10 min de vague. Jusqu'en 6.3.1, chaque vague devait finir en
+          // 7 min : sur des parties réussies, les plus longues vagues durent 338 s en 6.3.1 et 380 s en 6.4.0, et deux parties de la 6.4.0 en
+          // développement ont passé 7 min à la vague 12 ; le banc échouait au hasard. Sur des parties entières, le plus long écart entre deux
+          // morts tués (depuis le début de la vague compris) est de 29 s en 6.3.1 et de 41 s en 6.4.0
+          const blk = t - cur.kt > 150 ? 'aucun mort tué depuis 150 s' : t - cur.t0 > 600 ? 'plus de 10 min de vague' : '';
+          if (blk && !stall) stall = { vague: SV.wave, pourquoi: blk, reste: SV.toSpawn, debout: zombiesUp().map((z) => ({ p: [r2(z.pos.x), r2(z.pos.y), r2(z.pos.z)], v: [r2(z.vel.x), r2(z.vel.z)], zs: z.zs, st: z.zStuck, tgt: z.zTgt === E, ob: z.zOb ? z.zOb.t + (z.zOb.op ? z.zOb.op.id : z.zOb.p.id) : null, path: z.zPath ? z.zPath.slice(Math.max(0, z.zPathI - 1), z.zPathI + 3).map((q) => [q.x, r2(q.y), q.z]) : null, pi: z.zPathI, rep: r2(z.zRepT), climb: r2(z.zClimb) })) };
+          if (blk) break;
           cur.dur = r2(t - cur.t0);
         }
         matchTick(dt, true);
       }
-      out.longue = { vagues: waves.map((w) => [w.w, w.n, r2(w.min), w.end, r2(w.dry), w.dur]), atteinte: SV.wave, combat: r2(combat), sec: r2(dry), partSec: r2(dry / Math.max(1, combat)), couteau: knife, sources: { ...SAMMO.stats }, coinces: SV.stuckN, recuperes: SV.unstuck || 0, enjambes: SV.vaults || 0, grimpes: SV.clambers || 0, bloque: stall };
-      if (stall) fail('longue partie : la vague ' + stall.vague + ' ne finit pas en 7 min (' + JSON.stringify(stall).slice(0, 300) + ')');
+      out.longue = { vagues: waves.map((w) => [w.w, w.n, r2(w.min), w.end, r2(w.dry), w.dur, r2(w.gap)]), atteinte: SV.wave, combat: r2(combat), sec: r2(dry), partSec: r2(dry / Math.max(1, combat)), couteau: knife, sources: { ...SAMMO.stats }, coinces: SV.stuckN, recuperes: SV.unstuck || 0, enjambes: SV.vaults || 0, grimpes: SV.clambers || 0, bloque: stall };
+      if (stall) fail('longue partie : la vague ' + stall.vague + ' bloque, ' + stall.pourquoi + ' (' + JSON.stringify(stall).slice(0, 300) + ')');
       if (SV.wave < 12) fail('longue partie : seulement ' + SV.wave + ' vagues en 40 min de jeu');
       if (dry / Math.max(1, combat) > 0.08) fail('longue partie : à sec ' + Math.round((100 * dry) / combat) + ' % du temps de combat');
       const mins = waves.filter((w) => w.w >= 3).map((w) => w.min); if (mins.length && Math.min(...mins) > 0.7) fail('longue partie : la réserve ne descend jamais sous 70 % (aucune pénurie)');
