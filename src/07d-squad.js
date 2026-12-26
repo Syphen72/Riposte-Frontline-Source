@@ -23,16 +23,19 @@ function squadMaybe(t, now) { if (now < SQ.at[t] - 0.01 || now - SQ.at[t] >= 1.5
 function squadPlan(t, now) {
   SQ.at[t] = now;
   const pts = DOM.pts; if (!pts.length) return;
-  const bots = entities.filter((e) => e.alive && !e.off && !e.isPlayer && !e.isRemote && e.team === t);
+  // (6.5.0) un bot sous ordre sort du plan : son point est celui de l'ordre, et sa présence y compte (07db-ordres.js)
+  const all = entities.filter((e) => e.alive && !e.off && !e.isPlayer && !e.isRemote && e.team === t), ordered = all.filter((e) => e.ord), bots = all.filter((e) => !e.ord);
+  for (const b of ordered) { const p = DOM.pts[b.ord.dom], role = p && p.owner === t && b.ord.k === 'hold' ? 'defend' : 'attack'; if (p && (!b.sq || b.sq.p !== p.i || b.sq.role !== role)) b.sq = { p: p.i, role, rev: ++SQ.rev }; }
   if (!bots.length) return;
   const foe = 1 - t, lead = MATCH.score[t] - MATCH.score[foe], I = SQ.intel[t] && now - SQ.intel[t].t < 8 ? SQ.intel[t] : null;
-  const me = PL.ent.team === t && PL.ent.alive ? PL.ent : null;
+  const men = entities.filter((e) => e.alive && !e.off && e.team === t && (e.isPlayer || (e.isRemote && !e.remoteBot))); // les joueurs de l'équipe, invités compris
   const need = pts.map((p, i) => {
     const hot = p.contest || p.n[foe] > 0;
     let n, pr, role = 'attack';
     if (p.owner === t) { role = 'defend'; n = hot ? 2 : 1; pr = hot ? 3 : 0.8 + (lead > 0 ? 0.3 : 0); if (I && hyp(I.x - p.x, I.z - p.z) < 20) { n++; pr += 1; } }
     else { n = p.owner === -1 ? 2 : 3; pr = (p.owner === -1 ? 2.2 : 2.5) + (lead < 0 ? 0.4 : 0); }
-    if (me && hyp(me.pos.x - p.x, me.pos.z - p.z) < DOM.rad + 8 && Math.abs(me.pos.y - p.y) < DOM.dy + 2) n = Math.max(0, n - 1);
+    if (men.some((me) => hyp(me.pos.x - p.x, me.pos.z - p.z) < DOM.rad + 8 && Math.abs(me.pos.y - p.y) < DOM.dy + 2)) { n = Math.max(0, n - 1); if (p.owner !== t || hot) { n = Math.max(1, n); pr += 0.8; } } // (6.5.0) un joueur le prend, ou s'y bat : quelqu'un vient l'aider
+    for (const b of ordered) if (b.ord.dom === i) n = Math.max(0, n - 1);
     return { i, n, pr, role, got: 0 };
   });
   const score = (b, nd) => {

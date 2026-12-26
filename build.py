@@ -136,7 +136,7 @@ en_dict,en_errs=i18n.load_en()
 if en_errs: raise SystemExit("i18n/en.txt :\n  "+"\n  ".join(en_errs))
 print("dictionnaire anglais :",len(en_dict),"entrées")
 # Crédits sonores des mentions légales (src/09k-legal.js) : les sources de assets/sfx/credits.json qui ne sont ni CC0 ni du domaine public
-snd_credits=[{k:v.get(k,"") for k in ("nom","auteur","licence","url")} for v in json.load(open("assets/sfx/credits.json",encoding="utf-8"))["sources"].values()
+snd_credits=[{k:v[k] for k in ("nom","nom_en","auteur","auteur_en","licence","licence_en","url") if v.get(k)} for v in json.load(open("assets/sfx/credits.json",encoding="utf-8"))["sources"].values()
     if "CC0" not in v.get("licence","") and "omaine public" not in v.get("licence","")]
 for mark,val in (("/*__I18N_EN__*/ {}",json.dumps(en_dict,ensure_ascii=False,separators=(",",":")).replace("<","\\u003c")),("/*__TEX_PACKS__*/ {}",json.dumps(packs)),("/*__SFX_PACKS__*/ {}",json.dumps(sfx)),("/*__MAP_ART__*/ {}",json.dumps(art)),
                  ("/*__SND_CREDITS__*/ []",json.dumps(snd_credits,ensure_ascii=False,separators=(",",":")).replace("<","\\u003c"))):
@@ -186,7 +186,7 @@ html=html.replace("__SITE__",SITE).replace("__APERCU__",apercu)
 # Manifeste de l'application installable (Android : « Ajouter à l'écran d'accueil » ouvre le jeu en plein écran, en paysage, sans barre d'adresse)
 for k in ("maskable-192","maskable-512"):
     if k not in icons: raise SystemExit("icône manquante : assets/icon/"+k+".png")
-json.dump({"id":"/","name":"Breachline","short_name":"Breachline","description":"FPS en ligne dans le navigateur : solo contre des bots ou en ligne entre amis.",
+json.dump({"id":"/","name":"Breachline","short_name":"Breachline","description":"Free first-person shooter in your browser. Fight bots solo, hold out against the dead or team up with friends online.",
     "start_url":"./","scope":"./","display":"fullscreen","display_override":["fullscreen","standalone"],"orientation":"landscape","categories":["games"],
     "background_color":"#0E110D","theme_color":"#0E110D","prefer_related_applications":False,
     "icons":[{"src":icons["icon-192"],"sizes":"192x192","type":"image/png","purpose":"any"},{"src":icons["icon-512"],"sizes":"512x512","type":"image/png","purpose":"any"},

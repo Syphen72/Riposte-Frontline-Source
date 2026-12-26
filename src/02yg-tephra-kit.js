@@ -119,8 +119,10 @@ function makeTephraMaterials(M) {
   M('rust', { tex: 'rust', metal: 0.75, ma: true, env: 0.55, macro: 0.25, grime: 0.6, streak: 0.4 });
   // croûte de soufre autour des fumerolles : jaune pâle, poudreuse
   M('sulfur', { tex: 'ash', color: [1.0, 0.86, 0.36], macro: 0.3 });
-  // vitres éclairées de l'intérieur (salle de contrôle, observatoire) et voyants
-  M('glassLit', { tex: 'glass', metal: 0.4, ma: true, env: 0.9, macro: 0.1, emissive: [0.55, 0.62, 0.66], polyOff: -2 });
+  // vitres des salles (tpGlass) : un verre clair qui laisse voir la salle et reflète le ciel, comme les vitres de véhicule (carglass) en plus léger ; ni ombre ni occlusion
+  const gt = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.22, depthWrite: false, roughness: 0.05, metalness: 0.1, envMapIntensity: 1.2, side: THREE.DoubleSide });
+  gt.userData.noShadow = true; gt.userData.noAO = true; gt.userData.noReceive = true; MAT.glassTp = gt;
+  // voyants
   M('lampTp', { color: [1, 1, 1], rough: 0.6, emissive: [1.6, 1.5, 1.3], macro: 0, noShadow: true });
   // sols et plafonds des salles : vinyle ; faux plafond et plafond de béton des locaux techniques, éclairés par leurs luminaires (sans eux,
   // une face tournée vers le bas, loin des fenêtres, ne reçoit presque rien et reste noire)

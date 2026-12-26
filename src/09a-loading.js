@@ -18,16 +18,28 @@ function mapProg(msg, p) {
 }
 function mapReady(id) { return MAPL.state === 'ready' && MAPL.id === mapById(id).id; }
 
+/* Ce qui manque à la carte chargée parmi ses surfaces, son ciel et son éclairage (téléchargement perdu : packMiss, 01-core.js) */
+function mapMiss() {
+  const D = CURMAP.def; if (!D || !PACKS.miss.size) return [];
+  const sky = D.skyPhoto ? ['sky_' + D.skyPhoto.key, 'sky_' + D.skyPhoto.key + '_lo'] : [];
+  return [...(D.textures || []), ...sky, 'hdri_' + D.atmo.hdri, 'fx_usure', 'fx_cristal', 'mecha', 'mechadark'].filter((k) => PACKS.miss.has(k));
+}
+/* Vrai si ce qui lui manque se laisse maintenant télécharger : la carte est alors refaite avant la partie. Sinon elle ressert comme elle est */
+async function mapLacks() {
+  const L = MATCH.state === 'menu' ? mapMiss() : [];
+  return L.length > 0 && !!(await fetchTexPack(L[0], 1));
+}
+
 /* Carte prête à jouer : la construit si besoin (après avoir libéré l'autre). Les demandes s'enchaînent, une
    construction à la fois ; une demande pour la carte déjà prête ou en cours renvoie la même promesse. */
 function mapEnsure(id) {
   id = mapById(id).id;
   MAPL.idle = 0;
-  if (MAPL.job && MAPL.jobId === id) return MAPL.job;
+  if (MAPL.job && MAPL.jobId === id && !(mapReady(id) && MATCH.state === 'menu' && mapMiss().length)) return MAPL.job;
   const prev = MAPL.job;
   const job = (async () => {
     if (prev) { try { await prev; } catch (e) { /* échec de la précédente : sans effet sur celle-ci */ } }
-    if (mapReady(id)) return;
+    if (mapReady(id) && !(await mapLacks())) return;
     if (MAPL.id) mapUnload();
     await mapBuild(id);
   })();
@@ -101,7 +113,7 @@ async function mapBuild(id) {
    (par tuiles, buildSatelliteMap) et rend une image complète pour ce que la compilation ne voit pas. Déjà compilés : ceux du socle, d'une carte à l'autre. prog(passe, faits, total) rend compte. */
 async function mapCompile(prog) {
   // armes des bots de la première partie tirées maintenant (type de la carte connu) : construites et compilées avec elle
-  botArmForMap(); botArmPrebuild(); BOT_ARM.map = MAPL.id;
+  botArmForMap(); botArmPrebuild(); BOT_ARM.map = MAPL.id; bandGlowMap(); if (SHOP.radio) for (const k of SHOP_GUNS) gunPrebuild(WEAPONS[k]);
   const vis = entities.map((e) => e.model.root.visible), dw = domWarm(); // dw : point de domination factice (09i-modes.js), compilé puis caché
   for (const e of entities) if (!e.isPlayer) e.model.root.visible = true;
   try {
@@ -133,7 +145,7 @@ async function mapCompile(prog) {
 /* Libère tout ce qui appartient à la carte (retour à la mémoire du socle) */
 function mapUnload() {
   for (const n of NADES) scene.remove(n.mesh);
-  NADES.length = 0; SMOKES.length = 0; clearThrowKnives(); clearAircraft(); clearDrops(); clearRockets(); clearUnits(); ambUnload(); if (SV.on) survEnd(); survClear(); // (survie : 09ia-survie.js, 08m-barricades.js)
+  NADES.length = 0; SMOKES.length = 0; clearThrowKnives(); clearAircraft(); clearDrops(); clearRockets(); clearUnits(); pingClear(); ordreClear(); ambUnload(); if (SV.on) survEnd(); survClear(); // (survie : 09ia-survie.js, 08m-barricades.js)
   for (const d of DEPTH_OWN.values()) d.dispose(); DEPTH_OWN.clear(); // matières de profondeur propres à chaque matière (shadowWarm, 09-game.js)
   if (FX) { FX.holes.clear(); FX.splats.clear(); FX.scorch.clear(); }
   if (MAPL.root) {

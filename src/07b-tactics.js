@@ -145,6 +145,7 @@ function initTactics(b) {
 
 function decideTactic(b, now) {
   if (mechaBotDecide(b, now)) return; // un mecha ennemi tout près : à l'abri à bonne distance, puis on lui tire dessus (08f-mecha.js)
+  if (SV.on && compagnonDecide(b, now)) return; // (6.5.0) survie : on ne se bat pas contre des morts comme contre des tireurs (09ib-survie-compagnons.js)
   const T = b.target, vis = b.visible && T && T.alive, def = b.weapon, D = botDiff(), dom = MATCH.mode === 'dom';
   // un adversaire combattu qui se met à couvert est poursuivi (botChasing : D.chase, de 8 à 18 s), une simple piste (bruit, impact) moins
   // longtemps ; en domination, on ne traque pas longtemps : les points attendent
@@ -153,9 +154,10 @@ function decideTactic(b, now) {
     const p = DOM.pts[b.sq.p];
     if (p && hyp(b.lastKnown.x - p.x, b.lastKnown.z - p.z) > 16 && hyp(b.pos.x - p.x, b.pos.z - p.z) > 12) hunting = false;
   }
+  if (!vis && b.ord && hunting && ordreFar(b)) hunting = false; // (6.5.0) sous ordre, la piste s'arrête à la laisse (07db-ordres.js)
   if (!vis && !hunting) { if (b.tactic !== 'roam') { releaseCover(b); b.tactic = 'roam'; b.goal = null; b.atCover = false; } return; }
   // un joueur qui tient une position (tireur d'élite au balcon, guetteur) ne la quitte pas sur un simple bruit
-  const holding = b.holdT > 0 || (b.goal && b.goal.hold && b.goal.distanceTo(b.pos) < 5);
+  const holding = b.holdT > 0 || (b.goal && b.goal.hold && b.goal.distanceTo(b.pos) < 5), post = ordrePoste(b); // (6.5.0) post : « Tenez ici », il se bat de sa place (07db-ordres.js)
   if (!vis && holding && b.tactic === 'roam' && now - b.lastHitT > 2 && (def.ai.sniper || Math.random() < 0.6)) return;
   const tp = vis ? T.pos : b.lastKnown, dist = hyp(tp.x - b.pos.x, tp.z - b.pos.z), ideal = def.ai.ideal;
   const hpLow = b.health < 40, needReload = !!b.arms.reload || armsW(b).mag <= Math.ceil(def.mag * 0.25);
@@ -169,16 +171,16 @@ function decideTactic(b, now) {
     const compromised = inPlace && vis && lineClear(eye, _cp.set(b.cover.x, b.cover.y + 0.75, b.cover.z));
     const stay = (hpLow || needReload) ? 99 : lerp(3.5, 1.6, b.aggr) + (def.ai.sniper ? 5 : 0);
     if (!compromised && (b.health < 80 && (hpLow || needReload) || b.suppr > 1.2 || b.inCoverT < stay) && !targetWeak) return;
-    if (compromised && (hpLow || needReload)) { const c = findCover(b, eye); if (c && setCover(b, c)) return; }
+    if (compromised && (hpLow || needReload)) { const c = findCover(b, eye, post ? 8 : 15); if (c && setCover(b, c)) return; }
   }
   const justLeft = now - (b.leftCoverT || -99) < 5;
   // se mettre à l'abri est un choix, pas un réflexe : pas sous le simple feu, mais blessé, à court de munitions, submergé ou vraiment
   // effrayé (impacts qui s'accumulent), et alors vers un couvert proche, sans traverser la carte en courant
   let wantCover = hpLow || needReload || (b.fear > 1.0 && Math.random() < 0.5 * (1 - b.aggr * 0.6)) || (b.suppr > 1.1 && Math.random() < 0.35 * (1 - b.aggr)) || (vis && foes > allies + 2 && Math.random() < 0.6);
-  const coverR = hpLow || needReload ? 15 : 8;
+  const coverR = (hpLow || needReload ? 15 : 8) * (post ? 0.55 : 1);
   if (!wantCover && vis && dist > 16 && !justLeft) wantCover = Math.random() < 0.18 * (1 - b.aggr);
   if (def.ai.sniper && vis && !justLeft) wantCover = wantCover || Math.random() < 0.45;
-  let wantPush = !wantCover && (targetWeak || (def.ai.rush && dist > ideal + 4) || Math.random() < b.aggr * 0.35);
+  let wantPush = !wantCover && !post && (targetWeak || (def.ai.rush && dist > ideal + 4) || Math.random() < b.aggr * 0.35);
   if (vis) {
     if (wantCover) { const c = findCover(b, eye, coverR); if (c && setCover(b, c)) return; }
     releaseCover(b); b.atCover = false;
@@ -186,7 +188,9 @@ function decideTactic(b, now) {
     if (wantPush) { setPath(b, T.pos); b.rush = Math.random() < (def.ai.rush ? 0.55 : 0.25) * (0.4 + b.pers.slide); }
     return;
   }
-  if ((hpLow || needReload) && b.tactic !== 'cover') { const c = findCover(b, eye); if (c && setCover(b, c)) return; }
+  if (post && (b.tactic === 'roam' || !(hpLow || needReload))) { ordreGuet(b); return; } // (6.5.0) posté : il guette d'où il est
+  if ((hpLow || needReload) && b.tactic !== 'cover') { const c = findCover(b, eye, coverR); if (c && setCover(b, c)) return; }
+  if (post) { if (b.tactic !== 'cover') ordreGuet(b); return; } // (blessé ou à court de munitions, sans abri tout près : il recharge à sa place)
   if (b.tactic === 'cover' && (hpLow || needReload)) return;
   // il fouille déjà les environs (botSearchStart) : il continue, sauf si un indice neuf (bruit, impact) a déplacé la piste
   if (b.tactic === 'search' && b.searchC && b.searchC.distanceTo(b.lastKnown) < 3) return;
@@ -223,7 +227,9 @@ function updateBot(b, dt, now) {
   b.suppr = Math.max(0, b.suppr - dt * 0.45); b.fear = Math.max(0, b.fear - dt * 0.3);
   if (MATCH.mode === 'dom') squadMaybe(b.team, now);
   if (b.sq && b.sqSeen !== b.sq.rev) { b.sqSeen = b.sq.rev; if (b.tactic === 'roam') { b.goal = null; b.path = null; b.holdT = 0; } } // le plan d'équipe a changé : on repart
-  b.lookYaw = b.yaw; b.dmgMul = D.dmg;
+  if (b.ord) ordreTick(b, now); // (6.5.0) l'ordre du joueur : départ, allure, arrivée, fin (07db-ordres.js)
+  if (SV.on) compagnonTick(b, dt, now); // (6.5.0) relever, réparer, reculer (09ib-survie-compagnons.js)
+  b.lookYaw = b.yaw; b.dmgMul = D.dmg * (SV.on ? COMPAGNON.dmg : 1);
   b.decideT -= dt;
   if (b.decideT <= 0 || b.forceDecide) { b.forceDecide = false; b.decideT = rand(0.6, 1.2); decideTactic(b, now); }
 
@@ -253,7 +259,7 @@ function updateBot(b, dt, now) {
     // où le bot regarde : une balle ratée l'est parce que sa visée est à côté. Si trop d'adversaires visent déjà le joueur,
     // celui-ci tire à côté (feu de suppression) au lieu d'ajouter des balles au tas.
     denied = !botToken(b, T, now, D.tokens);
-    const eye = entEye(b, _v1), spot = b.aimHead && !denied ? entHead(T, _v2) : entChest(T, _v2);
+    const eye = entEye(b, _v1), spot = (b.aimHead || (b.headOnly && SV.on)) && !denied ? entHead(T, _v2) : entChest(T, _v2); // (survie : entre deux planches, seule la tête dépasse, il ne tire pas dans le bois)
     if (b.aimT !== T) { // premier regard : le réticule part de là où le bot regardait
       b.aimT = T; const cp = Math.cos(b.pitch), L = eye.distanceTo(spot);
       b.aimP.set(eye.x - Math.sin(b.lookYaw) * cp * L, eye.y + Math.sin(b.pitch) * L, eye.z - Math.cos(b.lookYaw) * cp * L);
@@ -373,9 +379,10 @@ function updateBot(b, dt, now) {
     case 'fight': {
       const ideal = def.ai.ideal;
       b.moveT -= dt;
+      if (b.moveT <= 0 && SV.on) { b.move = b.crouch ? 'crouch' : 'stop'; b.moveT = 0.5; } // (6.5.0) les morts ne tirent pas : le compagnon vise de là où il les voit, debout ou accroupi
       if (b.moveT <= 0) {
         const close = dist < 12, r = Math.random();
-        const sd = botSide(b, faceYaw, Math.random() < 0.5 ? -1 : 1), both = sd !== 0 && botRoom(b, Math.cos(faceYaw) * -sd, -Math.sin(faceYaw) * -sd, 1.3) >= 1.2; // place d'un côté, des deux pour le va-et-vient
+        const sd = botSide(b, faceYaw, ordrePas(b, faceYaw)), both = sd !== 0 && botRoom(b, Math.cos(faceYaw) * -sd, -Math.sin(faceYaw) * -sd, 1.3) >= 1.2; // place d'un côté, des deux pour le va-et-vient
         if (def.ai.sniper || (dist > 24 && r < 0.4)) { b.move = 'crouch'; b.moveT = rand(1.0, 2.2); }
         else if (r < 0.22 || !sd) { b.move = 'stop'; b.moveT = rand(0.35, 0.8); }
         else if (close && r < 0.62 && both) { b.move = 'jiggle'; b.moveT = rand(0.8, 1.6); b.jigT = 0; }
@@ -388,9 +395,9 @@ function updateBot(b, dt, now) {
       b.wantCrouch = b.move === 'crouch';
       if (b.move === 'strafe') { wishX = rx * b.strafeDir; wishZ = rz * b.strafeDir; speed = def.ai.rush ? 3.4 : 2.7; }
       else if (b.move === 'jiggle') { b.jigT -= dt; if (b.jigT <= 0) { b.jigT = rand(0.2, 0.5); b.jigS = -b.jigS; } wishX = rx * b.jigS; wishZ = rz * b.jigS; speed = 3.2; }
-      if (dist > ideal + 8) { if (b.fwdOk) { wishX += fx * 0.7; wishZ += fz * 0.7; speed = Math.max(speed, 2.8); b.wantCrouch = false; } else if (vis) { b.tactic = 'push'; setPath(b, T.pos); break; } } // la cible est en vue mais pas en ligne droite : on la rejoint par le réseau
-      else if (dist < ideal * 0.45 && !def.ai.shotgun && b.backOk) { wishX -= fx * 0.6; wishZ -= fz * 0.6; speed = Math.max(speed, 2.6); b.wantCrouch = false; }
-      if (!vis) { b.tactic = 'hunt'; }
+      if (dist > ideal + 8 && !SV.on && !ordrePoste(b)) { if (b.fwdOk) { wishX += fx * 0.7; wishZ += fz * 0.7; speed = Math.max(speed, 2.8); b.wantCrouch = false; } else if (vis) { b.tactic = 'push'; setPath(b, T.pos); break; } } // (ni en survie, où l'on laisse venir les morts, ni posté) la cible est en vue mais pas en ligne droite : on la rejoint par le réseau
+      else if (dist < ideal * 0.45 && !SV.on && !def.ai.shotgun && b.backOk) { wishX -= fx * 0.6; wishZ -= fz * 0.6; speed = Math.max(speed, 2.6); b.wantCrouch = false; }
+      if (!vis) { if (SV.on || ordrePoste(b)) b.forceDecide = true; else b.tactic = 'hunt'; }
       break;
     }
     case 'hunt': {
@@ -425,26 +432,28 @@ function updateBot(b, dt, now) {
       b.wantCrouch = false;
       if (b.holdT > 0) {
         // tient la position : regarde vers la moitié adverse, s'accroupit parfois, reste immobile
-        b.holdT -= dt; speed = 0; canShoot = vis;
+        b.holdT -= dt; speed = 0; canShoot = vis && b.mateT <= 0; // (les mains prises, il ne tire pas : il vidait son chargeur par-dessus le joueur qu'il relevait)
+        if (!vis && armsW(b).mag < def.mag * 0.5 && !b.arms.reload && b.mateT <= 0) b.input.reload = true;
         const L = b.holdLookP, tz = b.team === 0 ? -40 : 40, dx = (L ? L.x : b.holdLookX ?? b.pos.x) - b.pos.x, dz = (L ? L.z : tz) - b.pos.z;
-        faceYaw = Math.atan2(-dx, -dz) + Math.sin(now * 0.4 + b.id) * 0.35;
+        faceYaw = now < b.lookAtT ? Math.atan2(-(b.lookAtX - b.pos.x), -(b.lookAtZ - b.pos.z)) : Math.atan2(-dx, -dz) + Math.sin(now * 0.4 + b.id) * 0.35; // (6.5.0) un bruit, une ombre : il tourne la tête sans quitter sa place
         b.wantCrouch = b.holdCrouch; b.holdAds = true;
         if (vis) { b.forceDecide = true; b.holdT = 0; }
         break;
       }
       if (!b.goal || !b.path || b.pathI >= b.path.length) {
-        if (b.goal && b.goal.hold && b.goal.distanceTo(b.pos) < 2) { b.holdT = b.goal.holdFor || rand(5, 12); b.holdCrouch = Math.random() < 0.5 && b.goal.y < gy0(b.goal.x, b.goal.z) + 1; b.holdLookX = b.pos.x + rand(-6, 6); b.holdLookP = b.goal.look || null; b.goal = null; break; }
-        setPath(b, pickGoal(b, now));
+        if (b.goal && b.goal.hold && b.goal.distanceTo(b.pos) < 2) { b.holdT = b.goal.holdFor || rand(5, 12); b.holdCrouch = b.goal.crouch !== undefined ? b.goal.crouch : b.ord && b.ord.k === 'follow' ? !!b.ord.by.crouch : Math.random() < 0.5 && b.goal.y < gy0(b.goal.x, b.goal.z) + 1; b.holdLookX = b.pos.x + rand(-6, 6); b.holdLookP = b.goal.look || null; if (b.ord || SV.on) { b.recT = 0.6; b.recX = b.goal.x; b.recZ = b.goal.z; } b.goal = null; break; } // (6.5.0) un ordre, un compagnon : jusqu'à la place même, pas à un pas d'elle, dans la porte
+        // (6.5.0) une recherche sans résultat (un but derrière des portes closes) n'est pas refaite à chaque image
+        if (now >= b.goalAt || now < b.goalAt - 1) { setPath(b, pickGoal(b, now)); if (!b.path) b.goalAt = now + 0.4; }
       }
       const pd = pathDir(b);
       if (pd) {
         wishX = pd[0]; wishZ = pd[1]; faceYaw = Math.atan2(-pd[0], -pd[1]);
         const nx = b.path[b.pathI + 1]; // la tête part vers l'après-virage avant le corps
         if (nx) { const p = b.path[b.pathI], dp = hyp(p.x - b.pos.x, p.z - b.pos.z); if (dp < 3.5) { const ex = nx.x - p.x, ez = nx.z - p.z, el = hyp(ex, ez) || 1, k = (1 - dp / 3.5) * 0.5; faceYaw = Math.atan2(-(wishX * (1 - k) + ex / el * k), -(wishZ * (1 - k) + ez / el * k)); } }
-      } else b.goal = null;
+      } else if (!(b.goal && b.goal.hold && b.path && b.pathI >= b.path.length && b.goal.distanceTo(b.pos) < 2)) b.goal = null; // (6.5.0) arrivé sur une position à tenir : le but reste, la tenue commence (il s'effaçait ici, personne ne tenait rien)
       b.paceT -= dt;
       if (b.paceT <= 0) { b.paceT = rand(3, 8); const r = Math.random(), hot = now - b.lastSeenT < 12 || b.fear > 0.3 || now < b.warnT; b.pace = r < 0.45 + 0.35 * (1 - b.pers.scan) && !hot ? 2 : r < 0.88 ? 1 : 0; } // sprint, course arme levée, marche prudente
-      sprint = b.pace === 2; speed = b.pace === 2 ? 5.4 : b.pace === 1 ? 3.9 : 2.6;
+      sprint = b.pace >= 2; speed = b.pace > 2 ? 7 : b.pace === 2 ? 5.4 : b.pace === 1 ? 3.9 : 2.6; // (6.5.0 : 3, le sprint d'un joueur, pour rejoindre celui qu'il suit)
       if (!sprint) { // il regarde autour de lui, un coup d'œil de côté de temps en temps
         b.glanceT -= dt;
         if (b.glanceT <= 0) { if (b.glanceA !== 0) { b.glanceA = 0; b.glanceT = rand(1.2, 3.5); } else { b.glanceA = (Math.random() < 0.5 ? -1 : 1) * rand(0.5, 1.3); b.glanceT = rand(0.4, 1.0); } }
@@ -469,7 +478,7 @@ function updateBot(b, dt, now) {
   // lien de saut du réseau : muret à franchir (on saute), rebord dont on se laisse tomber (on ralentit pour ne pas s'envoler)
   if (b.path && b.pathI < b.path.length) {
     const lp = b.path[b.pathI];
-    if (lp.jump && b.jumpT <= 0 && b.pathI > 0 && b.tactic !== 'fight' && botLeapNow(b, b.path[b.pathI - 1], lp)) b.jumpT = 0.12; // en combat, le chemin d'avant reste mais n'est plus suivi
+    if (lp.jump && b.jumpT <= 0 && b.pathI > 0 && (b.tactic !== 'fight' || b.mateBack) && botLeapNow(b, b.path[b.pathI - 1], lp)) b.jumpT = 0.12; // en combat, le chemin d'avant reste mais n'est plus suivi
     else if (lp.drop && lp.y < b.pos.y - 0.9) { sprint = false; speed = Math.min(speed, 3.2); }
   }
   // glissade : pour entrer en couvert, pour aborder un adversaire, pour fuir une grenade, et rarement pour le plaisir (botTrySlide : place, délai)
@@ -487,7 +496,7 @@ function updateBot(b, dt, now) {
   I.fire = false; I.jump = false;
   if (A.shots !== (b.lastShots || 0)) { b.burstLeft = (b.burstLeft || 0) - (A.shots - (b.lastShots || 0)); b.lastShots = A.shots; if (def.auto && b.burstLeft <= 0) b.pauseT = rand(0.18, 0.5) + dist * 0.004; }
   b.pauseT = (b.pauseT || 0) - dt; b.tapCd = (b.tapCd || 0) - dt;
-  I.ads = (vis && !sprint && canShoot && (!def.ai.shotgun || dist > 7)) || (b.holdT > 0 && !def.ai.shotgun);
+  I.ads = (vis && !sprint && canShoot && (!def.ai.shotgun || dist > 7)) || (b.holdT > 0 && b.mateT <= 0 && !def.ai.shotgun);
   if ((b.tactic === 'hunt' && b.lastKnown.distanceTo(b.pos) < 15) || b.tactic === 'search') I.ads = !sprint;
   if (canShoot && vis && !sprint) {
     const aimErr = hyp(angDiff(b.lookYaw, faceYaw), facePitch - b.pitch);

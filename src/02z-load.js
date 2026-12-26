@@ -67,6 +67,7 @@ function applyAtmosphere(A) {
   FOG_U.fogSun.value.set([SUN_DIR.x, SUN_DIR.y, SUN_DIR.z, A.fogSun || 0]); FOG_U.fogSunCol.value.set([sc.r, sc.g, sc.b]); FOG_U.fogHeight.value.set(A.fogH || [0, 0]);
   for (const u of raysPass ? [RaysShader.uniforms, raysPass.mat.uniforms] : [RaysShader.uniforms]) { u.uTint.value.set(...A.rays); u.uThr.value = A.raysThr; u.uCap.value = A.raysCap; }
   if (bloomPass) { bloomPass.strength = A.bloom[0]; bloomPass.radius = A.bloom[1]; bloomPass.threshold = A.bloom[2]; }
+  { const b = A.body || [0, 0, 0]; WMU.uBody.value.setRGB(b[0], b[1], b[2]); } // contour des corps la nuit (skNightPatch, 06e-gear.js)
   WMU.uAOFloor.value = A.aoFloor; WMU.uVolOpen.value = A.volOpen ? 1 : 0;
   const IN = A.interior || [1, 1, 1]; WMU.uSkyC.value.set(IN[0], IN[1], 1, IN[2]); // contraste intérieur/extérieur (skyCurve, 02c-materials.js)
   WMU.uDustCol.value.setRGB(sl(A.dust[0]), sl(A.dust[1]), sl(A.dust[2]));

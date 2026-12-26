@@ -18,6 +18,7 @@ const ACCT = {
   state: 'init', // init, ready (serveur joignable) ou off (comptes indisponibles : rien n'est exigé)
   user: null, level: null, stats: null, recent: [],
   view: 'login', err: '', note: '', busy: false, match: null, salon: '', ready: null, draft: {},
+  none: false, // ce site n'a pas de serveur de comptes (il répond 404, ou la page est un fichier) : rien à joindre ni à réessayer
   code: '', codeNote: '', codeThen: null, // code de secours à montrer (voir acctShowCode), annonce au-dessus, suite une fois noté
 };
 
@@ -25,6 +26,9 @@ const ACCT = {
    serveur ou si celui-ci tousse, et lui laisse son nom à la connexion ; on = false après une déconnexion voulue ou une session expirée. La session elle-même
    est un cookie du serveur, prolongé à chaque visite (api/_lib/handlers.js, renewSession). */
 const ACCT_KEY = 'dc_acct';
+/* Un site sans comptes est retenu lui aussi (6.5.0) : la page sort du cache aussitôt, mais un serveur endormi met plus de dix secondes à répondre 404.
+   Pendant ce temps le menu proposait de se connecter, et jouer entre amis menait à un Profil vide */
+const ACCT_NONE = 'bl_sans_comptes';
 function acctHint() { try { const h = JSON.parse(localStorage.getItem(ACCT_KEY) || 'null'); return h && typeof h.u === 'string' && typeof h.n === 'string' ? h : null; } catch (e) { return null; } }
 function acctHintSet(h) { try { if (h) localStorage.setItem(ACCT_KEY, JSON.stringify(h)); else localStorage.removeItem(ACCT_KEY); } catch (e) { /* ignoré */ } }
 
@@ -51,7 +55,10 @@ async function acctLoad() {
   let r = await acctApi('me');
   // serveur qui se réveille, réseau qui tousse : on réessaie avant de déclarer les comptes indisponibles
   for (const wait of [1200, 3500]) { if (r.ok || (r.status > 0 && r.status < 500) || location.protocol === 'file:') break; await new Promise((x) => setTimeout(x, wait)); r = await acctApi('me'); }
-  const h = acctHint();
+  const h = acctHint(), none = location.protocol === 'file:' || r.status === 404 || (r.ok && !r.data);
+  if (none || r.ok) { // (serveur injoignable ou en erreur : on garde ce que l'on savait)
+    ACCT.none = none; try { if (none) localStorage.setItem(ACCT_NONE, '1'); else localStorage.removeItem(ACCT_NONE); } catch (e) { /* ignoré */ }
+  }
   if (r.ok && r.data) {
     ACCT.state = 'ready'; acctApply(r.data);
     if (!ACCT.user && h) { // plus de session : on garde son nom sous la main, et on lui dit pourquoi
@@ -67,7 +74,8 @@ function acctChanged() {
   acctChip(); socChanged();
   classFix(); if (UI.screen === 'classes') classesHeader(); PICKERS.forEach(renderPicker); // le niveau du compte débloque des classes personnalisées
   acctSyncMulti(); netLevelSync(); if (UI.screen === 'multi') netRender(); // (le niveau, monté après une partie, est annoncé au salon)
-  if (UI.screen === 'profile') acctRender();
+  // (sans compte, la page est la même : on ne la refait pas sous les doigts de qui tape son nom)
+  if (UI.screen === 'profile' && !(ACCT.state !== 'ready' && document.activeElement && document.activeElement.id === 'crName')) acctRender();
   skinAcct(); // une tenue unique ne se porte qu'avec son compte (09u-tenues.js)
 }
 
@@ -91,11 +99,12 @@ function acctChip() {
   // pas encore de réponse du serveur (ou serveur injoignable) : le joueur déjà connecté sur cet appareil est reconnu d'après la mémoire de l'appareil
   const h = !ACCT.user && ACCT.state !== 'ready' ? acctHint() : null, known = h && h.on ? { username: h.u, displayName: h.n, avatar: h.a } : null;
   const u = ACCT.user || known, lv = ACCT.user ? (ACCT.level ? ACCT.level.level : 1) : known ? h.l : 0;
+  if (!u && ACCT.state !== 'ready') { carrChip(chip); return; } // sans compte : le joueur de cet appareil (09jc-carriere.js)
   chip.classList.toggle('out', !u);
   $('acctAv').innerHTML = acctAvatar(u, lv);
   acctAvatarFallback($('acctAv'), u, lv);
-  $('acctName').textContent = u ? u.displayName : ACCT.state === 'off' ? _t('Profil') : _t('Se connecter');
-  $('acctSub').textContent = ACCT.user ? (ACCT.user.hasRecovery === false ? _t('Niveau {0} · créez votre code de secours', lv) : _t('Niveau {0} · voir mon profil', lv)) : known ? (ACCT.state === 'off' ? _t('Compte injoignable pour le moment') : _t('Connexion en cours...')) : ACCT.state === 'off' ? _t('Comptes indisponibles ici') : _t('Niveau, statistiques et multijoueur');
+  $('acctName').textContent = u ? u.displayName : _t('Se connecter');
+  $('acctSub').textContent = ACCT.user ? (ACCT.user.hasRecovery === false ? _t('Niveau {0} · créez votre code de secours', lv) : _t('Niveau {0} · voir mon profil', lv)) : known ? (ACCT.state === 'off' ? _t('Compte injoignable pour le moment') : _t('Connexion en cours...')) : _t('Niveau, statistiques et multijoueur');
   chip.setAttribute('aria-label', u ? `${_t('Profil de {0}, niveau {1}', u.displayName, lv)}` : _t('Se connecter'));
 }
 
@@ -116,7 +125,7 @@ function acctGate(code) {
   return false;
 }
 /* Lien d'invitation : on attend de savoir si le joueur est connecté */
-function acctWhenReady(fn) { (ACCT.ready || Promise.resolve()).then(fn); }
+function acctWhenReady(fn) { ((!ACCT.none && ACCT.ready) || Promise.resolve()).then(fn); } // (site connu sans comptes : rien à attendre)
 
 /* ---------- Écran Profil ---------- */
 const AC_ERR = { 0: _t('Serveur injoignable : réessayez dans un instant.') };
@@ -129,12 +138,8 @@ function acctRender() {
   const body = $('acBody'); if (!body) return;
   const sub = $('acSub');
   $('scr-profile').classList.toggle('ac-coding', !!ACCT.code); // écran du code : pas de bouton Retour (voir uiBack)
+  if (ACCT.state === 'off' || (ACCT.state === 'init' && !acctHint())) return carrRender(body, sub); // sans compte : la progression de cet appareil (09jc-carriere.js)
   if (ACCT.state === 'init') { sub.textContent = _t('Compte et progression'); body.innerHTML = _t('<p class="hint">Chargement du profil...</p>'); return; }
-  if (ACCT.state === 'off') {
-    sub.textContent = _t('Comptes indisponibles'); body.innerHTML = _t('<div class="card"><p class="hint">Les comptes ne sont pas joignables depuis cette page (page ouverte depuis un fichier, ou serveur injoignable). Vous pouvez jouer sans compte. La progression n\u0027est pas enregistrée.</p><button class="btn" id="acRetry" type="button">Réessayer</button></div>');
-    $('acRetry').addEventListener('click', async () => { await acctLoad(); acctRender(); });
-    return;
-  }
   if (ACCT.code) return acctRenderCode(body, sub);
   if (!ACCT.user) return acctRenderAuth(body, sub);
   acctRenderProfile(body, sub);
@@ -401,10 +406,13 @@ async function acctMatchEnd(result, show) {
   if (!m) { // sans compte : l'XP de la partie gardée sur cet appareil (arsLocalXp), et l'invitation à se connecter
     if (show && box && !ACCT.user) {
       const g = ARS.gain, a = g ? pxpForLevel(g.level) : 0, b = g && g.level < 100 ? pxpForLevel(g.level + 1) : 0;
-      const slots = g && g.slots ? `<b>${_tn(g.slots, '{0} classe personnalisée débloquée', '{0} classes personnalisées débloquées')}</b>` : '';
-      box.innerHTML = (g ? endXpHtml({ xp: g.xp, level: g.level, into: ARS.px - a, need: b ? b - a : 0, up: g.up, notes: [_t('Progression gardée sur cet appareil'), slots] }) : '')
+      const won = g && g.slots ? _tn(g.slots, '{0} classe personnalisée débloquée', '{0} classes personnalisées débloquées') : '';
+      // (en solo, la classe gagnée se compose tout de suite : un bouton y mène ; en ligne, le salon attend)
+      const slots = !won ? '' : MATCH.online ? `<b>${won}</b>` : `<button type="button" class="link" id="endCls">${won}</button>`;
+      box.innerHTML = (g ? endXpHtml({ xp: g.xp, level: g.level, into: ARS.px - a, need: b ? b - a : 0, up: g.up, notes: [slots, _t('Progression gardée sur cet appareil'), MATCH.online ? '' : _t('Partie solo : XP réduite de moitié')] }) : '')
         + (ACCT.state === 'ready' ? `<p class="ex-note">${_t('Partie non enregistrée. <b>Connectez-vous</b> (Profil) pour gagner de l\u0027XP du compte.')}</p>` : '');
       box.classList.toggle('hidden', !box.innerHTML);
+      if ($('endCls')) $('endCls').addEventListener('click', () => toMenu('classes'));
     }
     return;
   }
@@ -425,8 +433,9 @@ async function acctMatchEnd(result, show) {
     box.classList.remove('hidden');
   }
 }
-/* Retour aux menus en pleine partie : abandon (compté s'il a duré au moins 30 s) */
-function acctMatchAbandon() { if (ACCT.match) acctMatchEnd('quit', false); }
+/* Retour aux menus en pleine partie : abandon (compté s'il a duré au moins 30 s) ; pendant l'annonce de fin ou la killcam, la partie est jouée et
+   garde son résultat (l'hôte peut relancer, ou fermer sa page, avant que l'invité ait lu le sien) */
+function acctMatchAbandon() { if (ACCT.match) acctMatchEnd(MATCH.fin && !MATCH.fin.out.stop ? MATCH.fin.out.result : 'quit', false); }
 
 /* ---------- Démarrage ---------- */
 /* Appelé par menuInit : l'état du compte se charge pendant que le jeu finit de démarrer ; la navigation qui en découle attend
@@ -436,6 +445,8 @@ function acctInit() {
   const qs = new URLSearchParams(location.search);
   ACCT.oldLink = qs.has('verif') || qs.has('mdp');
   if (ACCT.oldLink) { qs.delete('verif'); qs.delete('mdp'); history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs : '')); }
+  try { ACCT.none = location.protocol === 'file:' || localStorage.getItem(ACCT_NONE) === '1'; } catch (e) { /* ignoré */ }
+  if (ACCT.none) ACCT.state = 'off'; // (si des comptes ouvrent un jour ici, la réponse du serveur le corrige)
   ACCT.ready = acctLoad();
 }
 function acctArrive() {

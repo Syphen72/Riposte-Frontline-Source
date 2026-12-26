@@ -175,18 +175,20 @@ PF.grass = (s = 1) => prefab('grass' + s, (M) => {
   M.color([1, 0.95, 0.85]);
   foliageCard(M, FOL.grass, 0.7 * s, 0.55 * s, 0, 3, 0.12 * s);
 });
-/* Bougainvillier grimpant sur une façade (repère de façade : plan du mur en z = 0) */
-PF.bougainvillea = (w = 2.2, h = 2.6) => prefab(`bougain${w}${h}`, (M) => {
-  const R = rngOf(Math.round(w * 10 + h));
+/* Bougainvillier grimpant sur une façade (repère de façade : plan du mur en z = 0). y0 : hauteur sous laquelle la tige est nue (il passe entre une
+   porte et une boutique et fleurit au-dessus) ; pied : place du pied, en part de la largeur depuis le milieu */
+PF.bougainvillea = (w = 2.2, h = 2.6, y0 = 0, pied = -0.3) => prefab(`bougain${w}${h}` + (y0 ? `_${y0}_${pied}` : ''), (M) => {
+  const R = rngOf(Math.round(w * 10 + h)), H = h - y0;
   M.swFn = () => -0.6; // plaqué au mur : les feuilles frémissent, la plante ne s'incline pas
   M.color([1, 1, 1]);
   for (let i = 0; i < 5; i++) {
-    const cw = w * R.range(0.45, 0.75), ch = h * R.range(0.4, 0.7), x = R.range(-w / 2 + cw / 2, w / 2 - cw / 2), y = R.range(0, h - ch), z = 0.05 + i * 0.03;
+    const cw = w * R.range(0.45, 0.75), ch = H * R.range(0.4, 0.7), x = R.range(-w / 2 + cw / 2, w / 2 - cw / 2), y = y0 + R.range(0, H - ch), z = 0.05 + i * 0.03;
     foliageQuad(M, [x - cw / 2, y, z], [x + cw / 2, y, z + 0.05], [x + cw / 2, y + ch, z], [x - cw / 2, y + ch, z + 0.05], FOL.flower, 0.35);
   }
   // tige principale
   M.color([0.35, 0.26, 0.18]); M.cls = 2;
-  M.tube('wood', 0.03, [[-w * 0.3, 0, 0.06], [-w * 0.25, h * 0.4, 0.08], [0, h * 0.8, 0.07], [w * 0.3, h * 0.95, 0.06]], 5);
+  M.tube('wood', 0.03, y0 ? [[w * pied, -0.05, 0.06], [w * pied * 1.1, y0 * 0.55, 0.05], [w * pied, y0, 0.07], [0, y0 + H * 0.45, 0.08], [w * 0.08, y0 + H * 0.7, 0.06]]
+    : [[-w * 0.3, 0, 0.06], [-w * 0.25, h * 0.4, 0.08], [-w * 0.05, h * 0.65, 0.07], [w * 0.05, h * 0.78, 0.06]], 5);
 });
 /* Gravats : blocs de béton et de brique chanfreinés, poussière */
 PF.rubble = (seed = 1, r = 1.2) => prefab('rubble' + seed + '_' + r, (M) => {

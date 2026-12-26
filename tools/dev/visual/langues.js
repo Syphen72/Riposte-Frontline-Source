@@ -12,12 +12,17 @@ const enWords = new Set(pairs.flatMap(([, v]) => words(v)));
 const frWords = new Set(pairs.flatMap(([k]) => words(k)).filter((w) => !enWords.has(w)));
 const FR = { test: (v) => /[àâçéèêëîïôùûœ]/i.test(v) || words(v.replace(/<[^>]*>/g, ' ')).some((w) => frWords.has(w)) };
 const OK = /Kervénec|Hôtel du Col|Café de la Marine|Français|Breachline|\[Nom ou raison|\[Adresse|\[région/;
-(async () => {
+// les nouveautés ont leur propre texte anglais, hors du dictionnaire
+const NEWS_EN = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../changelog.json'), 'utf8')).flatMap((v) => [v.title_en, ...v.changes.map((c) => c.x_en)]).join(' ');
+module.exports = { FR, FR_OK: OK, NEWS_EN }; // détection du français resté en anglais, reprise par accueil.js
+if (require.main === module) (async () => {
+  const { posed } = require('./menus');
   const { browser, page, logs } = await openGame({ w: 1280, h: 800, settings: { quality: 'low', lang, map: 'sable' }, noHdri: true });
   const seen = new Set(), left = [];
-  const shot = async (name) => { if (out) await page.screenshot({ path: path.join(out, `${lang}-${name}.png`) }); };
+  const shot = async (name) => { if (out) await page.screenshot({ path: path.join(out, `${lang}-${name}.png`), timeout: 180000 }); };
   const scan = async (name, all) => {
-    const t = await page.evaluate((all) => {
+    if (!all) await posed(page); // (un écran qui apparaît en fondu : tant qu'il est invisible, il n'a pas de texte à relire)
+    const [t, lus] = await page.evaluate((all) => {
       const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), r = [];
       for (let n = w.nextNode(); n; n = w.nextNode()) {
         const p = n.parentElement; if (!p || /SCRIPT|STYLE/.test(p.tagName)) continue;
@@ -25,10 +30,12 @@ const OK = /Kervénec|Hôtel du Col|Café de la Marine|Français|Breachline|\[No
         for (let e = p; !all && e && e !== document.body; e = e.parentElement) { const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden' || e.hidden || +s.opacity === 0) { ok = false; break; } }
         const v = n.nodeValue.trim(); if (ok && v) r.push(v);
       }
+      const lus = r.length;
       document.querySelectorAll('[placeholder],[aria-label],[title]').forEach((e) => { for (const a of ['placeholder', 'aria-label', 'title']) { const v = e.getAttribute(a); if (v) r.push(v); } });
-      return r;
+      return [r, lus];
     }, !!all);
-    for (const v of t) if (lang === 'en' && FR.test(v) && !OK.test(v) && !seen.has(v)) { seen.add(v); left.push(`${name}: ${v.slice(0, 110)}`); }
+    if (lus < 3) left.push(`${name}: rien de lisible (${lus} textes)`);
+    for (const v of t) if (lang === 'en' && FR.test(v) && !OK.test(v) && !NEWS_EN.includes(v) && !seen.has(v)) { seen.add(v); left.push(`${name}: ${v.slice(0, 110)}`); }
     await shot(name);
   };
   await page.evaluate(() => { const b = document.getElementById('wnOk'); if (b) b.click(); });
@@ -80,9 +87,10 @@ const OK = /Kervénec|Hôtel du Col|Café de la Marine|Français|Breachline|\[No
   await page.evaluate(() => { try { resumeGame(); } catch (e) { /* ignoré */ } });
   await page.evaluate(() => { try { MATCH.score[0] = MATCH.limit; endMatch(); } catch (e) { /* ignoré */ } }); await page.waitForTimeout(6000); await scan('end');
   await scan('static', true);
-  console.log(left.length ? 'RESTE DU FRANÇAIS EN ANGLAIS :\n  ' + left.join('\n  ') : 'aucun texte français détecté');
+  console.log(left.length ? 'RESTE DU FRANÇAIS EN ANGLAIS, OU ÉCRAN ILLISIBLE :\n  ' + left.join('\n  ') : 'aucun texte français détecté');
   const miss = await page.evaluate(() => [...I18N_MISS]);
   console.log(lang === 'en' ? (miss.length ? 'CLÉS SANS TRADUCTION :\n  ' + miss.map((k) => JSON.stringify(k.slice(0, 100))).join('\n  ') : 'aucune clé sans traduction') : '(français : pas de contrôle de clés)');
   console.log(logs.filter((l) => !l.includes('HDRI') && !l.includes('ERR_')).slice(0, 12).join('\n'));
   await browser.close();
+  process.exit(left.length || (lang === 'en' && miss.length) ? 1 : 0); // (le verdict se lit aussi dans le code de sortie)
 })();

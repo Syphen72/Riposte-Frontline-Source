@@ -32,7 +32,7 @@
    l'hôte applique et publie (09ia-survie.js).
    ========================================================================== */
 const SURV = { open: [], props: [], caches: [], objs: [], navDirty: false, ver: 0 }; // ver : change dès qu'une ouverture, un meuble ou une brèche ouvre ou ferme un passage (survOpenComp)
-const BARR = { boardHp: 150, nails: 1.5, plateHp: 650, nailT: 1.1, fixT: 0.9, plateT: 2.2, takeT: 0.6, reach: 1.7, zk: 1.7, mats: null, geo: null };
+const BARR = { boardHp: 150, nails: 1.5, plateHp: 650, nailT: 1.1, fixT: 0.9, plateT: 2.2, takeT: 0.6, reach: 1.7, zk: 1.7, mats: null, geo: null, merged: new Map() };
 /* Meubles lourds : dimensions (w le long de la face, d en profondeur), points de vie, bas (s'enjambe) */
 const SURV_PROPS = {
   bookcase: { w: 1.0, h: 1.95, d: 0.42, hp: 380 },
@@ -47,7 +47,48 @@ function survMats() {
   const mk = (c, r = 0.88, m = 0) => csmMaterial(volumeLit(new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m })));
   BARR.mats = [mk(0x8a6844), mk(0x5e4630), mk(0x3e2f22), mk(0x6b5140, 0.95), mk(0x45342a, 0.95), mk(0x8a8c88, 0.62, 0.35), mk(0x5f615e, 0.7, 0.3), mk(0x5c3f2b, 0.85, 0.2)];
   BARR.geo = new THREE.BoxGeometry(1, 1, 1);
+  // meubles et tôles d'un seul maillage (survMerge) : la couleur vient des sommets, la matière dit l'usure (entier, fendu ; neuve, cabossée, rouillée)
+  const vc = (c, r, m) => csmMaterial(volumeLit(new THREE.MeshStandardMaterial({ color: c, vertexColors: true, roughness: r, metalness: m })));
+  BARR.pmats = [vc(0xffffff, 0.86, 0), vc(0xa8a8a8, 0.9, 0)];
+  BARR.tmats = [vc(0xffffff, 0.64, 0.34), vc(0xb0b2ae, 0.7, 0.3), vc(0xa5724e, 0.85, 0.2)];
   return BARR.mats;
+}
+/* Les pièces opaques d'un groupe réunies en un seul maillage, la couleur de chaque matière portée par ses sommets (6.5.0). Halcyon dessinait ses 73
+   vantaux et ses 20 meubles en 623 maillages, les lames d'un rideau une à une : 1 350 appels de dessin par image avec les ombres, contre 320 à 410 sur
+   les autres cartes, et la qualité Basse n'y changeait presque rien (c'est du travail du processeur). keep (userData) : pièce laissée à part (vitre,
+   maillons) ; une boîte à peine arrondie (6 mm au plus) devient une boîte simple ; key : les vantaux de mêmes dimensions partagent leur géométrie
+   (BARR.merged, libérée avec la carte : survClear) */
+function survMerge(g, mat, key) {
+  const parts = g.children.filter((c) => c.isMesh && !c.userData.keep); if (!parts.length) return null;
+  let geo = key ? BARR.merged.get(key) : null;
+  if (!geo) {
+    const L = parts.map((c) => { c.updateMatrix(); const G = c.geometry, B = G.userData.box; return { geo: B && G.userData.r <= 0.006 ? new THREE.BoxGeometry(...B) : G, m: c.matrix, k: c.material.color }; });
+    geo = mergeGunParts(L);
+    const col = new Float32Array(geo.attributes.position.count * 3); let o = 0;
+    for (const P of L) {
+      const n = P.geo.attributes.position.count, A = P.geo.attributes.color;
+      for (let i = 0; i < n; i++) { col[o++] = A ? A.getX(i) : P.k.r; col[o++] = A ? A.getY(i) : P.k.g; col[o++] = A ? A.getZ(i) : P.k.b; }
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); if (key) BARR.merged.set(key, geo);
+  }
+  for (const c of parts) g.remove(c);
+  const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; g.add(m);
+  return m;
+}
+/* Lames d'un rideau plein : bombées des deux côtés, un creux sombre entre deux (16 triangles par lame ; les boîtes d'avant, plates, en prenaient 300) */
+function survSlatGeo(W, H, n, c1, c2) {
+  const P = [], N = [], C = [], I = [], h = H / n, K = 4, z0 = 0.007, bz = 0.013;
+  for (let i = 0; i < n; i++) for (const s of [1, -1]) {
+    const o = P.length / 3, c = i % 2 ? c2 : c1;
+    for (let k = 0; k <= K; k++) {
+      const t = k / K, z = z0 + bz * Math.sin(Math.PI * t), dz = (bz * Math.PI * Math.cos(Math.PI * t)) / h, l = Math.hypot(1, dz), sh = k === 0 || k === K ? 0.45 : 1;
+      for (const x of [-W / 2, W / 2]) { P.push(x, (i + t) * h, s * z); N.push(0, -dz / l, s / l); C.push(c.r * sh, c.g * sh, c.b * sh); }
+    }
+    for (let k = 0; k < K; k++) { const a = o + k * 2; if (s > 0) I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); else I.push(a + 1, a, a + 2, a + 1, a + 2, a + 3); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
+  return g;
 }
 /* Ouverture : { kind, axis ('x' : mur le long de x, à z = fixed ; 'z' : le long de z, à x = fixed), fixed, t (épaisseur), a0, a1 (le long du mur),
    b0, b1 (hauteurs), out (+1 ou -1 : côté extérieur, en z pour axis x, en x pour axis z), room } */
@@ -248,17 +289,17 @@ function survBoardFx(op, s, broke) {
 function survPlateMesh(op) {
   const P = op.plate; if (P.mesh) return P.mesh;
   const T = survMats(), g = new THREE.Group(), c = P.c.o, L = op.axis === 'x' ? c.x1 - c.x0 : c.z1 - c.z0, H = c.y1 - c.y0;
-  const body = rb(g, T[5], 0, 0, 0, L, H, 0.02, 0.003); body.userData.body = true;
+  rb(g, T[5], 0, 0, 0, L, H, 0.02, 0.003);
   for (let i = 0; i < 6; i++) rb(g, T[6], -L / 2 + (i + 0.5) * (L / 6), 0, 0.012, 0.035, H * 0.98, 0.012, 0.002); // ondes de la tôle
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) rb(g, T[6], sx * (L / 2 - 0.06), sy * (H / 2 - 0.06), 0.02, 0.03, 0.03, 0.02, 0.006); // clous
-  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.userData.solid = survMerge(g, BARR.tmats[0], `tole|${L.toFixed(3)}|${H.toFixed(3)}`);
   g.position.set((c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2, (c.z0 + c.z1) / 2); g.rotation.y = op.axis === 'x' ? 0 : Math.PI / 2;
   scene.add(g); P.mesh = g; return g;
 }
 function survPlateLook(op) {
   const P = op.plate, m = survPlateMesh(op), k = P.max ? P.hp / P.max : 1;
   m.visible = P.hp > 0;
-  for (const o of m.children) if (o.userData.body) o.material = BARR.mats[k < 0.3 ? 7 : k < 0.65 ? 6 : 5];
+  m.userData.solid.material = BARR.tmats[k < 0.3 ? 2 : k < 0.65 ? 1 : 0];
   m.rotation.z = (k < 0.65 ? 0.035 : 0) + (k < 0.3 ? 0.07 : 0) * (op.id % 2 ? 1 : -1); // cabossée, de travers
 }
 function survPlateAdd(op) { const P = op.plate; P.max = BARR.plateHp; P.hp = P.max; Object.assign(P.c, P.c.o); survPlateLook(op); SURV.ver++; }
@@ -297,28 +338,30 @@ function survGateMats() {
     bar: mk({ color: 0xb8bcc0, roughness: 0.3, metalness: 0.85 }), frame: mk({ color: 0x2a2c2e, roughness: 0.45, metalness: 0.7 }),
     glass: (() => { const m = new THREE.MeshStandardMaterial({ color: 0xb8d0d4, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide }); m.userData.noShadow = true; return m; })(),
     fire: mk({ color: 0x8a1e18, roughness: 0.6, metalness: 0.4 }), stripe: mk({ color: 0xd8b02a, roughness: 0.6, metalness: 0.2 }),
+    // tout l'opaque d'un vantail (survMerge), entier et bien abîmé ; les matières au-dessus ne donnent plus que leur couleur
+    solid: mk({ vertexColors: true, roughness: 0.5, metalness: 0.55 }), solidDk: mk({ color: 0x8c8c8c, vertexColors: true, roughness: 0.68, metalness: 0.35 }),
   };
   BARR.gmats.grille.userData.own = [tx];
   return BARR.gmats;
 }
 /* Maillage d'un vantail, dans le repère de l'ouverture : x le long du mur, y vers le haut (depuis b0), z vers le dehors. userData.leaf : ce qui
-   bouge (le rideau qui monte, la porte qui pivote) */
+   bouge (le rideau qui monte, la porte qui pivote) ; solid : son maillage opaque (survMerge), un second pour le bâti fixe */
 function survGateMesh(op) {
   const G = op.gate; if (G.mesh) return G.mesh;
-  const T = survGateMats(), g = new THREE.Group(), W = op.a1 - op.a0, H = op.b1 - op.b0, leaf = new THREE.Group(); g.add(leaf); g.userData.leaf = leaf;
+  const T = survGateMats(), g = new THREE.Group(), W = op.a1 - op.a0, H = op.b1 - op.b0, leaf = new THREE.Group(), key = `${G.type}|${W.toFixed(3)}|${H.toFixed(3)}|`; g.add(leaf); g.userData.leaf = leaf;
   if (G.type === 'grille') {
-    const pl = new THREE.Mesh(new THREE.PlaneGeometry(W, H), T.grille); pl.position.y = H / 2; leaf.add(pl);
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(W, H), T.grille); pl.position.y = H / 2; pl.userData.keep = true; leaf.add(pl);
     const uv = pl.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * W / 0.5, uv.getY(i) * H / 0.5);
     rb(leaf, T.bar, 0, 0.04, 0, W, 0.08, 0.06, 0.01); // la barre du bas
     rb(g, T.frame, 0, H + 0.14, 0, W + 0.1, 0.28, 0.3, 0.02); // le caisson où il s'enroule
   } else if (G.type === 'rollup' || G.type === 'fire') {
     const n = Math.max(6, Math.round(H / 0.16)), m1 = G.type === 'fire' ? T.fire : T.roll, m2 = G.type === 'fire' ? T.fire : T.rollDk;
-    for (let i = 0; i < n; i++) rb(leaf, i % 2 ? m2 : m1, 0, (i + 0.5) * (H / n), 0, W, H / n - 0.008, 0.035, 0.004);
+    leaf.add(new THREE.Mesh(survSlatGeo(W, H, n, m1.color, m2.color), T.solid));
     rb(leaf, G.type === 'fire' ? T.stripe : T.bar, 0, 0.05, 0, W, 0.1, 0.06, 0.01);
     rb(g, T.frame, 0, H + 0.16, 0, W + 0.12, 0.32, 0.36, 0.02);
   } else if (G.type === 'door') {
     leaf.position.x = -W / 2; // charnière à gauche
-    const body = rb(leaf, T.door, W / 2, H / 2, 0, W - 0.02, H - 0.02, 0.05, 0.006); body.userData.body = true;
+    rb(leaf, T.door, W / 2, H / 2, 0, W - 0.02, H - 0.02, 0.05, 0.006);
     rb(leaf, T.doorDk, W / 2, H / 2, 0.028, W - 0.24, H - 0.3, 0.008, 0.002);
     rb(leaf, T.bar, W * 0.55, H * 0.45, 0.06, W * 0.7, 0.04, 0.04, 0.01); rb(leaf, T.bar, W * 0.55, H * 0.45, -0.06, W * 0.7, 0.04, 0.04, 0.01); // barres antipanique
   } else { // glass : deux vantaux vitrés dans leur cadre
@@ -327,11 +370,13 @@ function survGateMesh(op) {
       rb(v, T.frame, 0, H / 2, 0, W / 2 - 0.02, 0.07, 0.06, 0.008).position.y = 0.035;
       rb(v, T.frame, 0, H - 0.035, 0, W / 2 - 0.02, 0.07, 0.06, 0.008);
       for (const sx of [-1, 1]) rb(v, T.frame, sx * (W / 4 - 0.045), H / 2, 0, 0.07, H, 0.06, 0.008);
-      const gl = new THREE.Mesh(new THREE.PlaneGeometry(W / 2 - 0.12, H - 0.14), T.glass); gl.position.set(0, H / 2, 0); v.add(gl); v.userData.glass = gl;
+      const gl = new THREE.Mesh(new THREE.PlaneGeometry(W / 2 - 0.12, H - 0.14), T.glass); gl.position.set(0, H / 2, 0); gl.userData.keep = true; v.add(gl); v.userData.glass = gl;
       rb(v, T.bar, -s * (W / 4 - 0.16), H * 0.48, 0.05, 0.04, 0.5, 0.04, 0.01);
+      survMerge(v, T.solid, key + s).castShadow = false;
     }
   }
-  g.traverse((o) => { if (o.isMesh && o.material !== T.glass && o.material !== T.grille) { o.castShadow = true; o.receiveShadow = true; } });
+  g.userData.solid = survMerge(leaf, T.solid, key + 'vantail');
+  const fixe = survMerge(g, T.solid, key + 'bati'); if (fixe) fixe.castShadow = false;
   const m = (op.a0 + op.a1) / 2;
   if (op.axis === 'x') g.position.set(m, op.b0, op.fixed + (op.gateOff || 0)); else { g.position.set(op.fixed + (op.gateOff || 0), op.b0, m); g.rotation.y = Math.PI / 2; }
   if (op.out < 0) g.rotation.y += Math.PI; // (z du repère vers le dehors : rotation d'un quart de tour, le z local va vers +x)
@@ -341,13 +386,15 @@ function survGateMesh(op) {
 function survGateLook(op) {
   const G = op.gate, m = survGateMesh(op), T = BARR.gmats, H = op.b1 - op.b0, W = op.a1 - op.a0, leaf = m.userData.leaf, k = G.k, dmg = G.max ? 1 - G.hp / G.max : 0;
   m.visible = true;
+  // son ombre : seulement fermé, et là où le soleil passe (les entrées, et les rideaux coupe-feu sous la verrière du mail)
+  if (m.userData.solid) m.userData.solid.castShadow = k > 0.08 && G.hp > 0 && G.type !== 'grille' && (op.ext || G.type === 'fire');
   if (G.type === 'grille' || G.type === 'rollup' || G.type === 'fire') {
     leaf.visible = G.hp > 0 || G.type !== 'glass'; leaf.position.y = (1 - k) * (H - 0.12); leaf.scale.y = Math.max(0.04, k);
     leaf.rotation.z = G.hp <= 0 ? 0.12 : dmg > 0.5 ? 0.03 : 0; // cédé : de travers, relevé d'un côté
     if (G.hp <= 0) { leaf.position.y = H * 0.55; leaf.scale.y = 0.4; }
   } else if (G.type === 'door') {
     leaf.visible = G.hp > 0; leaf.rotation.y = (1 - k) * 1.65 * (op.out > 0 ? 1 : -1) * (op.axis === 'x' ? 1 : -1);
-    for (const o of leaf.children) if (o.userData.body) o.material = dmg > 0.6 ? T.doorDk : T.door;
+    m.userData.solid.material = dmg > 0.6 ? T.solidDk : T.solid;
   } else {
     leaf.visible = true;
     leaf.children.forEach((v, i) => { v.position.x = (i ? 1 : -1) * (W / 4 + (1 - k) * (W / 2 - 0.1)); if (v.userData.glass) v.userData.glass.visible = G.hp > 0; });
@@ -422,32 +469,32 @@ function survPropMesh(p) {
   // (6.4.0) le devant d'un meuble regarde +z dans son repère : c'est ce que supposent toutes les cartes (survProp : ry tourne ce devant vers
   // la pièce). Jusqu'en 6.3.1, façades, tiroirs et portes étaient construits en -z : bibliothèques, commodes et armoires montraient leur dos
   // nu à la pièce, le canapé tournait le dos à la table.
-  const T = survMats(), g = new THREE.Group(), W = p.w, H = p.h, D = p.dd, body = (m) => { m.userData.body = true; return m; };
+  const T = survMats(), g = new THREE.Group(), W = p.w, H = p.h, D = p.dd;
   if (p.kind === 'bookcase') {
     // bâti ouvert : fond, joues, dessus, socle, quatre tablettes ; des livres debout contre le fond (un seul maillage, couleurs par sommet)
-    body(rb(g, T[1], 0, H / 2, -D / 2 + 0.012, W, H, 0.024, 0.004));
-    for (const sx of [-1, 1]) body(rb(g, T[1], sx * (W / 2 - 0.012), H / 2, 0, 0.024, H, D, 0.004));
-    body(rb(g, T[1], 0, H - 0.015, 0, W, 0.03, D, 0.004)); body(rb(g, T[1], 0, 0.045, 0.006, W - 0.04, 0.09, D - 0.012, 0.004));
+    rb(g, T[1], 0, H / 2, -D / 2 + 0.012, W, H, 0.024, 0.004);
+    for (const sx of [-1, 1]) rb(g, T[1], sx * (W / 2 - 0.012), H / 2, 0, 0.024, H, D, 0.004);
+    rb(g, T[1], 0, H - 0.015, 0, W, 0.03, D, 0.004); rb(g, T[1], 0, 0.045, 0.006, W - 0.04, 0.09, D - 0.012, 0.004);
     for (let i = 1; i < 5; i++) rb(g, T[0], 0, (i * H) / 5, 0.004, W - 0.044, 0.025, D - 0.03, 0.004);
-    const bm = new THREE.Mesh(survBooksGeo(rngOf(4100 + p.id * 17), W, H, D), survBookMat()); g.add(bm);
+    g.add(new THREE.Mesh(survBooksGeo(rngOf(4100 + p.id * 17), W, H, D), BARR.pmats[0]));
   } else if (p.kind === 'wardrobe') {
-    body(rb(g, T[1], 0, H / 2 + 0.04, 0, W, H - 0.08, D, 0.012)); rb(g, T[2], 0, 0.04, 0, W - 0.04, 0.08, D - 0.04, 0.005);
+    rb(g, T[1], 0, H / 2 + 0.03, 0, W, H - 0.1, D, 0.012); rb(g, T[2], 0, 0.04, 0, W - 0.04, 0.08, D - 0.04, 0.005);
     rb(g, T[2], 0, H / 2, D / 2 + 0.002, 0.012, H - 0.2, 0.01, 0.002); // jointure des deux portes
     for (const sx of [-1, 1]) { rb(g, T[0], sx * W / 4, H / 2, D / 2 + 0.004, W / 2 - 0.12, H - 0.36, 0.01, 0.004); rb(g, T[6], sx * 0.05, H * 0.52, D / 2 + 0.02, 0.02, 0.12, 0.02, 0.005); }
     rb(g, T[0], 0, H - 0.02, 0, W + 0.04, 0.04, D + 0.04, 0.006); // corniche
   } else if (p.kind === 'dresser') {
-    body(rb(g, T[1], 0, H / 2 + 0.03, 0, W, H - 0.06, D, 0.01)); rb(g, T[0], 0, H - 0.015, 0, W + 0.03, 0.03, D + 0.03, 0.005);
+    rb(g, T[1], 0, H / 2 + 0.02, 0, W, H - 0.08, D, 0.01); rb(g, T[0], 0, H - 0.015, 0, W + 0.03, 0.03, D + 0.03, 0.005);
     for (let i = 0; i < 3; i++) { const y = 0.16 + i * ((H - 0.2) / 3); rb(g, T[0], 0, y + 0.1, D / 2 + 0.004, W - 0.08, (H - 0.3) / 3, 0.012, 0.004); for (const sx of [-1, 1]) rb(g, T[6], sx * 0.28, y + 0.1, D / 2 + 0.016, 0.07, 0.016, 0.016, 0.004); }
   } else { // canapé : socle, assise, dossier (au fond, -z), accoudoirs, coussins
-    body(rb(g, T[3], 0, 0.22, -0.02, W, 0.3, D - 0.04, 0.03)); rb(g, T[2], 0, 0.035, 0, W - 0.1, 0.07, D - 0.12, 0.01);
+    rb(g, T[3], 0, 0.22, -0.02, W, 0.3, D - 0.04, 0.03); rb(g, T[2], 0, 0.035, 0, W - 0.1, 0.07, D - 0.12, 0.01);
     for (let i = 0; i < 3; i++) rb(g, T[i === 1 ? 4 : 3], -W / 3 + (i * W) / 3, 0.43, 0.04, W / 3 - 0.04, 0.12, D - 0.28, 0.04);
     rb(g, T[3], 0, 0.6, -D / 2 + 0.1, W, 0.5, 0.2, 0.04);
     for (const sx of [-1, 1]) rb(g, T[3], sx * (W / 2 - 0.09), 0.5, 0, 0.18, 0.32, D, 0.04);
   }
-  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.userData.solid = survMerge(g, BARR.pmats[0]);
   scene.add(g); p.mesh = g; return g;
 }
-/* Les livres d'une bibliothèque : un seul maillage à couleurs par sommet (un appel de dessin par meuble). Rangées serrées contre le fond, des
+/* Les livres d'une bibliothèque : une géométrie à couleurs par sommet, fusionnée avec le meuble. Rangées serrées contre le fond, des
    trous (on a pillé), quelques livres couchés ; le rayon du bas garde les gros volumes. */
 function survBooksGeo(R, W, H, D) {
   const P = [], N = [], C = [], I = [];
@@ -478,20 +525,14 @@ function survBooksGeo(R, W, H, D) {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); geo.setIndex(I); geo.userData.books = true;
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); geo.setIndex(I);
   return geo;
-}
-function survBookMat() {
-  if (!BARR.bookMat) BARR.bookMat = csmMaterial(volumeLit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 })));
-  return BARR.bookMat;
 }
 /* Aspect selon ses points de vie : fendu (plus sombre), éclaté (de travers) ; un coup le fait trembler */
 function survPropLook(p) {
   const m = survPropMesh(p), k = p.max ? p.hp / p.max : 1, st = k < 0.33 ? 2 : k < 0.66 ? 1 : 0;
   if (p.look !== st) {
-    p.look = st;
-    const fab = p.kind === 'couch';
-    for (const o of m.children) if (o.userData.body) o.material = BARR.mats[fab ? (st ? 4 : 3) : st === 2 ? 2 : st === 1 ? 2 : 1];
+    p.look = st; m.userData.solid.material = BARR.pmats[st ? 1 : 0];
   }
 }
 function survPropPlace(p) {
@@ -560,7 +601,8 @@ function survClear() {
   // (les caisses d'Halcyon, la radio de Holloway, les livraisons : 09ib-survie-boutiques.js ; les caches de l'élite)
   shopClear(); eliteUnload();
   for (const op of SURV.open) { for (const s of op.slots) if (s.mesh) scene.remove(s.mesh); if (op.plate.mesh) scene.remove(op.plate.mesh); if (op.gate && op.gate.mesh) scene.remove(op.gate.mesh); }
-  for (const p of SURV.props) if (p.mesh) { scene.remove(p.mesh); p.mesh.traverse((o) => { if (o.geometry && o.geometry.userData.books) o.geometry.dispose(); }); }
+  for (const p of SURV.props) if (p.mesh) { scene.remove(p.mesh); p.mesh.userData.solid.geometry.dispose(); }
+  for (const g of BARR.merged.values()) g.dispose(); BARR.merged.clear();
   SURV.open.length = 0; SURV.props.length = 0; SURV.caches.length = 0; SURV.objs.length = 0; NAV.bgate = null; NAV.pblock = null;
 }
 
@@ -719,7 +761,6 @@ function survApply(k, id, by) {
     let w = null, wk = 0.95;
     if (op.plate.hp > 0 && op.plate.hp / op.plate.max < wk) { w = 'plate'; wk = op.plate.hp / op.plate.max; }
     for (const s of op.slots) if (s.hp > 0 && s.hp / s.max < wk) { w = s; wk = s.hp / s.max; }
-    if (!w) return;
     if (op.gate && SGATE[op.gate.type].fix && op.gate.hp > 0 && op.gate.hp / op.gate.max < wk) { w = 'gate'; wk = op.gate.hp / op.gate.max; }
     if (!w) return;
     if (w === 'plate') { op.plate.hp = op.plate.max; survPlateLook(op); } else if (w === 'gate') { op.gate.hp = op.gate.max; survGateLook(op); } else { w.hp = w.max; survBoardLook(op, w); }

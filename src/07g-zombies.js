@@ -253,6 +253,9 @@ const zombiePathLen = (P) => { let L = 0; for (let i = 1; i < P.length; i++) L +
 function zombiePlan(e, g) {
   // (le vieux Holloway : l'ouverture la plus faible, 09ib-survie-elite.js)
   if (e.zElite && elitePlan(e, g)) return;
+  // (il ne se compte pas parmi ceux qui se pressent devant son obstacle : à trois devant la même porte, chacun la trouvait encombrée et repartait
+  // vers une autre, parfois du haut de l'escalier, puis revenait)
+  const own = e.zOb && (e.zOb.op || e.zOb.p); if (own && own.crowd > 0) own.crowd--;
   e.zOb = null; e.zs = e.zTgt ? 'hunt' : 'wander';
   if (!NAV.nx) { e.zPath = null; return; }
   // (aucun chemin ouvert entre lui et g, les composantes ouvertes le disent tout de suite : le chercher parcourait tout ce que le mort pouvait
@@ -286,6 +289,7 @@ function zombiePlan(e, g) {
   }
   if (!best) { e.zPath = null; return; }
   e.zOb = best.ob; e.zPath = best.path; e.zPathI = 1; e.zs = 'toObs';
+  const to = best.ob.op || best.ob.p; to.crowd = (to.crowd || 0) + 1; // (compté tout de suite pour ceux qui cherchent leur chemin à la même image)
 }
 /* Le nœud d'où part son chemin : le plus proche qu'il rejoint en ligne droite (navNode prend le plus proche tout court, parfois de l'autre côté
    d'un mur : collé à la face d'un mur près d'une porte, un plan partait de dedans, le suivant de dehors, et le mort oscillait contre le mur).
@@ -313,7 +317,7 @@ function zombieStart(e) {
    deux objets la laisse passer, pas un corps.) */
 function zombieGoal(g) {
   if (!NAV.nx) return -1;
-  const cx0 = Math.floor(g.x - NAV.x0), cz0 = Math.floor(g.z - NAV.z0); let best = -1, bd = 1e9, shut = -1, sd = 1e9;
+  const cx0 = Math.floor(g.x - NAV.x0), cz0 = Math.floor(g.z - NAV.z0); let best = -1, bd = 1e9, shut = -1, sd = 1e9, low = -1, ld = 1e9;
   for (let r = 0; r <= 4 && !(best >= 0 && bd < r - 0.5); r++) {
     for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
       if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
@@ -323,6 +327,7 @@ function zombieGoal(g) {
         const dy = NAV.ny[id] - g.y; if (dy > 0.9) continue;
         const d = Math.abs(dy) * 3 + hyp(NAV.nx[id] - g.x, NAV.nz[id] - g.z);
         if (NAV.gate && navGated(id)) { if (d < sd && survSoftCost(id) >= 0 && navLinkClear(NAV.nx[id], NAV.nz[id], NAV.ny[id], g.x, g.z, g.y)) { sd = d; shut = id; } continue; }
+        if (dy < -2.4) { if (d < ld && navLinkClear(NAV.nx[id], NAV.nz[id], NAV.ny[id], g.x, g.z, g.y)) { ld = d; low = id; } continue; } // (l'étage du dessous : en dernier recours)
         if (d < bd && navLinkClear(NAV.nx[id], NAV.nz[id], NAV.ny[id], g.x, g.z, g.y)) { bd = d; best = id; }
       }
     }
@@ -332,7 +337,10 @@ function zombieGoal(g) {
   // intact, que le chemin « soft » ne traverse pas : survSoftCost). Un vivant au fond du couloir entre l'escalier
   // et le mur est de la grange de Holloway, la porte de côté clouée, n'avait que ce nœud-là : les morts allaient au plus proche, dehors,
   // derrière le mur, et attendaient là sans le frapper
-  return best >= 0 ? best : shut >= 0 ? shut : navNode(g.x, g.y, g.z);
+  // (6.5.0) à l'étage, dans un recoin ou un meuble qu'aucun nœud ne rejoint en ligne droite : le plus proche tout court s'il est au même étage. Celui
+  // du rez-de-chaussée, juste dessous, était pris pour le bon, et les morts venaient attendre sous les pieds du vivant
+  const n = best >= 0 ? best : shut >= 0 ? shut : navNode(g.x, g.y, g.z);
+  return best < 0 && shut < 0 && low >= 0 && !(n >= 0 && NAV.ny[n] - g.y > -2.4) ? low : n;
 }
 /* Places devant une ouverture : les morts se répartissent le long du mur (trois de front, plus devant un portail) */
 function zombieLat(e, op) { const w = op.a1 - op.a0, n = Math.max(op.kind === 'portail' ? 5 : 3, Math.min(7, Math.round(w / 1.3))); return ((e.id % n) - (n - 1) / 2) * Math.min(w > 3 ? 0.9 : 0.5, w / n); } // (une vitrine de 8 m : jusqu'à sept de front)

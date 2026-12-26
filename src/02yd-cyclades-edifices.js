@@ -29,7 +29,7 @@ function cyChurch() {
     MM.save().color(CY_WHITE).world(1); wallPierced(MM, 'chaux', 8, 0, WH, ops, { depth: 0.45 }); MM.restore();
     for (const op of ops) { windowJoinery(MM, op, 0.45, CY_BLUE, { glass: 'glass', glassTint: [0.55, 0.7, 0.95] }); casing(MM, op, CY_WHITE, 'chaux', 0.12); sill(MM, op, 'chaux', CY_WHITE); }
     // contreforts à fruit entre les fenêtres, liseré bleu sous l'égout
-    MM.save().color(CY_WHITE).local(1); for (const a of [0.2, 2.7, 5.3, 7.8]) MM.boxB('chaux', a - 0.18, a + 0.18, 0, 2.6, 0, 0.4, { bevel: 0.05 }); MM.restore();
+    MM.save().color(CY_WHITE).local(1); for (const a of [0.2, 2.7, 5.3, 7.8]) { MM.boxB('chaux', a - 0.18, a + 0.18, 0, 2.6, 0, 0.4, { bevel: 0.05 }); MM.col(a - 0.18, a + 0.18, 0, 2.6, 0, 0.4, 'concrete'); } MM.restore();
     MM.save().color(CY_BLUE).local(1); MM.boxB('chaux', 0, 8, WH - 0.36, WH - 0.04, 0, 0.07, { bevel: 0.015 }); MM.restore();
   });
   M.save().color(CY_WHITE).world(1);
@@ -87,11 +87,11 @@ function cyChurch() {
     M.capEnd({ x0: cx - R - 0.16, x1: cx + R + 0.16, z0: -R - 0.16, z1: R + 0.16, base: y0, m: 'concrete', step: 0.2, fl: { noTop: true, roof: 'dome' } });
     M.occ(cx - R, cx + R, y0, y0 + 4.4, -R, R, 1);
   }
-  // abside : demi-cylindre et demi-calotte à l'est, une baie
+  // abside : demi-cylindre et demi-calotte à l'est, une baie ; la calotte déborde de 10 cm, son dessous est fermé (le ciel se voyait par la fente)
   {
     M.save().move(XN, 0, 0).color(CY_WHITE).world(1);
     M.cyl('chaux', 2.4, 4.0, 18, { a0: -Math.PI / 2, a1: Math.PI / 2, caps: '' });
-    M.capBegin(); M.lathe('chaux', [[2.5, 4.0], [2.46, 4.14], [2.0, 4.9], [1.2, 5.5], [0.4, 5.85], [0, 5.95]], 18, { a0: -Math.PI / 2, a1: Math.PI / 2, sharp: 0.9 });
+    M.capBegin(); M.lathe('chaux', [[2.36, 4.0], [2.5, 4.0], [2.46, 4.14], [2.0, 4.9], [1.2, 5.5], [0.4, 5.85], [0, 5.95]], 18, { a0: -Math.PI / 2, a1: Math.PI / 2, sharp: 0.9 });
     M.restore();
     M.capEnd({ x0: XN, x1: XN + 2.5, z0: -2.5, z1: 2.5, base: 4.0, fl: { noTop: true, roof: 'dome' } }); // (Breachline) demi-calotte pleine (Maker.capEnd)
     M.save().move(XN + 2.42, 1.4, 0).rotY(Math.PI / 2).color([0.03, 0.04, 0.06]).local(1); M.extrude('dark', cyArchShape(0.5, 1.2), 0.01); M.restore();

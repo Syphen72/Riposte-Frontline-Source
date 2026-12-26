@@ -226,8 +226,9 @@ const TEXLAB = {
     r = 0.82 + gap * 0.15 - nail * 0.3; x = h;`],
   /* plastique moulé (teinté) */
   plastic: [256, 27, 0.6, `
-    float big = gfbm(uv, vec2(3.0), 4, 1.0), sc = smoothstep(0.9, 0.98, ridge(uv, vec2(6.0), 3, 5.0));
-    h = sc * -0.2; a = vec3(0.8) * (0.93 + big * 0.1) * (1.0 - sc * 0.15); r = 0.42 + big * 0.12 + sc * 0.2; x = 0.0;`],
+    // rayures d'usage : courtes et fines, par plaques (un bruit trop lent en faisait de longues rainures sinueuses, comme une carte en relief)
+    float big = gfbm(uv, vec2(3.0), 4, 1.0), sc = smoothstep(0.965, 0.995, ridge(vec2(uv.x * 0.5 + uv.y, uv.y), vec2(5.0, 26.0), 3, 5.0)) * step(0.55, gfbm(uv, vec2(5.0), 3, 8.0));
+    h = sc * -0.06; a = vec3(0.8) * (0.93 + big * 0.1) * (1.0 - sc * 0.12); r = 0.42 + big * 0.12 + sc * 0.2; x = 0.0;`],
   /* verre de fenêtre sale */
   glass: [256, 29, 0.3, `
     float big = gfbm(uv, vec2(2.0), 4, 1.0), st = gfbm(vec2(uv.x, uv.y * 0.15), vec2(16.0, 1.0), 4, 2.0);

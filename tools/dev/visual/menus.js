@@ -10,7 +10,7 @@
    TAILLES=1024x768,915x412 et ECRANS=tenues,pause-classe limitent le contrôle à ces tailles et à ces écrans ; TOUT=1 garde une capture de chaque écran (sinon, des seuls échecs). Sort avec un code d'erreur au premier échec. */
 const { openGame } = require('./common');
 const path = require('path');
-const out = process.argv[2];
+const out = require.main === module ? process.argv[2] : '';
 if (out) require('fs').mkdirSync(out, { recursive: true });
 const SIZES = [[997, 448], [997, 392], [952, 427], [952, 372], [915, 412], [844, 390], [800, 340], [740, 360], [667, 375], [1024, 768], [1133, 744], [1180, 820], [1366, 1024], [1280, 800]]; // iPad en paysage (1024x768 à 1366x1024), puis le Steam Deck (1280x800)
 const DECK_ONLY = new Set(['principal-steam-deck', 'principal-deck-manette']); // cartes qui n'existent que sur Steam Deck (src/09ra-deck.js) : contrôlées à sa taille seulement (4:3, mini, Air)
@@ -112,9 +112,9 @@ function probe(args) {
     return stickies.get(n);
   };
   /* rectangle visible : rogné par les ancêtres qui coupent ou défilent, et par leurs barres collantes */
-  const clip = (r, e) => {
+  const clip = (r, e, soi) => { // (soi : un texte, que son propre élément coupe aussi, points de suspension)
     let b = { l: r.left, t: r.top, r: r.right, b: r.bottom };
-    for (let n = e.parentElement; n; n = n.parentElement) {
+    for (let n = soi ? e : e.parentElement; n; n = n.parentElement) {
       const cs = getComputedStyle(n);
       if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
         const q = n.getBoundingClientRect(); b = { l: Math.max(b.l, q.left), t: Math.max(b.t, q.top), r: Math.min(b.r, q.right), b: Math.min(b.b, q.bottom) };
@@ -132,7 +132,8 @@ function probe(args) {
     for (const n of e.childNodes) {
       if (n.nodeType !== 3 || !n.textContent.trim()) continue;
       const rg = document.createRange(); rg.selectNodeContents(n);
-      for (const r of rg.getClientRects()) { if (r.width < 2 || r.height < 2) continue; const b = clip(r, e); if (b) atoms.push({ el: e, b, kind: 'txt', name: (e.id || e.className || e.tagName) + ':' + n.textContent.trim().slice(0, 18) }); }
+      // (le rectangle d'une ligne dépasse ses lettres en haut et en bas : 16 % de chaque côté, sans quoi deux lignes serrées passent pour superposées)
+      for (const q of rg.getClientRects()) { if (q.width < 2 || q.height < 2) continue; const m = q.height * 0.16, r = { left: q.left, right: q.right, top: q.top + m, bottom: q.bottom - m }, b = clip(r, e, true); if (b) atoms.push({ el: e, b, kind: 'txt', name: (e.id || e.className || e.tagName) + ':' + n.textContent.trim().slice(0, 18) }); }
     }
   }
   const hit = (a, b) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1.5 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1.5;
@@ -140,6 +141,7 @@ function probe(args) {
     const a = atoms[i], b = atoms[j];
     if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) continue;
     const av = a.el.closest('.acct-av'); if (av && av === b.el.closest('.acct-av')) continue; // pastille de niveau posée sur l'avatar : recouvrement voulu
+    const ph = a.el.closest('.md-av'); if (ph && ph === b.el.closest('.md-av')) continue; // « Voir » posé sur la photo d'un compte signalé : voulu aussi
     if (a.el.closest('.vw-hot') && b.el.closest('.vw-hot')) continue; // points « + » de l'atelier, projetés sur l'arme 3D : deux emplacements voisins ont des zones de toucher (44 px) qui se touchent
     // liste flottante opaque de l'atelier (.hotpop : accessoires, camouflages) : elle se déroule par-dessus le visuel et ce qui le suit ; ce
     // qu'elle cache ne compte pas (le point de recouvrement est bien à elle), ce qui reste visible par-dessus compte
@@ -167,11 +169,20 @@ function probe(args) {
     const rg = document.createRange(); rg.selectNodeContents(t); const tops = new Set([...rg.getClientRects()].filter((q) => q.width > 1).map((q) => Math.round(q.top)));
     if (tops.size > 1) res.cut.push(t.textContent.trim().slice(0, 24) + ' (deux lignes)');
   }
-  res.W = W; res.H = H;
+  res.W = W; res.H = H; res.n = atoms.length;
   return res;
 }
+/* Exécuté dans la page : l'écran est-il posé, ses apparitions en fondu finies ? Sur une machine lente, la première image vient tard et tout y est encore invisible :
+   un écran vide n'a ni recouvrement ni texte coupé. Les animations sans fin ou longues (fond du chargement) ne comptent pas */
+function pose(sel) {
+  const r = sel ? document.querySelector(sel) : [...document.querySelectorAll('.scr')].find((e) => getComputedStyle(e).display !== 'none'); if (!r) return true;
+  const l = r.getAnimations({ subtree: true }); for (let e = r.parentElement; e; e = e.parentElement) l.push(...e.getAnimations());
+  return l.every((a) => a.playState !== 'running' || a.effect.getComputedTiming().endTime > 3000);
+}
+const posed = (page, sel) => page.waitForFunction(pose, sel || null, { timeout: 20000, polling: 100 }).catch(() => {});
 
-(async () => {
+module.exports = { probe, posed }; // relevé d'un écran, repris par accueil.js
+if (require.main === module) (async () => {
   const g = await openGame({ mobile: true, w: 997, h: 392, dpr: 1, settings: { quality: 'low', lang: 'fr', map: 'sable', touch: 'on' }, noMap: true, noHdri: true });
   const { page } = g;
   await page.evaluate(() => { const b = document.getElementById('wnOk'); if (b) b.click(); });
@@ -295,9 +306,9 @@ function probe(args) {
     ['chargement-echec', true, () => loading(true), '#matchload', '.ml-inner'],
     ['edition-commandes', false, () => { document.getElementById('pause').classList.remove('show'); MATCH.state = 'menu'; touchEditOpen(); touchEditSelect('fire'); }, '#touch', '#tcEd'],
     ['edition-partage', false, () => { document.getElementById('pause').classList.remove('show'); MATCH.state = 'menu'; touchEditOpen(); touchEditSelect('knife'); TC.el.ed.querySelector('[data-ed=share]').click(); }, '#touch', '#tcEd'],
-    ['montee-niveau', false, () => { document.getElementById('pause').classList.remove('show'); MATCH.state = 'menu'; document.getElementById('ui').classList.remove('hidden'); rankUpShow(10, 2); clearTimeout(RU.t); for (const a of document.getAnimations()) if (a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#rankUp')) { a.pause(); a.currentTime = 2300; } }, '#rankUp'],
+    ['montee-niveau', false, () => { document.getElementById('pause').classList.remove('show'); document.getElementById('matchload').classList.add('hidden'); MATCH.state = 'menu'; document.getElementById('ui').classList.add('hidden'); document.getElementById('hud').classList.remove('hidden'); window.__hudOn = true; /* (le bandeau est dans le HUD) */ rankUpShow(10, 2); clearTimeout(RU.t); for (const a of document.getAnimations()) if (a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#rankUp')) { a.pause(); a.currentTime = 2300; } }, '#rankUp'],
     // hors de la zone ronde d'une carte (src/02-relief.js, ringHud) : l'écran s'assombrit, le message et le compte à rebours
-    ['hors-zone', false, () => { document.getElementById('pause').classList.remove('show'); MATCH.state = 'menu'; document.getElementById('hud').classList.remove('hidden'); window.__hudOn = true; const el = document.getElementById('ringOut'); el.style.setProperty('--k', '0.8'); document.getElementById('ringN').textContent = '7'; el.classList.add('show'); }, '#ringOut'],
+    ['hors-zone', false, () => { document.getElementById('pause').classList.remove('show'); document.getElementById('matchload').classList.add('hidden'); MATCH.state = 'menu'; document.getElementById('hud').classList.remove('hidden'); window.__hudOn = true; const el = document.getElementById('ringOut'); el.style.setProperty('--k', '0.8'); document.getElementById('ringN').textContent = '7'; el.classList.add('show'); }, '#ringOut'],
     ['deploy', true, () => { UI.flow = { online: false, map: 'sable', deploy() {} }; UI.busy = false; uiOpen('deploy', ['main']); document.getElementById('depSub').textContent = 'Khamsin · Solo'; }],
     // fenêtre « Quoi de neuf » d'une grande version (src/09f-news.js), pour un joueur qui a connu une version plus ancienne : la liste défile, ses boutons restent à l'écran
     ['quoi-de-neuf', false, () => { uiOpen('main'); localStorage.setItem('cod_seen_version', '2.29.0'); newsPopup(); }, '#whatsnew'],
@@ -313,9 +324,10 @@ function probe(args) {
     for (const [name, fit, open, rootSel, panelSel] of SCREENS.filter((x) => only('ECRANS', x[0]) && (!DECK_ONLY.has(x[0]) || (w === 1280 && h === 800)))) {
       await page.evaluate(() => { if (TC.edit) touchEditClose(); rankUpClear(); if (typeof SRV !== 'undefined') { SRV.on = false; SRV.st = null; SRV.list = null; } if (typeof netMigDone === 'function') netMigDone(true); /* salon public, migration simulés par un écran : pas dans le suivant */ if (typeof DECK_UI !== 'undefined' && DECK_UI.force) { DECK_UI.force = ''; deckCard(); } if (!window.__acct0) window.__acct0 = Object.assign({}, ACCT); else Object.assign(ACCT, window.__acct0); /* chaque écran part du compte du démarrage : un compte simulé par un écran (multi-rejoindre) ne fuit plus dans le suivant (profil) */ document.getElementById('ui').classList.add('hidden'); document.getElementById('whatsnew').classList.add('hidden'); document.getElementById('netLeave').classList.add('hidden'); document.getElementById('ecoAsk').classList.add('hidden'); Settings.ecoAsk = false; document.getElementById('gpuRep').classList.add('hidden'); document.getElementById('end').classList.remove('show'); if (window.__hudOn) { document.getElementById('hud').classList.add('hidden'); document.getElementById('ringOut').classList.remove('show'); window.__hudOn = false; } /* le HUD montré par hors-zone */ });
       await page.evaluate(open);
-      await page.waitForTimeout(450);
+      await page.waitForTimeout(450); await posed(page, rootSel);
       const r = await page.evaluate(probe, [fit, rootSel || null, panelSel || null]);
       const why = [];
+      if (!r.n) why.push('rien de lisible');
       const clipped = name.startsWith('chargement') || name.startsWith('pause'); // fond animé qui déborde en silence (overflow caché) ; la pause est un calque, pas un écran défilant
       if (!clipped && r.hscroll > 1) why.push(`défilement horizontal de ${r.hscroll}px`);
       if (fit && !clipped && r.vscroll > 1) why.push(`l'écran défile (${r.vscroll}px)`);
@@ -341,13 +353,13 @@ function probe(args) {
         if (q.out.length) why.push(`hors de l'écran : ${q.out.join(', ')}`);
       }
       if (name === 'resultats') {
-        const q = await page.evaluate(() => ['againBtn', 'menuBtn', 'endTimer', 'endTitle'].filter((i) => { const r = document.getElementById(i).getBoundingClientRect(); return r.height < 1 || r.top < 0 || r.bottom > innerHeight + 0.5 || r.left < 0 || r.right > innerWidth + 0.5; }));
+        const q = await page.evaluate(() => ['againBtn', 'menuBtn', 'nextBtn', 'endTimer', 'endTitle'].filter((i) => { const e = document.getElementById(i), r = e.getBoundingClientRect(); if (/^(nextBtn|endTimer)$/.test(i) && !e.offsetParent) return false; /* (le minuteur en ligne, la carte suivante en solo) */ return r.height < 1 || r.top < 0 || r.bottom > innerHeight + 0.5 || r.left < 0 || r.right > innerWidth + 0.5; }));
         if (q.length) why.push(`hors de l'écran : ${q.join(', ')}`);
       }
       if (r.cut && r.cut.length) why.push('texte coupé : ' + r.cut.slice(0, 4).join(' ; '));
       if (r.bad.length) why.push('recouvrements : ' + [...new Set(r.bad)].slice(0, 4).join(' ; '));
       ok(why.length === 0, `${w}x${h} ${name}${why.length ? ' : ' + why.join(' | ') : ''}`);
-      if (out && (why.length || process.env.TOUT)) await page.screenshot({ path: path.join(out, `menu-${w}x${h}-${name}.png`) });
+      if (out && (why.length || process.env.TOUT)) await page.screenshot({ path: path.join(out, `menu-${w}x${h}-${name}.png`), timeout: 180000 });
     }
   }
   await g.browser.close();

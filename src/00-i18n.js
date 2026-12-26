@@ -46,4 +46,5 @@ function i18nDom(root) {
 }
 document.documentElement.lang = LANG;
 i18nDom(document.body);
-if (LANG === 'en') document.title = _t(document.title); // titre de l'onglet (dans <head>, hors de body)
+document.title = _t('Breachline, FPS gratuit dans le navigateur'); // titre de l'onglet (shell.html l'écrit en anglais, comme tout ce qui précède le jeu)
+{ const m = document.getElementById('loadMsg'); if (m) m.textContent = _t('Chargement'); }

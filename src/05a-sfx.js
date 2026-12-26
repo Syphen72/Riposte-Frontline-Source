@@ -18,19 +18,9 @@ const SFX_GAME = ['armes', 'foley', 'impacts', 'series', 'mecha'];
 // state : paquet → { s : 'loading' | 'ready' | 'failed', p : promesse } ; of : paquet → banques qu'il a remplies
 const SFX = { bank: new Map(), last: new Map(), state: new Map(), cb: new Map(), of: new Map(), dec: new Map() };
 
-function sfxPack(key, d) { const f = SFX.cb.get(key); if (f) f(d); }
-/* Le fichier du paquet, par une balise script (comme les textures, voir fetchTexPack) */
-function sfxFetch(key) {
-  if (!SFX_PACKS[key]) return Promise.resolve(null);
-  return new Promise((res) => {
-    const s = document.createElement('script');
-    const done = (d) => { if (!SFX.cb.has(key)) return; SFX.cb.delete(key); clearTimeout(timer); s.remove(); res(d); };
-    const timer = setTimeout(() => done(null), 45000);
-    SFX.cb.set(key, done);
-    s.onerror = () => done(null);
-    s.src = SFX_PACKS[key]; document.head.appendChild(s);
-  });
-}
+function sfxPack(key, d) { const f = SFX.cb.get('son ' + key); if (f) f(d); }
+/* Le fichier du paquet, par une balise script, retenté s'il manque (comme les textures : packFetch, 01-core.js) */
+function sfxFetch(key) { return SFX_PACKS[key] ? packFetch(SFX_PACKS[key], SFX.cb, 'son ' + key, 45000) : Promise.resolve(null); }
 /* MP3 en base64 → AudioBuffer (rappels et promesse : Safari ancien n'a que les rappels) ; null si le navigateur refuse */
 function sfxDecode(ctx, b64) {
   return new Promise((res) => {
@@ -65,10 +55,10 @@ function sfxLead(b, n, pk, rate) {
   if (b.length < n * r + best - 64) best = 0; // tampon trop court pour contenir ce délai : le décodeur l'a déjà enlevé
   return best / b.sampleRate;
 }
-/* Charge et décode un paquet (une seule fois) ; renvoie une promesse vraie si le paquet est prêt. only : les seules banques à décoder (une
+/* Charge et décode un paquet (une seule fois, sauf s'il a manqué) ; renvoie une promesse vraie si le paquet est prêt. only : les seules banques à décoder (une
    ambiance qui prend une banque ou deux à un autre paquet : 05c-ambiance.js) */
 function sfxLoad(key, only) {
-  const cur = SFX.state.get(key); if (cur) return cur.p;
+  const cur = SFX.state.get(key); if (cur && cur.s !== 'failed') return cur.p;
   const st = { s: 'loading', p: null }; SFX.state.set(key, st);
   st.p = (async () => {
     const d = await sfxFetch(key);
@@ -102,17 +92,20 @@ function sfxBoot() {
   sfxLoad('ui');
   if (SFX.wantGame) sfxBootGame();
 }
-/* Paquets de la partie, l'un après l'autre (appelé au lancement d'une carte, une seule fois). Sans le paquet des armes, on
-   revient aux tirs synthétisés (calculés seulement dans ce cas : ils pèsent une vingtaine de Mo en mémoire). */
+/* Paquets de la partie, l'un après l'autre (appelé au lancement d'une carte et au début de chaque partie : sans effet une fois tout chargé ; un
+   paquet qui a manqué est redemandé à l'appel suivant, celui de l'interface avec eux). Sans le paquet des armes, on revient aux tirs synthétisés
+   (calculés seulement dans ce cas : ils pèsent une vingtaine de Mo en mémoire). */
 function sfxBootGame() {
   if (SFX.game) return;
   if (!AU.ctx) { SFX.wantGame = true; return; } // le son n'a pas démarré (premier geste du joueur) : sfxBoot s'en chargera
   SFX.game = true;
   (async () => {
-    for (const k of SFX_GAME.concat(['voix_' + (LANG === 'fr' ? 'fr' : 'en')])) {
-      const ok = await sfxLoad(k);
+    let miss = false;
+    for (const k of ['ui'].concat(SFX_GAME, ['voix_' + (LANG === 'fr' ? 'fr' : 'en')])) {
+      const ok = await sfxLoad(k); if (!ok && SFX_PACKS[k]) miss = true;
       if (k === 'armes') { if (ok) sfxVerbSetup(); else gunBuffersBuild(false); }
     }
+    if (miss) SFX.game = false;
   })();
 }
 function sfxHas(id) { const a = SFX.bank.get(id); return !!(a && a.length); }
@@ -187,7 +180,7 @@ function sfxTick(dt) {
    Séries d'éliminations, objectifs : un court signal (stinger) et, si l'option « Annonces vocales » est
    cochée, une phrase radio (squelch, voix, fin de transmission) dans la langue du jeu. Une annonce à la fois : les autres
    attendent leur tour (au plus 4 s, sinon elles sont abandonnées). line à null : le signal seul (départ de la partie, 09y-decompte.js). */
-const ANN = { q: [], until: 0, last: new Map() };
+const ANN = { q: [], until: 0, last: new Map(), held: 0 }; // held : début de la pause du solo (pauseHold, 09la-parcours.js)
 function sfxAnnounce(line, sting) {
   if (!AU.ready) return;
   const now = AU.ctx.currentTime;
@@ -199,7 +192,7 @@ function sfxAnnounce(line, sting) {
   if (line && Settings.voice !== false && sfxHas('v_' + line)) ANN.q.push({ line, t: now, at: now + (sg ? 0.45 : 0), sg });
 }
 function annTick() {
-  if (!ANN.q.length) return;
+  if (!ANN.q.length || soloPaused()) return; // (la voix parlait par-dessus le menu pause)
   const now = AU.ctx.currentTime;
   if (now < ANN.until - 0.05 || now < ANN.q[0].at) return;
   const a = ANN.q.shift();

@@ -5,7 +5,9 @@
    à la fois. Les recouvrements sont relevés dans trois modes : par défaut (tir automatique et double toucher pour viser : ni bouton de tir ni bouton Viser),
    tir automatique seul (la visée à la place du tir) et tir manuel ; le jeu au doigt se fait en tir manuel, puis le tir automatique est vérifié (boutons, tir
    continu d'un pistolet sur un ennemi devant soi), puis le double toucher (deux touchers brefs épaulent, deux autres rangent, un toucher seul ou un regard non),
-   la mort et la killcam au doigt (invite « Touchez », un toucher fait réapparaître).
+   la mort et la killcam au doigt (invite « Touchez », un toucher fait réapparaître). Le bouton Désigner (6.5.0) : l'appui marque, tenu puis glissé il ordonne ;
+   dans une disposition enregistrée avant lui, il prend une place libre ou se range retiré.
+   En domination, la lettre d'un point hors de la vue ne passe sous aucun bouton, ni sur la vie, la mini-carte, le score ou les munitions.
    Enfin, l'écran en portrait doit demander de tourner le téléphone. Sort avec un code d'erreur au premier échec. */
 const { openGame } = require('./common');
 const path = require('path');
@@ -18,7 +20,7 @@ const ok = (c, msg) => { if (!c) { fails++; console.log('ECHEC :', msg); } else 
 const inter = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
 
 async function start(w, h, dpr, auto = true, dbl = true) {
-  const g = await openGame({ mobile: true, w, h, dpr, settings: { quality: 'low', lang: 'fr', map: 'sable', touch: 'on', tcAuto: auto, tcDblAds: dbl }, noHdri: true, init: "try{localStorage.setItem('dc_touch_help','1')}catch(e){}" }); // (l'aide du premier lancement avale sinon le premier toucher)
+  const g = await openGame({ mobile: true, w, h, dpr, settings: { quality: 'low', lang: 'fr', map: 'sable', touch: 'on', tcAuto: auto, tcDblAds: dbl }, noHdri: true, init: "try{localStorage.setItem('dc_touch_help','1')}catch(e){};window.__veille={dem:0,lib:0};Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{request:async()=>{__veille.dem++;const l=new EventTarget();l.release=async()=>{__veille.lib++;l.dispatchEvent(new Event('release'))};return l}}})" }); // (l'aide du premier lancement avale sinon le premier toucher)
   const { page } = g;
   await page.evaluate(() => { const b = document.getElementById('wnOk'); if (b) b.click(); });
   await page.evaluate(() => { toMenu('solo'); menuLaunch({ online: false, map: Settings.map, deploy: () => startMatch() }); });
@@ -33,7 +35,8 @@ async function start(w, h, dpr, auto = true, dbl = true) {
 /* Horloge des événements tactiles : le rendu logiciel est lent, l'écart réel entre deux événements ne dit rien du geste ; elle repart de l'heure réelle
    à chaque doigt posé, adv : secondes écoulées dans le geste */
 let clk = Date.now() / 1000;
-const touch = (g, type, pts, adv) => { clk = type === 'touchStart' ? Date.now() / 1000 : clk + (adv === undefined ? 0.03 : adv); return g.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id: id || 0 })), timestamp: clk }); };
+// (le navigateur ne livre un glissement qu'avec l'image suivante : sur une machine chargée, à trois images par seconde, la lecture qui suivait voyait encore le doigt à sa place d'avant)
+const touch = async (g, type, pts, adv) => { clk = type === 'touchStart' ? Date.now() / 1000 : clk + (adv === undefined ? 0.03 : adv); await g.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id: id || 0 })), timestamp: clk }); if (type === 'touchMove') await g.page.evaluate(() => new Promise((r) => { setTimeout(r, 5000); requestAnimationFrame(() => requestAnimationFrame(r)); })); };
 /* attend une condition dans la page (le rendu logiciel est lent : quelques images par seconde, parfois une) */
 const until = (g, cond, ms) => g.page.waitForFunction(cond, null, { timeout: ms || 90000, polling: 100 }).then(() => true, () => false);
 const center = (g, sel) => g.page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
@@ -56,7 +59,7 @@ const center = (g, sel) => g.page.evaluate((s) => { const r = document.querySele
       const r = await page.evaluate(() => {
         const box = (e) => { const b = e.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; };
         const btn = [...document.querySelectorAll('.tcb')].map((e) => ({ id: e.dataset.tc, ...box(e) })).filter((b) => b.right - b.left > 1);
-        const hud = ['.mm', '.score', '.ammo', '#killfeed', '#hp', '#msg', '#hitmarker', '#tcStick i'].map((s) => ({ id: s, ...box(document.querySelector(s)) }));
+        const hud = ['.mm', '.score', '.ammo', '#killfeed', '#hpN', '.hpbar', '#msg', '#hitmarker', '#tcStick i'].map((s) => ({ id: s, ...box(document.querySelector(s)) }));
         return { btn, hud, w: innerWidth, h: innerHeight, u: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) };
       });
       const bad = [];
@@ -67,7 +70,7 @@ const center = (g, sel) => g.page.evaluate((s) => { const r = document.querySele
         for (const e of r.hud) if (e.id !== '#hitmarker' && inter(a, e)) bad.push(`${a.id} / ${e.id}`);
       }
       for (let i = 0; i < r.hud.length; i++) for (let j = i + 1; j < r.hud.length; j++) { const a = r.hud[i], b = r.hud[j]; if (a.id === '#tcStick i' || b.id === '#tcStick i' || a.id === '#hitmarker' || b.id === '#hitmarker' || a.id === '#msg' || b.id === '#msg') continue; if (inter(a, b)) bad.push(`${a.id} / ${b.id}`); }
-      const want = 15 - (auto ? 1 : 0) - (dbl ? 1 : 0), mode = dbl ? 'tir automatique et double toucher' : auto ? 'tir automatique' : 'tir manuel';
+      const want = 17 - (auto ? 1 : 0) - (dbl ? 1 : 0), mode = dbl ? 'tir automatique et double toucher' : auto ? 'tir automatique' : 'tir manuel';
       ok(r.btn.length === want && bad.length === 0, `${w}x${h}, ${mode} : aucun recouvrement (${r.btn.length} boutons visibles sur ${want}, trois sont retirés par la disposition d'origine${auto ? ', pas de bouton de tir' : ''}${dbl ? ', pas de bouton Viser' : ''})${bad.length ? ' : ' + bad.join(', ') : ''}`);
       if (dbl) ok(await page.evaluate(() => getComputedStyle(TC.el.ads).display === 'none'), `${w}x${h}, double toucher : pas de bouton Viser`);
       if (dbl) { // places de la disposition : à la même distance des bords que sur un téléphone de 100 u de haut (au plus 222 u de large), quelle que soit la taille de l'écran
@@ -96,8 +99,26 @@ const center = (g, sel) => g.page.evaluate((s) => { const r = document.querySele
         const q = await page.evaluate(() => { const a = TC.el.ads.getBoundingClientRect(), F = TC.lay.fire; return { fire: getComputedStyle(TC.el.fire).display, fireL: getComputedStyle(TC.el.fireL).display, ax: touchFrac(a.left + a.width / 2, 'x'), ay: touchFrac(a.top + a.height / 2, 'y'), as: a.height / (TOUCH.R / 12.5), F }; });
         ok(q.fire === 'none' && q.fireL === 'none' && Math.abs(q.ax - q.F[0]) < 0.01 && Math.abs(q.ay - q.F[1]) < 0.01 && Math.abs(q.as - q.F[2]) < 0.6, `${w}x${h}, tir automatique : pas de bouton de tir, la visée à sa place et à sa taille (${q.as.toFixed(1)} u)`);
       }
-      if (out) await page.screenshot({ path: path.join(out, `t-${w}x${h}-${dbl ? 'defaut' : auto ? 'auto' : 'manuel'}.png`) });
+      if (out) await page.screenshot({ path: path.join(out, `t-${w}x${h}-${dbl ? 'defaut' : auto ? 'auto' : 'manuel'}.png`), timeout: 180000 });
     }
+    // dispositions enregistrées par la 6.4.0, qui ne connaît pas le bouton Désigner : il prend une place libre, sinon il est rangé retiré ; jamais sur un autre bouton
+    const vieux = await page.evaluate(() => {
+      const keep = Settings.tcLay, base = JSON.parse(JSON.stringify(TC_DEFAULT_LAY)), R = (e) => e.getBoundingClientRect(), res = []; delete base.ping;
+      const L = { 'boutons d\'origine': base, 'grenade à la place prévue': { ...base, nade: [0.8729, 0.35, 11, 0] }, 'un seul bouton déplacé': { jump: [0.8729, 0.35, 13, 0] }, 'grands boutons': { nade: [0.9, 0.4, 20, 0], grapple: [0.78, 0.42, 16, 0], knife: [0.62, 0.8, 16, 0] },
+        'plus de place': { ...base, nade: [0.8729, 0.35, 12, 0], grapple: [0.7888, 0.42, 14, 0], knife: [0.6482, 0.76, 14, 0], swap: [0.56, 0.8, 12, 0], reload: [0.7, 0.3, 12, 0] } };
+      for (const n in L) {
+        Settings.tcLay = JSON.parse(JSON.stringify(L[n])); touchLayoutPing(); touchLayoutApply(); const p = R(TC.el.ping), hit = [];
+        for (const e of document.querySelectorAll('.tcb')) { const q = R(e); if (e !== TC.el.ping && q.width > 1 && p.width > 1 && Math.min(p.right, q.right) - Math.max(p.left, q.left) > 0.5 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 0.5) hit.push(e.dataset.tc); }
+        res.push({ n, off: Settings.tcLay.ping[3], vu: p.width > 1, dedans: !p.width || (p.left >= 0 && p.top >= 0 && p.right <= innerWidth && p.bottom <= innerHeight), hit });
+      }
+      Settings.tcLay = keep; touchLayoutApply(); saveSettings(); return res;
+    });
+    const conseil = await page.evaluate(() => {
+      const L = TC.lay.ping, keep = L[3], out = []; for (const off of [0, 1]) { L[3] = off; Settings.ordTip = 0; HUD.msgT = 0; $('msg').className = 'msg'; $('msg').textContent = ''; PING.tip = -1; for (let k = 0; k < 60 * 20 && !$('msg').classList.contains('k-tip'); k++) pingHintTick(1 / 30); out.push($('msg').textContent, tipList({ mode: 'tdm', online: false }).some((c) => c[0] === 'ping')); }
+      L[3] = keep; Settings.ordTip = 9; saveSettings(); return out;
+    });
+    ok(/Le bouton Désigner/.test(conseil[0]) && /pas de bouton Désigner/.test(conseil[2]) && !conseil[3], `${w}x${h}, bouton Désigner retiré : les conseils disent où le remettre ${JSON.stringify(conseil)}`);
+    ok(vieux.every((q) => !q.hit.length && q.dedans && (q.off === 1) === (q.n === 'plus de place') && q.vu === !q.off), `${w}x${h}, dispositions d'avant le bouton Désigner : une place libre, ou retiré quand il n'y en a pas ${JSON.stringify(vieux.map((q) => [q.n, q.off ? 'retiré' : 'placé', ...q.hit]))}`);
 
     await g.browser.close();
   }
@@ -181,8 +202,10 @@ const center = (g, sel) => g.page.evaluate((s) => { const r = document.querySele
   if (!rel) console.log('  événements :', JSON.stringify(await P('window.__ev')), JSON.stringify(await P('({ads: PL.adsWant, tc: TC.ads, now: performance.now() | 0})')));
   // saut
   const [jx, jy] = await center(g, '[data-tc=jump]'); await touch(g, 'touchStart', [[jx, jy, 5]]); ok(await P('KEYS.Space'), 'bouton de saut tenu'); await touch(g, 'touchEnd', []); ok(!(await P('KEYS.Space')), 'saut relâché');
-  // recharge, arme
-  const [rx, ry] = await center(g, '[data-tc=reload]'); await touch(g, 'touchStart', [[rx, ry, 6]]); await touch(g, 'touchEnd', []); ok(await until(g, '!!PL.reload'), 'bouton de recharge : rechargement lancé');
+  // recharge, arme (le chargeur est entamé exprès : tenue sur une machine lente, la gâchette a pu le vider, et il s'est alors rechargé tout seul)
+  await until(g, 'PL.ent.alive && !busy() && !PL.reload && PL.boltT <= 0'); await P('curW().mag = Math.min(curW().mag, 9)');
+  const [rx, ry] = await center(g, '[data-tc=reload]'); await touch(g, 'touchStart', [[rx, ry, 6]]); await touch(g, 'touchEnd', []); const rec = await until(g, '!!PL.reload'); ok(rec, 'bouton de recharge : rechargement lancé');
+  if (!rec) console.log('  état :', JSON.stringify(await P('({ mag: curW().mag, reserve: curW().reserve, busy: busy(), alive: PL.ent.alive, sw: PL.switching, bolt: PL.boltT, st: MATCH.state })')));
   await until(g, '!PL.reload');
   const cur0 = await P('PL.cur'); const [sx, sy] = await center(g, '[data-tc=swap]'); await touch(g, 'touchStart', [[sx, sy, 7]]); await touch(g, 'touchEnd', []);
   ok(await until(g, `PL.cur !== ${cur0}`), "bouton de changement d'arme");
@@ -195,22 +218,43 @@ const center = (g, sel) => g.page.evaluate((s) => { const r = document.querySele
   await page.waitForTimeout(300); ok(await P('PL.knifeOut && PL.knifeT <= 0'), 'bouton couteau relâché : le couteau reste en main, sans coup de plus');
   await touch(g, 'touchStart', [[sx, sy, 7]]); await touch(g, 'touchEnd', []); ok(await until(g, '!PL.knifeOut'), "bouton de changement d'arme : le couteau est rangé");
   await until(g, 'PL.switching <= 0 && VM.lower < 0.05', 30000);
+  // désigner (6.5.0, src/09mb-pings.js) : un appui marque ; tenu, il ouvre l'anneau des ordres, et le doigt glissé choisit sans tourner la vue
+  // (quelques images par seconde ici : l'ouverture de l'anneau est repoussée le temps de l'appui bref)
+  {
+    await page.evaluate(() => {
+      Settings.ordTip = 9; PING.hold = 1e9; pingClear(); ordreClear(); PL.ent.protT = 1e9; const E = PL.ent, o = entHead(E, new V3()), d = new V3();
+      for (let k = 0; k < 16; k++) { const y = PL.yaw + k * Math.PI / 8, a = pingResolve(E, o, d.set(-Math.sin(y) * Math.cos(0.3), -Math.sin(0.3), -Math.cos(y) * Math.cos(0.3))); if (a && a.k === 'lieu' && a.ref && Math.hypot(a.x - E.pos.x, a.z - E.pos.z) > 3) { PL.yaw = E.yaw = y; PL.pitch = -0.3; break; } } // (à moins de 3 m, la marque s'efface devant soi)
+    });
+    await page.waitForTimeout(500); const [dx, dy] = await center(g, '[data-tc=ping]');
+    await touch(g, 'touchStart', [[dx, dy, 11]]); await touch(g, 'touchEnd', []);
+    const pg = await until(g, 'PING.list.length === 1 && !PING.wheel && +PING.els[0].el.style.opacity > 0', 20000);
+    ok(pg, 'bouton Désigner, appui bref : une marque à l\'écran' + (pg ? '' : ' ' + JSON.stringify(await page.evaluate(() => [PING.list.map((m) => [m.k, +Math.hypot(m.x - camera.position.x, m.z - camera.position.z).toFixed(1)]), PING.wheel, PING.btn, PING.els[0].el.style.opacity, PL.ent.alive]))));
+    await P('PING.hold = 220; pingClear()'); await until(g, 'entities.some((e) => !e.isPlayer && !e.off && e.alive && allied(e, PL.ent))', 30000); const yd = await P('PL.yaw');
+    await touch(g, 'touchStart', [[dx, dy, 11]]); ok(await until(g, 'PING.wheel && document.getElementById("ordWheel").classList.contains("show")', 20000), 'bouton Désigner maintenu : l\'anneau des ordres s\'ouvre');
+    if (out) { await page.waitForTimeout(400); await page.screenshot({ path: path.join(out, 't-anneau.png'), timeout: 180000 }); }
+    await touch(g, 'touchMove', [[dx + 60, dy + 6, 11]]); const s1 = await until(g, 'PING.sec === 1', 20000); await touch(g, 'touchMove', [[dx - 4, dy - 50, 11]]); const s0 = await until(g, 'PING.sec === 0', 20000); await touch(g, 'touchMove', [[dx + 4, dy - 3, 11]]);
+    ok(s1 && s0 && await until(g, 'PING.sec === -1', 20000), 'le doigt glissé choisit le secteur, revenu au bouton il n\'en choisit plus');
+    await touch(g, 'touchEnd', []); ok(await until(g, '!PING.wheel && !PING.btn', 20000) && await P('!PING.list.length && !entities.some((e) => e.ord)'), 'lâché au centre : ni ordre ni marque');
+    await touch(g, 'touchStart', [[dx, dy, 11]]); await until(g, 'PING.wheel', 20000); await touch(g, 'touchMove', [[dx + 60, dy + 6, 11]]); await until(g, 'PING.sec === 1', 20000); await page.waitForTimeout(400); const yd2 = await P('PL.yaw'); await touch(g, 'touchEnd', []);
+    ok(await until(g, 'entities.some((e) => e.ord && e.ord.by === PL.ent && e.ord.k === "attack")', 20000) && await P('!PING.wheel && PING.list.length === 1'), 'lâché à droite : l\'ordre « Allez là » est donné, l\'endroit marqué');
+    ok(Math.abs(yd2 - yd) < 1e-6, 'la vue ne tourne pas pendant le choix'); await P('pingClear(); ordreClear(); PL.ent.protT = 0');
+  }
   // plusieurs doigts : joystick + regard + tir en même temps
   await touch(g, 'touchStart', [[150, 300, 1], [620, 200, 2], [fx, fy, 3]]); await touch(g, 'touchMove', [[150, 240, 1], [660, 210, 2], [fx, fy, 3]]);
   s = await P('({mz: TOUCH.mz, held: PL.held})'); ok(s.mz > 0.5 && s.held, 'joystick, regard et tir à trois doigts');
   await touch(g, 'touchEnd', []); await page.waitForTimeout(100);
   s = await P('({mz: TOUCH.mz, held: PL.held})'); ok(s.mz === 0 && !s.held, 'tous les doigts levés : tout est relâché');
-  if (out) await page.screenshot({ path: path.join(out, 't-jeu.png') });
+  if (out) await page.screenshot({ path: path.join(out, 't-jeu.png'), timeout: 180000 });
   // pause au toucher
   const [px, py] = await center(g, '[data-tc=pause]'); await touch(g, 'touchStart', [[px, py, 8]]); await touch(g, 'touchEnd', []); await page.waitForTimeout(300);
   ok((await P('MATCH.state')) === 'paused', 'bouton pause : menu pause');
   ok(await P('document.getElementById("touch").classList.contains("hidden")'), 'commandes tactiles cachées pendant la pause');
-  if (out) await page.screenshot({ path: path.join(out, 't-pause.png') });
+  if (out) await page.screenshot({ path: path.join(out, 't-pause.png'), timeout: 180000 });
   // options en pause : la liste doit s'afficher (elle avait une hauteur nulle sur téléphone)
   await P("document.querySelector('[data-pm=options]').click()"); await page.waitForTimeout(300);
   const ob = await P("(() => { const r = document.querySelector('#optPause .orows').getBoundingClientRect(); return { h: r.height, n: document.querySelectorAll('#optPause .orow').length, tool: [...document.querySelectorAll('#optPause .orow')].some((e) => /Disposition|layout/i.test(e.textContent)) }; })()");
   ok(ob.h > 100 && ob.n >= 5 && ob.tool, `options en pause : ${ob.n} réglages affichés sur ${Math.round(ob.h)} px, dont la disposition des commandes`);
-  if (out) await page.screenshot({ path: path.join(out, 't-pause-options.png') });
+  if (out) await page.screenshot({ path: path.join(out, 't-pause-options.png'), timeout: 180000 });
   // disposition : ouvrir depuis la pause, déplacer, agrandir, retirer, partager, réinitialiser
   await P("[...document.querySelectorAll('#optPause .orow button')].find((b) => /Disposition|layout/i.test(b.textContent)).click()"); await page.waitForTimeout(300);
   ok(await P('TC.edit && !document.getElementById("pause").classList.contains("show") && !document.getElementById("touch").classList.contains("hidden")'), 'édition de la disposition : les commandes s\'affichent, le menu pause s\'efface');
@@ -266,7 +310,8 @@ const center = (g, sel) => g.page.evaluate((s) => { const r = document.querySele
   }
   await P('Settings.tcAuto = false');
   // double toucher pour viser (réglage par défaut) : pas de bouton Viser ; deux touchers brefs épaulent, deux autres rangent ; un toucher seul ou un regard, non
-  await P('Settings.tcDblAds = true; PL.adsWant = false');
+  // (l'ennemi de l'essai précédent est encore là : le joueur, en vie, ne craint rien jusqu'à l'essai de la mort, plus bas ; tué ici, ses touchers se perdaient)
+  await until(g, 'PL.ent.alive', 60000); await P('PL.ent.protT = 1e9; Settings.tcDblAds = true; PL.adsWant = false');
   ok(await until(g, 'TC.root.classList.contains("dbl") && getComputedStyle(TC.el.ads).display === "none"'), 'double toucher : le bouton Viser disparaît');
   // horodatages imposés (le rendu logiciel espace les événements bien plus que ne le ferait un doigt)
   const taps = async (list) => { for (const [type, x, y, dt] of list) { const p = type === 'touchEnd' ? [] : [{ x, y, id: 5 }]; tt += dt; await g.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p, timestamp: tt }); } };
@@ -287,34 +332,76 @@ const center = (g, sel) => g.page.evaluate((s) => { const r = document.querySele
   tt += 1; await taps([['touchStart', rb[0], rb[1], 0], ['touchEnd', rb[0], rb[1], 0.08]]);
   ok(await until(g, 'PL.adsWant === false'), 'recharger en visée : la visée est quittée');
   // le rendu logiciel est lent : on attend la fin réelle du rechargement (chargeur plein) puis que l'arme soit redescendue, plutôt qu'un délai fixe
-  const reloaded = await until(g, 'curW().mag > 1', 60000);
+  const reloaded = await until(g, 'curW().mag > 1', 420000);
   await page.waitForTimeout(400);
-  ok(reloaded && await P('PL.adsWant === false') && await until(g, 'VM.ads < 0.05', 20000), 'fin du rechargement : toujours hors visée');
+  ok(reloaded && await P('PL.adsWant === false') && await until(g, 'VM.ads < 0.05', 240000), 'fin du rechargement : toujours hors visée');
   await P('Settings.tcDblAds = false; PL.adsWant = false');
   // mort au doigt : la carte (invite « Touchez », dans l'écran, sans bouton par-dessus : les commandes s'effacent), un toucher fait réapparaître ;
   // killcam : invite « Touchez », un toucher la passe et fait réapparaître
   await P("PL.ent.protT = 0; killEnt(PL.ent, PL.ent, 'M4A1', false, new V3(0, 0, 1))");
-  ok(await until(g, 'TC.dead && PL.deathT > 0.4', 60000), 'mort : les commandes tactiles s\'effacent');
+  ok(await until(g, 'TC.dead && PL.deathT > 0.4', 240000), 'mort : les commandes tactiles s\'effacent');
   const dc = await P(`(() => { const b = document.querySelector('#death .box').getBoundingClientRect(), sk = document.querySelector('#death .skip').textContent, vis = [...document.querySelectorAll('.tcb')].filter((e) => e.getBoundingClientRect().width > 0).length; return { sk, vis, inside: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight }; })()`);
   ok(dc.inside && /Touchez/.test(dc.sk) && dc.vis === 0, `mort : carte dans l'écran, invite au doigt, aucun bouton par-dessus ${JSON.stringify(dc)}`);
-  if (out) await page.screenshot({ path: path.join(out, 't-mort.png') });
+  if (out) await page.screenshot({ path: path.join(out, 't-mort.png'), timeout: 180000 });
   await touch(g, 'touchStart', [[700, 200, 3]]); await touch(g, 'touchEnd', []);
   ok(await until(g, 'PL.ent.alive && !document.getElementById("death").classList.contains("show")', 30000), 'mort : un toucher fait réapparaître');
   await until(g, 'KC.count >= 14', 60000);
   const kc0 = await P(`(() => { const b = entities.find((e) => !e.isPlayer && !allied(e, PL.ent) && e.alive && e.model); return !!b && startKillcam({ killer: b, victim: PL.ent, tEnd: MATCH.time - 0.3, info: killInfo(b, PL.ent, 'AK-47') }); })()`);
   ok(kc0 && await until(g, 'TC.dead', 30000) && /Touchez/.test(await P("document.getElementById('kcSkip').textContent")), 'killcam : invite au doigt');
-  if (out) await page.screenshot({ path: path.join(out, 't-killcam.png') });
+  if (out) await page.screenshot({ path: path.join(out, 't-killcam.png'), timeout: 180000 });
   await touch(g, 'touchStart', [[700, 200, 3]]); await touch(g, 'touchEnd', []);
   ok(await until(g, '!KC.active && PL.ent.alive && MATCH.state === "playing"', 30000), 'killcam : un toucher la passe et fait réapparaître');
   // page en arrière-plan : pause automatique
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
   ok((await P('MATCH.state')) === 'paused', 'page en arrière-plan : pause automatique');
+  const vl = await P('(touchTick(), [window.__veille.dem, window.__veille.lib].join())'); ok(/^([1-9]\d*),\1$/.test(vl), `écran gardé allumé pendant la partie, rendu à la pause (${vl})`);
+  const vn = await P(`(async () => { const d0 = window.__veille.dem, l0 = window.__veille.lib, r = NET.role; NET.role = 'host'; touchTick(); const pris = window.__veille.dem - d0; NET.role = r; touchTick(); await new Promise((f) => setTimeout(f, 100)); return [pris, window.__veille.lib - l0, !!TC.wake].join(); })()`);
+  ok(vn === '1,1,false', `en ligne, la pause garde l'écran allumé ; un accord arrivé trop tard est rendu (${vn})`);
+  const vi = await P(`(async () => { const r = NET.role, st = MATCH.state, W = navigator.wakeLock, q = W.request, t = () => new Promise((f) => setTimeout(f, 100)); let n = 0; W.request = async () => { n++; throw new Error('sans geste'); }; NET.role = 'client'; touchTick(); await t(); const a = !!TC.wake; W.request = q; MATCH.state = 'playing'; touchTick(); await t(); const b = !!TC.wake; MATCH.state = st; NET.role = r; touchTick(); await t(); return [n, a, b, !!TC.wake].join(); })()`);
+  ok(vi === '1,false,true,false', `invité venu par un lien (l'iPhone refuse sans geste) : l'écran est redemandé quand il entre en jeu (${vi})`);
   await g.browser.close();
 
-  // 3. portrait : demander de tourner le téléphone
+  // 3. domination : les lettres au bord de l'écran, tous les caps, tous les boutons d'une partie ordinaire à l'écran
+  for (const [w, h] of [[740, 360], [915, 412], [1024, 768]]) {
+    const d = await openGame({ mobile: true, w, h, dpr: 1, settings: { quality: 'low', lang: 'fr', map: 'sable', mode: 'dom', touch: 'on' }, noHdri: true, init: "try{localStorage.setItem('dc_touch_help','1')}catch(e){}" });
+    const r = await d.page.evaluate(() => {
+      LOCK.fallback = true; GPUX.halt = true; startMatch({}); const me = PL.ent, run = (n) => { for (let i = 0; i < n; i++) { me.health = 60; MATCH.timeLeft = 600; matchTick(1 / 30, false); } }; run(10); for (const k of PL.ksSel) PL.ks[k] = true; touchTick(); $('hp').style.opacity = 1; // (toutes les séries prêtes : leurs boutons sont là)
+      const box = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }, hit = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1;
+      // (l'anneau du joystick : le cercle, pas le carré autour)
+      const rond = (a, b) => { const r = (b[2] - b[0]) / 2, x = b[0] + r, y = b[1] + r; return Math.hypot(x - Math.min(Math.max(x, a[0]), a[2]), y - Math.min(Math.max(y, a[1]), a[3])) < r - 1; };
+      const F = [...document.querySelectorAll('.tcb')].filter((e) => !e.classList.contains('gone')).map((e) => [e.dataset.tc, box(e)]).concat(['.mm', '.score', '#hpN', '.hpbar', '#tcStick i', '#wname', '#mag', '#reserve', '#nades'].map((s) => [s, box(document.querySelector(s))])) /* (les munitions : leurs textes, pas la marge en dégradé) */.filter((q) => q[1][2] - q[1][0] > 1);
+      const bad = {}, out = { fixes: F.length, vus: 0, prises: 0 }, B1 = DOM.pts[1]; let low = 0, high = 1e9;
+      // (d'abord loin de tout point, puis sur le point B : la barre de capture est à l'écran)
+      for (const sur of [false, true]) for (const pitch of [0, 0.35, -0.35]) for (let g = 0; g < 360; g += 5) {
+        if (sur && !g && !pitch) { me.pos.set(B1.x, B1.y, B1.z); run(6); domHud(1 / 30); if ($('domCap').className) { out.prises++; F.push(['#domCap', box($('domCap'))]); } applyCamera(1 / 60, MATCH.time, false); }
+        PL.yaw = me.yaw = (g * Math.PI) / 180; camera.rotation.set(pitch, PL.yaw, 0); camera.updateMatrixWorld(true); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); for (let i = 0; i < 40; i++) domHud(1 / 30);
+        for (const p of DOM.pts) if (p.edge && p.el.style.opacity !== '0') { const b = box(p.el); out.vus++; low = Math.max(low, b[3]); high = Math.min(high, b[1]); if (b[0] < 0 || b[1] < 0 || b[2] > innerWidth || b[3] > innerHeight) bad['hors de l\'écran'] = 1; for (const [n, f] of F) if ((n === '#tcStick i' ? rond : hit)(b, f)) bad[n] = (bad[n] || 0) + 1; }
+      }
+      out.bas = Math.round(low); out.haut = Math.round(high); out.h = innerHeight; out.bad = bad; return out;
+    });
+    ok(r.vus > 100 && r.fixes > 15 && r.prises === 1 && !Object.keys(r.bad).length, `${w}x${h}, domination : la lettre d'un point hors de la vue ne touche ni bouton ni élément du HUD ${JSON.stringify(r)}`);
+    await d.browser.close();
+  }
+
+  // 3 bis. première partie : le décompte attend que l'aide soit lue, et le premier toucher la ferme où qu'il tombe ; à la manette, pas d'aide ; pas de
+  // conseil sur le bouton du souffle, que la disposition d'origine n'a pas
+  {
+    const d = await openGame({ mobile: true, w: 844, h: 390, dpr: 1, countdown: true, settings: { quality: 'low', lang: 'fr', map: 'sable', touch: 'on' }, noHdri: true }), p = d.page; d.cdp = await p.context().newCDPSession(p);
+    await p.evaluate(() => { toMenu('solo'); menuLaunch({ online: false, map: Settings.map, deploy: () => startMatch() }); }); await p.waitForFunction("UI.screen==='deploy' && !UI.busy", null, { timeout: 240000, polling: 200 }); await p.evaluate(() => { composer.render = () => {}; document.getElementById('depGo').click(); });
+    ok(await until(d, 'MATCH.state === "playing" && touchHelpOn() && CD.shown > 0', 240000), 'première partie au doigt : l\'aide est là, avec le décompte');
+    const c0 = await p.evaluate('MATCH.cd'); await p.waitForTimeout(2000); const c1 = await p.evaluate('MATCH.cd'); ok(c0 === c1 && c0 > 3, `le décompte attend que l'aide soit lue (${c0.toFixed(1)}, ${c1.toFixed(1)})`);
+    const tips = await p.evaluate(() => { const has = () => tipList({ mode: 'tdm' }).some((c) => /souffle/.test(c[2] || '')), a = has(), L = TC.lay.breath || (TC.lay.breath = TC_DEFAULT_LAY.breath.slice()), k = L[3]; L[3] = 0; const b = has(); L[3] = k; return [a, b]; }); ok(tips.join() === 'false,true', `conseil sur le souffle : seulement quand son bouton est là ${JSON.stringify(tips)}`);
+    const S = await p.evaluate('touchStickGeom()'); await touch(d, 'touchStart', [[S.cx, S.cy, 1]]);
+    ok(await until(d, '!touchHelpOn() && !!TC.move', 30000) && (await p.evaluate("localStorage.getItem('dc_touch_help')")) === '1', 'un toucher au joystick ferme l\'aide, et le joystick le reçoit'); await touch(d, 'touchEnd', []);
+    ok(await until(d, `MATCH.cd < ${c1}`, 60000), 'aide fermée : le décompte repart');
+    await p.evaluate(() => { TC.el.help.classList.remove('hidden'); PAD.drive = true; }); ok(await until(d, 'TC.el.help.classList.contains("hidden")', 30000), 'manette branchée au téléphone : l\'aide des boutons s\'efface'); await p.evaluate(() => { PAD.drive = false; });
+    await d.browser.close();
+  }
+
+  // 4. portrait : demander de tourner le téléphone
   const q = await openGame({ mobile: true, w: 412, h: 915, settings: { quality: 'low', lang: 'fr', touch: 'on' }, noHdri: true, noMap: true });
   ok(await q.page.evaluate('getComputedStyle(document.getElementById("rotate")).display !== "none"'), 'portrait : écran « Tournez votre appareil »');
-  if (out) await q.page.screenshot({ path: path.join(out, 't-portrait.png') });
+  if (out) await q.page.screenshot({ path: path.join(out, 't-portrait.png'), timeout: 180000 });
   await q.browser.close();
   console.log(fails ? `${fails} échec(s)` : 'tout est bon');
   process.exit(fails ? 1 : 0);

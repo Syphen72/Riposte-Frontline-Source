@@ -244,8 +244,11 @@ function gazebo(x, z, r = 2.2) {
   const P = []; for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; P.push([x + Math.cos(a) * (r - 0.15), z + Math.sin(a) * (r - 0.15)]); }
   for (const [px, pz] of P) { M.save().move(px, 0.26, pz).color(white).local(1); M.cyl('paint', 0.07, 2.4, 8); M.save().move(0, 0, 0); M.cyl('paint', 0.11, 0.22, 8, { r1: 0.07 }); M.restore(); M.restore(); DECOR.col(px - 0.09, px + 0.09, 0.26, 2.7, pz - 0.09, pz + 0.09, 'metal'); }
   M.save().move(x, 2.66, z).color(white).local(1); M.tube('paint', 0.05, Array.from({ length: 25 }, (_, i) => [Math.cos(i / 24 * TAU) * (r - 0.15), 0, Math.sin(i / 24 * TAU) * (r - 0.15)]), 5); M.restore();
-  M.save().move(x, 2.7, z).color([0.4, 0.66, 0.56]).local(1); M.lathe('paint', [[r + 0.55, 0], [r + 0.5, 0.06], [r * 0.6, 0.6], [0.2, 1.5], [0.06, 1.9], [0, 2.1]], 18, { sharp: 0.6 }); M.restore();
-  M.occ(x - r - 0.4, x + r + 0.4, 2.6, 4.4, z - r - 0.4, z + r + 0.4, 0.85);
+  // le toit porte sur la couronne (à 2,7 m, il flottait 30 cm au-dessus) ; son dessous, en bois peint : le même profil retourné, 2 cm plus bas
+  // (vu du kiosque, le toit disparaissait)
+  M.save().move(x, 2.42, z).color([0.4, 0.66, 0.56]).local(1); M.lathe('paint', [[r + 0.55, 0], [r + 0.5, 0.06], [r * 0.6, 0.6], [0.2, 1.5], [0.06, 1.9], [0, 2.1]], 18, { sharp: 0.6 });
+  M.color([0.86, 0.85, 0.79]); M.lathe('wood', [[0, 2.06], [0.06, 1.88], [0.2, 1.48], [r * 0.6, 0.58], [r + 0.5, 0.04], [r + 0.55, 0]], 18, { sharp: 0.6, uR: 1.4 }); M.restore();
+  M.occ(x - r - 0.4, x + r + 0.4, 2.32, 4.12, z - r - 0.4, z + r + 0.4, 0.85);
   // bancs contre les poteaux, une travée sur deux, face au centre : les trois autres travées restent ouvertes (à 1,3 m du centre, ils laissaient
   // entre eux des passages trop étroits, on n'entrait dans le kiosque qu'en enjambant un banc : traversee.js)
   // (au sud de la carte, z < 0, la disposition se reflète comme le reste du jardin)

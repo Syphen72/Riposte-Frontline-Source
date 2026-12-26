@@ -14,12 +14,12 @@
    (« En attente de l'hôte »), celui qui se déploie pendant le décompte reçoit le temps restant, celui qui rejoint une partie lancée n'en a pas.
    Habillage (#cd, shell.html) : au centre, à la place du réticule, le chiffre au pochoir qui claque à chaque seconde (il arrive gros, se tasse, puis un
    écho en contour s'élargit et s'efface) avec « La partie commence dans » en surtitre, sans barre ni rappel de l'objectif (il est déjà au score) ;
-   les trois dernières secondes en jaune ; puis « En avant ! » (#cdGo) qui claque et s'efface, avec la ponctuation de
+   les trois dernières secondes en jaune ; sous le chiffre, les commandes ou un conseil (#cdKeys, 09zp-conseils.js) ; puis « En avant ! » (#cdGo) qui claque et s'efface, avec la ponctuation de
    départ. Sons : un tic par seconde, un bip pour 3, 2, 1 (paquets ui et series). Aucune voix : ni phrase radio au début, ni chiffres, ni
    « En avant ! » dit (le chiffre et le texte à l'écran suffisent). Tout en transformations et opacité, une écriture par seconde.
    Outils de test : window.MATCH_COUNTDOWN (secondes, 0 : pas de décompte), posé avant la page par tools/dev/visual/common.js.
    ========================================================================== */
-const CD = { len: 5, wait: false, waitT: 0, done: true, shown: -2, last: 0, end: 0 };
+const CD = { len: 5, wait: false, waitT: 0, done: true, shown: -2, last: 0, end: 0, tip: false }; // tip : les commandes ou le conseil sont déjà écrits
 const CD_HOT = 3, CD_WAIT_SHOW = 0.6;
 
 /* Durée du décompte : 5 s, ou ce que demande un outil de test */
@@ -32,7 +32,7 @@ function playHold() { return cdOn() || MIG.on; }
 /* Début de partie (startMatch) : l'hôte et le solo comptent tout de suite ; un invité attend l'instant fixé par l'hôte (cdNet) */
 function cdStart() {
   const len = cdLen(), el = $('cd');
-  CD.done = false; CD.shown = -2; CD.last = performance.now(); CD.waitT = 0;
+  CD.done = false; CD.shown = -2; CD.last = performance.now(); CD.waitT = 0; CD.tip = false;
   CD.wait = MATCH.online && NET.role === 'client';
   MATCH.cd = CD.wait ? 0 : len; CD.end = CD.last + MATCH.cd * 1000;
   $('cdGo').classList.remove('show');
@@ -52,7 +52,7 @@ function cdTick() {
     return;
   }
   if (MATCH.online) MATCH.cd = Math.max(0, (CD.end - now) / 1000);
-  else if (MATCH.state === 'playing') MATCH.cd = Math.max(0, MATCH.cd - rdt); // solo : la pause arrête le décompte
+  else if (MATCH.state === 'playing' && !touchHelpOn()) MATCH.cd = Math.max(0, MATCH.cd - rdt); // solo : la pause arrête le décompte, et l'aide tactile tant qu'on la lit
   if (MATCH.cd <= 0) { cdGo(false); return; }
   const n = Math.ceil(MATCH.cd);
   if (n !== CD.shown) { const first = CD.shown < 0; CD.shown = n; cdShow(n, first); cdSound(n); }
@@ -64,6 +64,7 @@ function cdShow(n, first) {
   const num = $('cdNum'); num.textContent = num.dataset.n = String(n);
   $('cdDial').className = 'cd-dial ' + (n % 2 ? 'a' : 'b');
   $('cdKick').textContent = _t('La partie commence dans');
+  if (first) cdTip();
   el.className = 'cd show' + (n <= CD_HOT ? ' last' : '') + (first ? ' in' : '');
 }
 /* Invité déployé avant l'hôte : le surtitre respire, sans chiffre */
@@ -71,8 +72,11 @@ function cdShowWait() {
   const el = $('cd');
   $('cdNum').textContent = $('cdNum').dataset.n = ''; $('cdDial').className = 'cd-dial';
   $('cdKick').textContent = _t('En attente de l\u0027hôte');
+  cdTip();
   el.className = 'cd show wait in';
 }
+/* Une seule fois par départ : l'invité qui attendait l'hôte garde ce qu'il lisait quand le chiffre arrive (et ses trois parties d'aide comptent pour trois) */
+function cdTip() { if (!CD.tip) { CD.tip = true; tipCountdown(); } }
 /* Sons : un tic par seconde, puis le bip de liaison radio pour 3, 2, 1 (sans voix) */
 function cdSound(n) {
   if (!AU.ready) return;
@@ -92,7 +96,7 @@ function cdGo(late) {
   $('hud').classList.remove('counting');
   const el = $('cd'); if (el.classList.contains('show')) el.className = 'cd out';
   sfxAnnounce(null, 'st_start'); // la ponctuation seule, sans voix
-  if (late) { const MD = modeDef(); hudMsg(`${MD.name} : ${MATCH.limit} ${MD.unit}`, 'xp', 3); return; }
+  if (late) { const MD = modeDef(); hudMsg(_t('{0} : {1}', MD.name, MATCH.limit ? `${MATCH.limit} ${MD.unit}` : _t('Sans fin')), 'xp', 3); return; }
   const go = $('cdGo'); go.textContent = _t('En avant !'); go.classList.remove('show'); void go.offsetWidth; go.classList.add('show');
   lanePump(); // une annonce retenue pendant le décompte passe maintenant
 }

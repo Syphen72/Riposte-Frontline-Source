@@ -191,12 +191,17 @@ function embrunsCriee() {
   M.cls = 0; M.color([0.6, 0.6, 0.58]);
   M.quad('corrugated', [lan[0] - 0.3, ylt, Z0 - 0.3], [lan[0] - 0.3, ylt, Z1 + 0.3], [xr, ylt + 0.45, Z1 + 0.3], [xr, ylt + 0.45, Z0 - 0.3], [-0.45, 2.5, 0]);
   M.quad('corrugated', [xr, ylt + 0.45, Z0 - 0.3], [xr, ylt + 0.45, Z1 + 0.3], [lan[1] + 0.3, ylt, Z1 + 0.3], [lan[1] + 0.3, ylt, Z0 - 0.3], [0.45, 2.5, 0]);
+  // dessous du petit toit : vu de la salle, le lanterneau n'avait ni toit ni pignons, le ciel passait au travers
+  M.color([0.42, 0.44, 0.46]);
+  M.quad('corrugated', [lan[0] - 0.3, ylt - 0.06, Z0 - 0.3], [lan[0] - 0.3, ylt - 0.06, Z1 + 0.3], [xr, ylt + 0.39, Z1 + 0.3], [xr, ylt + 0.39, Z0 - 0.3], [0.45, -2.5, 0]);
+  M.quad('corrugated', [xr, ylt + 0.39, Z0 - 0.3], [xr, ylt + 0.39, Z1 + 0.3], [lan[1] + 0.3, ylt - 0.06, Z1 + 0.3], [lan[1] + 0.3, ylt - 0.06, Z0 - 0.3], [-0.45, -2.5, 0]);
   M.color([0.25, 0.28, 0.3]); M.local(1);
-  for (const x of lan) for (let z = Z0; z <= Z1 + 0.01; z += 2.5) M.boxB('steel', x - 0.05, x + 0.05, yl - 0.05, ylt, z - 0.04, z + 0.04);
+  // châssis des joues : montants, lisse haute et lisse basse (le verre lui-même est clair depuis la salle)
+  for (const x of lan) { for (let z = Z0; z <= Z1 + 0.01; z += 2.5) M.boxB('steel', x - 0.05, x + 0.05, yl - 0.05, ylt, z - 0.04, z + 0.04); for (const y of [yl - 0.05, ylt - 0.13]) M.boxB('steel', x - 0.045, x + 0.045, y, y + 0.08, Z0, Z1); }
   // pignons au-dessus des murs nord et sud (éventail depuis le milieu de l'arase)
   M.color(wall).world(1);
   const gab = [[X0, H], [lan[0], yl], [lan[0], ylt], [xr, ylt + 0.45], [lan[1], ylt], [lan[1], yl], [X1, H]];
-  for (const s of [1, -1]) { const zz = s * Z1; for (let i = 0; i < gab.length - 1; i++) M.tri3('concrete', [xr, H, zz], [gab[i][0], gab[i][1], zz], [gab[i + 1][0], gab[i + 1][1], zz], [0, 0, s]); }
+  for (const s of [1, -1]) for (const d of [0, 0.02]) { const zz = s * (Z1 - d); for (let i = 0; i < gab.length - 1; i++) M.tri3('concrete', [xr, H, zz], [gab[i][0], gab[i][1], zz], [gab[i + 1][0], gab[i + 1][1], zz], [0, 0, d ? -s : s]); } // d : la face intérieure
   M.restore();
   // fermes : arbalétriers, entrait, montants et diagonales, poteaux le long des murs
   M.save().color([0.3, 0.42, 0.5]).local(1);
@@ -415,7 +420,7 @@ function embrunsMareyage(s) {
   // coffre des rideaux : son dessous 1,5 cm sous le linteau (dans son plan, il scintillait)
   for (const [x0, x1, z] of [[-6, -2, Z(20)], [-3, 1, Z(33)]]) { M.save().color([0.6, 0.62, 0.62]).local(1); M.boxB('rollshutter', x0, x1, 3.0, 3.6, z - 0.02, z + 0.02); M.boxB('steel', x0 - 0.1, x1 + 0.1, 3.585, 3.95, z - 0.2, z + 0.2, { bevel: 0.02 }); M.restore(); }
   box('resin', X0 + t, X1 - t, 0, 0.02, zA + t, zB - t, { collide: false, ao: false, tint: [0.64, 0.66, 0.64] });
-  slateRoof(X0, X1, zA, zB, H, { alongX: true, pitch: 0.32, mat: 'corrugated', tint: [0.66, 0.66, 0.64], gable: tint, gableMat: 'concrete', rampants: false, chimneys: 0, R });
+  slateRoof(X0, X1, zA, zB, H, { alongX: true, pitch: 0.32, mat: 'corrugated', tint: [0.66, 0.66, 0.64], gable: tint, gableMat: 'concrete', rampants: false, chimneys: 0, dedans: true, R });
   ceilingJoists(X0 + t, X1 - t, zA + t, zB - t, H);
   // enseigne, affiches
   inFrame(facadeFrame(s > 0 ? 'n' : 's', X0, X1, zA, zB), (MM) => { sign3Board(MM, s > 0 ? 12.5 : 4.5, H - 1.0, 3.6, 0.9, SIGNS3.mareyage, [0.3, 0.3, 0.3]); });

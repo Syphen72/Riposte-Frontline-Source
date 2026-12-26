@@ -1,7 +1,7 @@
 /* ==========================================================================
    VÉRIFICATION AU DÉMARRAGE
    Les sources sont un seul script : si three.js ne s'est pas téléchargé ou si le navigateur refuse de créer le contexte WebGL (01-core.js), le script s'arrête
-   en silence et l'écran reste sur « Chargement de three.js », sans un mot. Un Pixel s'y est retrouvé juste après une interruption de l'affichage 3D : Chrome
+   en silence et l'écran reste sur « Chargement », sans un mot. Un Pixel s'y est retrouvé juste après une interruption de l'affichage 3D : Chrome
    bloque alors la création d'un contexte pour le site (« Web page caused context loss and was blocked ») et, d'après le code de Chromium (blocage par domaine des API
    3D, sans expiration), ne la rend qu'à son propre redémarrage : rechargements et attente n'y font rien, il faut arrêter Chrome. Ce module passe avant tout le reste :
    - three.js absent : message et nouvel essai (rechargement) ;

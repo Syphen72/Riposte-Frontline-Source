@@ -24,6 +24,26 @@ function touchModeSync() {
    sont remis une fois */
 function touchLayoutMigrate() { if (Settings.tcV === 2) return; Settings.tcV = 2; Settings.tcRun = 'stick'; Settings.tcLay = null; saveSettings(); }
 
+/* 6.5 : une disposition enregistrée (ou partagée) avant le bouton Désigner ne le connaît pas. Il y prend la première de ces places qui soit libre, sur l'écran le plus
+   serré (178 x 100 u) : à 1 u au moins de chaque bouton qui n'est pas retiré, là où le joueur l'a mis ou à sa place d'origine (shell.html), et hors du bloc des munitions
+   (en haut à droite). Aucune : il est rangé retiré, le joueur le remet où il veut dans l'éditeur */
+function touchLayoutPing() {
+  const L = Settings.tcLay, PLACES = [[0.8729, 0.35], [0.7888, 0.42], [0.6482, 0.76], [0.56, 0.8], [0.7, 0.3]]; if (!L || typeof L !== 'object' || L.ping) return;
+  // places d'origine des boutons sans entrée : [taille, écart au bord droit, écart au bas] en u, les marges comprises ; c : écart au milieu, l : au bord gauche, t : au haut
+  const D = { fire: [20, 4, 5], fireL: [13, 5, 34, 'l'], ads: [14, 7, 27], jump: [13, 26, 5], crouch: [11, 27, 20], run: [11, 35, 17, 'l'], reload: [10.5, 41, 5], swap: [10, 41, 17.5], nade: [11, 27, 33], grapple: [10, 27, 46], knife: [10, 41, 29.5], breath: [12, 7, 43],
+    pick: [11, -5.5, 17, 'c'], pause: [9, 4, 2, 't'], board: [9, 15, 2, 't'], chat: [9, 26, 2, 't'], ks1: [10, -29, 6, 'c'], ks2: [10, -12, 6, 'c'], ks3: [10, 5, 6, 'c'] };
+  const at = []; // [x, y, rayon, demi-largeur en plus d'une pastille de série]
+  for (const id of touchLayoutIds().concat('adsA')) {
+    const e = L[id], d = D[id], long = /^ks/.test(id) ? 0.25 : 0; if (id === 'stick' && Settings.tcStick !== 'fixed') continue; // (flottant, il se pose sous le doigt)
+    if (e) { if (!e[3]) at.push([e[0] * 178, e[1] * 100, e[2] / 2, e[2] * long]); continue; }
+    if (!d) continue;
+    const r = d[0] / 2, w = r + d[0] * long;
+    at.push([d[3] === 'c' ? 89 + d[1] + w : d[3] === 'l' ? d[1] + r : 178 - d[1] - r, d[3] === 't' ? d[2] + r : 100 - d[2] - r, r, d[0] * long]);
+  }
+  const p = PLACES.find(([fx, fy]) => { const x = fx * 178, y = fy * 100; return !(x + 5 > 138.8 && y - 5 < 29) && at.every(([X, Y, r, w]) => hyp(Math.max(0, Math.abs(x - X) - w), y - Y) >= r + 6); });
+  L.ping = p ? [p[0], p[1], 10, 0] : [PLACES[0][0], PLACES[0][1], 10, 1]; saveSettings();
+}
+
 /* Applique la disposition enregistrée (ou la remet par défaut) à tous les boutons */
 function touchLayoutApply() {
   TC.lay = Settings.tcLay && typeof Settings.tcLay === 'object' ? Settings.tcLay : JSON.parse(JSON.stringify(TC_DEFAULT_LAY)); // sans disposition enregistrée : celle d'origine (copie)
@@ -129,5 +149,5 @@ function touchLayoutImport(txt) {
     lay[id] = [clamp(v[0], 0.03, 0.97), clamp(v[1], 0.05, 0.95), clamp(v[2], id === 'stick' ? 16 : TC_MINU, id === 'stick' ? 40 : TC_MAXU), id !== 'stick' && v[3] ? 1 : 0];
   }
   if (o.run === 'button' || o.run === 'stick') Settings.tcRun = o.run;
-  Settings.tcLay = Object.keys(lay).length ? lay : null; saveSettings(); touchLayoutApply(); syncOptions(); return true; // (texte sans bouton : disposition d'origine)
+  Settings.tcLay = Object.keys(lay).length ? lay : null; saveSettings(); touchLayoutPing(); touchLayoutApply(); syncOptions(); return true; // (texte sans bouton : disposition d'origine)
 }

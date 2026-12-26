@@ -10,6 +10,7 @@ const PL = {
   lastDmgT: -9, shake: 0, suppress: 0, punchP: 0, vpP: 0, punchY: 0, vpY: 0, rollP: 0, vrollP: 0, lunge: 0, vlunge: 0,
   shots: 0, hits: 0, bestStreak: 0, ks: {}, ksSel: KS_DEFAULT.slice(), breath: 1, holding: false, deathT: 0, killer: null,
   bobT: 0, bobA: 0, stepPh: 0, wasAir: false, runShot: false, dmgInd: [], lastRegenSnd: 0, heartT: 0, crouchToggle: false, adsWant: false,
+  runOn: false, runKey: false, runGo: false, // course en bascule au clavier (kbSprint) : lancée, touche enfoncée, a avancé depuis
   stepOff: 0, stepV: 0, lastY: 0, lastOn: false, // vue qui glisse sur une marche (applyCamera)
   wasSprint: false, fovK: 0, // départ du sprint ; à-coup du champ de vision (degrés)
   shoveT: 0, shoveCd: 0, // bourrade de la survie en cours, délai avant la suivante (src/07ga-corps-a-corps.js)
@@ -40,7 +41,7 @@ function curW() { return armsW(PL.ent); }
 function onKey(e, down) {
   if (CHAT.open) return; // saisie d'un message : les touches ne commandent plus le soldat
   if (down && (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyF') && (MATCH.state === 'killcam' || (MATCH.state === 'playing' && !PL.ent.alive))) { e.preventDefault(); kcSkip(); return; }
-  if (MATCH.state !== 'playing' && MATCH.state !== 'paused') return;
+  if (MATCH.state !== 'playing' && MATCH.state !== 'paused') { if (!down) { const k = keyCanon(e.code); if (k) KEYS[k] = false; if (k === 'Tab') showScoreboard(false); } return; } // (lâchée pendant la killcam, une touche restait tenue : le soldat repartait tout seul, ou le tableau des scores restait ouvert)
   const c = keyCanon(e.code); // touche liée à une action : on reçoit la touche par défaut de cette action (08a-binds.js)
   if (!c) return;
   if (c === 'Tab') { e.preventDefault(); showScoreboard(down); return; }
@@ -48,10 +49,10 @@ function onKey(e, down) {
   if (['Space', 'ArrowUp', 'ArrowDown'].includes(c)) e.preventDefault();
   if (KS.map.open && down) { ksMapKey(c); if (c !== 'Escape') { e.preventDefault(); return; } }
   const was = KEYS[c]; KEYS[c] = down;
-  if (!down || was) { if (!down && c === 'KeyG') releaseNade(); if (!down && c === 'KeyF') knifeButton(false); return; }
+  if (!down || was) { if (!down && c === 'KeyG') releaseNade(); if (!down && c === 'KeyF') knifeButton(false); if (!down && c === 'KeyX') pingButton(false); return; }
   if (PILOT.d) return; // drone en vol : les touches ne servent qu'à le piloter (KEYS, lu par fpvPlayer)
   if (MECHA_P.me) { if (c === 'KeyE') mechaUse(); return; } // à bord du mecha : les touches le pilotent (mechaPilot), E fait descendre
-  if (adsToggleMode() && ADS_UNAIM.has(c)) PL.adsWant = false; // visée en bascule : recharger, changer d'arme, courir la rangent
+  if (adsToggleMode() && ADS_UNAIM.has(c) && !(c === 'ShiftLeft' && curW().def.scope)) PL.adsWant = false; // visée en bascule : recharger, changer d'arme, courir la rangent (en lunette, Maj retient le souffle, comme l'écran le dit)
   if (c === 'KeyR') startReload();
   else if (c === 'Digit1') switchWeapon(0);
   else if (c === 'Digit2') switchWeapon(1);
@@ -59,22 +60,36 @@ function onKey(e, down) {
   else if (c === 'KeyF') knifeButton(true, true);
   else if (c === 'KeyG') cookNade();
   else if (c === 'KeyE') { if (!survUse() && !mechaUse()) swapWithDrop(); } // survie : clouer, réparer, pousser (08m-barricades.js) ; à portée de son mecha : on monte à bord
-  else if (c === 'KeyC') { if (!trySlide()) PL.crouchToggle = !PL.crouchToggle; }
+  else if (c === 'KeyC') { if (!trySlide()) { PL.crouchToggle = !PL.crouchToggle; if (PL.crouchToggle) PL.runOn = false; } }
   else if (c === 'ControlLeft') trySlide();
   else if (c === 'Digit4') useKs(0);
   else if (c === 'Digit5') useKs(1);
   else if (c === 'Digit6') useKs(2);
   else if (c === 'KeyI') inspectWeapon();
   else if (c === 'KeyV') grappleTry();
+  else if (c === 'KeyX') pingButton(true); // (09mb-pings.js) relâchée : la ligne des relâchements, plus haut
 }
 /* Vitesse du regard en visée par rapport à la hanche : mul = 1 ne change rien, 0,6 donne 60 % de la vitesse sans zoom. Le facteur suit la visée (VM.ads, 0 à 1) pour
    que le passage de l'une à l'autre soit progressif. S'ajoute à la réduction due au champ de vision (0,35 + 0,65 x zoom), commune à la souris et à la manette. */
-function adsLookMul(mul) { return lerp(1, clamp(+mul || 1, 0.1, 2), smoothstep(0, 1, VM.ads)); }
+function adsLookMul(mul) { return lerp(1, clamp((+mul || 1) * scopeLook(), 0.1, 2), smoothstep(0, 1, VM.ads)); }
+/* En lunette, un second facteur (Options, Visée en lunette) : le même réglage servait au viseur d'un pistolet-mitrailleur et à une lunette quatre fois plus
+   serrée, où la visée allait deux fois plus vite que l'image */
+const scopeLook = () => (curW().def.scope ? +Settings.scopeMul || 1 : 1);
+/* Course au clavier (Options, Jeu) : la touche tenue, ou un appui qui la lance et un autre qui l'arrête (PL.runOn). En bascule, elle cesse aussi quand on n'avance
+   plus, qu'on vise ou qu'on tire (updatePlayer) ; en lunette, la touche ne sert qu'à retenir son souffle */
+function kbSprint(fw) {
+  const k = !!KEYS.ShiftLeft;
+  if (Settings.kbRun !== 'toggle') { PL.runOn = false; PL.runKey = k; return k; }
+  if (k && !PL.runKey && !(curW().def.scope && PL.adsWant)) { PL.runOn = !PL.runOn; PL.runGo = false; }
+  PL.runKey = k;
+  if (fw > 0) PL.runGo = true; else if (PL.runGo) PL.runOn = false;
+  return PL.runOn;
+}
 /* Accroupi pendant un sprint : glissade (la décision finale est prise par ctlMove, qui vérifie l'élan, le sol et l'attente) */
 function trySlide() {
   const e = PL.ent;
   // en sprint, ou déjà en glissade / juste après avec Maj tenu (enchaînement) : la demande est retenue par ctlMove
-  if (!(PL.sprinting || e.slideT > 0 || (e.slideCd > 0 && (KEYS.ShiftLeft || TOUCH.sprint || PAD.sprint)))) return false;
+  if (!(PL.sprinting || e.slideT > 0 || (e.slideCd > 0 && (KEYS.ShiftLeft || PL.runOn || TOUCH.sprint || PAD.sprint)))) return false;
   e.input.slide = true; return true;
 }
 addEventListener('keydown', (e) => onKey(e, true));
@@ -89,17 +104,19 @@ addEventListener('mousedown', (e) => {
   if (MATCH.state !== 'playing' || !pointerActive() || CHAT.open) return;
   if (performance.now() < PL.noFireT) return; // second clic d'un double clic sur Déployer ou Reprendre : pas un tir
   if (KS.map.open) { if (e.button === 0) ksConfirm(); else if (e.button === 2) ksCancel(); return; }
+  if (e.button === 1) { e.preventDefault(); pingButton(true); return; } // clic du milieu : désigner (sans le défilement automatique du navigateur)
+  if (e.button === 2 && PING.wheel) { pingCancel(); return; } // anneau des ordres ouvert : le clic droit le ferme, il ne vise pas
   if (e.button === 0) { if (trackpadOn()) trackpadClick(e); else { PL.held = true; PL.queued = true; } } // pavé tactile : tir automatique, double clic pour viser (09qe-pavetactile.js)
   if (e.button === 2) { if (adsToggleMode()) adsToggleClick(); else PL.adsWant = true; }
 });
-addEventListener('mouseup', (e) => { if (TOUCH.on && performance.now() - TOUCH.lastT < 800) return; if (e.button === 0) { PL.held = false; TPAD.down = false; } if (e.button === 2 && !adsToggleMode()) PL.adsWant = false; });
+addEventListener('mouseup', (e) => { if (TOUCH.on && performance.now() - TOUCH.lastT < 800) return; if (e.button === 0) { PL.held = false; TPAD.down = false; } if (e.button === 1) pingButton(false); if (e.button === 2 && !adsToggleMode()) PL.adsWant = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('wheel', (e) => {
   if (MATCH.state !== 'playing' || !pointerActive()) return;
-  if (KS.map.open || trackpadOn()) return; // au pavé tactile, le défilement à deux doigts ne change pas d'arme
+  if (KS.map.open || PING.btn || trackpadOn()) return; // au pavé tactile, le défilement à deux doigts ne change pas d'arme ; la molette tourne toute seule quand on appuie dessus (PING.btn)
   quickSwap();
 }, { passive: true });
-addEventListener('blur', () => { for (const k in KEYS) KEYS[k] = false; PL.held = false; TPAD.down = false; PL.adsWant = false; PL.knifeBtn = null; });
+addEventListener('blur', () => { for (const k in KEYS) KEYS[k] = false; PL.held = false; TPAD.down = false; PL.adsWant = false; PL.knifeBtn = null; pingCancel(); });
 
 /* ---------- Actions ---------- */
 function busy() { return PL.switching > 0 || PL.knifeT > 0 || PL.shoveT > 0 || PL.nadeState || !PL.ent.alive || !!KS.mode || !!PILOT.d || !!MECHA_P.me; }
@@ -111,6 +128,9 @@ function switchWeapon(i) {
 }
 /* Changer d'arme (Q, molette, bouton) : l'autre arme, ou, couteau en main, celle qu'on tenait avant */
 function quickSwap() { switchWeapon(PL.knifeOut ? PL.cur : 1 - PL.cur); }
+/* Détente pressée sur une arme vide et sans réserve (ctlWeapon) : on passe à l'autre arme si elle a de quoi tirer ; l'invite sous le réticule le dit (dryHint) */
+const spareGun = () => { const o = PL.weapons[1 - PL.cur]; return o && o.mag + o.reserve > 0 ? o : null; };
+function drySwap() { if (spareGun()) quickSwap(); }
 function knife() {
   if (PL.knifeT > 0 || PL.nadeState || !PL.ent.alive || KS.mode || playHold()) return;
   kcEvent('knife', { sid: PL.ent.kcI, neu: PL.knifeOut }); // la killcam rejoue le coup
@@ -302,6 +322,7 @@ function updatePlayer(dt, now) {
   const w = curW(), d = w.def;
   // regard
   if (KS.map.open) { ksMapMouse(mouseDX, mouseDY); mouseDX = 0; mouseDY = 0; }
+  if (PING.wheel && inputMode() === 'kb') { pingWheelMove(mouseDX, mouseDY); mouseDX = 0; mouseDY = 0; } // anneau des ordres (09mb-pings.js) : la souris choisit, la vue ne tourne pas
   const zoom = camera.fov / Settings.fov;
   const s = 0.0021 * (trackpadOn() ? Settings.tpSens : Settings.sens) * (0.35 + 0.65 * zoom) * adsLookMul(Settings.adsMul); // au pavé tactile, sa propre sensibilité (09qe-pavetactile.js)
   const ak = PILOT.d ? 1 : aimAssist(dt); // (à bord du mecha aussi : au doigt, son tir automatique tient la détente, mechaPilot) // assistance à la visée au doigt et à la manette : ralentissement, accroche, suivi, tir automatique (09qd-visee.js)
@@ -322,7 +343,7 @@ function updatePlayer(dt, now) {
   // au doigt : joystick analogique et sprint à fond vers l'avant (09q-tactile.js) ; Maj sert alors à retenir son souffle (bouton)
   const fw = lockMove ? 0 : padClamp((TOUCH.on ? TOUCH.mz : (KEYS.KeyW || KEYS.ArrowUp ? 1 : 0) - (KEYS.KeyS || KEYS.ArrowDown ? 1 : 0)) + PAD.mz);
   const st = lockMove ? 0 : padClamp((TOUCH.on ? TOUCH.mx : (KEYS.KeyD || KEYS.ArrowRight ? 1 : 0) - (KEYS.KeyA || KEYS.ArrowLeft ? 1 : 0)) + PAD.mx);
-  const run = (TOUCH.on ? TOUCH.sprint : !!KEYS.ShiftLeft) || PAD.sprint;
+  const run = (TOUCH.on ? TOUCH.sprint : kbSprint(fw)) || PAD.sprint;
   if (run && fw > 0 && PL.crouchToggle) PL.crouchToggle = false;
   if (KEYS.Space && e.crouch && PL.onGround) PL.crouchToggle = false;
   // tirer pendant une course l'interrompt, quelle que soit l'entrée (le contrôleur ne tire pas en sprint, ctlWeapon) : tant que la
@@ -333,6 +354,7 @@ function updatePlayer(dt, now) {
   if (PL.queued && (PL.sprinting || e.arms.sprintW > 0.3)) PL.runShot = true;
   if (!canShoot) PL.runShot = false;
   I.mz = fw; I.mx = st; I.sprint = run && !lockMove && !(canShoot && (PL.held || PL.runShot)); I.crouch = PL.crouchToggle || !!KEYS.ControlLeft; I.jump = !!KEYS.Space && !lockMove;
+  if (PL.adsWant || (canShoot && (PL.held || PL.runShot))) PL.runOn = false; // (course en bascule : viser ou tirer l'arrête pour de bon)
   I.ads = PL.adsWant && !hold; I.fire = (PL.held || PL.runShot) && !hold; I.firePressed = PL.queued && !hold;
   if (hold) PL.queued = false; // un tir demandé pendant le décompte ne part pas au départ (une gâchette tenue, si)
   e.busy = busy(); e.blockSprint = !!PL.nadeState; e.sprintBusyOk = KS_PHONE.has(KS.mode);
@@ -341,7 +363,7 @@ function updatePlayer(dt, now) {
   const mv = ctlMove(e, dt);
   if (voidCheck(e) || ringCheck(e, dt)) return; // tombé dans le vide (îles flottantes), ou resté trop longtemps hors de la zone ronde
   // fin d'une glissade au sol (hors saut) : le joueur reste accroupi ; Maj en avançant, saut ou C le relèvent
-  if (PL.wasSliding && !(e.slideT > 0) && !mv.jumped && e.onGround && e.alive) PL.crouchToggle = true;
+  if (PL.wasSliding && !(e.slideT > 0) && !mv.jumped && e.onGround && e.alive) { PL.crouchToggle = true; if (KEYS.ControlLeft) PL.runOn = false; } // (course en bascule : Ctrl tenu, il reste accroupi)
   PL.wasSliding = e.slideT > 0;
   // (5.1, plus franc : glissade, saut, réception et départ du sprint marqués davantage)
   if (mv.slid) { sfxSlide(); e.dustT = 0; VM.vland += 0.65; PL.fovK = 6.5; PL.vpP += 0.7; PL.vrollP += 0.35; }
@@ -490,7 +512,7 @@ function applyCamera(dt, now, scoped) {
   PL.vrollP += (-150 * PL.rollP - 15 * PL.vrollP) * dt; PL.rollP += PL.vrollP * dt;
   PL.vlunge += (-120 * PL.lunge - 14 * PL.vlunge) * dt; PL.lunge += PL.vlunge * dt;
   PL.shake = Math.max(0, PL.shake - dt * 1.6);
-  const sh = PL.shake * PL.shake * 0.04 + PL.suppress * 0.004;
+  const sh = (PL.shake * PL.shake * 0.04 + PL.suppress * 0.004) * (Settings.softFlash ? 0.25 : 1); // (Options : éclairs adoucis)
   let sx = 0, sy = 0;
   if (scoped) {
     const k = PL.holding ? 0.08 : 1, t = now;

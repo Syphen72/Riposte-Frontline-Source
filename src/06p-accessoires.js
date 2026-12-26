@@ -97,7 +97,7 @@ const ATT_FX = {
   hip: [_t('Dispersion à la hanche'), -1], adsAcc: [_t('Dispersion en visée'), -1], vrec: [_t('Recul vertical'), -1], hrec: [_t('Recul horizontal'), -1], kick: [_t('Secousse de l\u0027arme'), -1],
   mob: [_t('Mobilité'), 1], flash: [_t('Flash de bouche'), -1], shake: [_t('Secousse de la vue'), -1],
 };
-const ATT_FLAGS = { silent: _t('Tir silencieux : les bots ne l\u0027entendent que de tout près'), laser: _t('Point laser visible à la hanche'), bipod: _t('Posé (accroupi, immobile), recul et dispersion réduits'), slug: _t('Une seule balle lourde, sans gerbe') };
+const ATT_FLAGS = { silent: _t('Tir discret, que les bots n\u0027entendent et que la mini-carte ne montre que de tout près'), laser: _t('Point laser visible à la hanche'), bipod: _t('Posé (accroupi, immobile), recul et dispersion réduits'), slug: _t('Une seule balle lourde, sans gerbe') };
 function attEffects(id, def) {
   const out = [], m = ATT[id].mods;
   for (const k in m) {

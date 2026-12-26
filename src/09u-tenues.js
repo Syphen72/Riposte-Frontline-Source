@@ -161,7 +161,7 @@ function skinCardHtml(s) {
   let tx = `<span class="cn">${K.name}</span>${!lock ? `<span class="cw">${K.role}</span>` : ''}`;
   if (s === cur) tx += `<span class="cb next">${_t('Choisie')}</span>`;
   else if (lock) tx += `<span class="sk-lk">${SK_LOCK}${_t('Défis {0} / {1}', done, D.length)}</span>${skinBar(D.reduce((a, d) => a + defiCount(d.id) / d.goal, 0) / D.length)}`;
-  return `<button type="button" class="sk-card${lock ? ' locked' : ''}${viewing ? ' viewing' : ''}${K.defi ? ' defi' : ''}" role="option" data-skin="${s}" aria-selected="${s === cur}">${skinThumbImg(s)}<span class="sk-tx">${tx}</span></button>`;
+  return `<button type="button" class="sk-card${lock ? ' locked' : ''}${viewing ? ' viewing' : ''}${K.defi ? ' defi' : ''}" role="option" data-skin="${s}"${s === cur ? ' data-focus' : ''} aria-selected="${s === cur}">${skinThumbImg(s)}<span class="sk-tx">${tx}</span></button>`;
 }
 /* Détail d'une tenue de défi verrouillée (nom, rôle, avancement, chaque défi avec sa barre) : dans le bas de l'aperçu de l'écran Tenues ;
    '' pour une tenue qu'on peut prendre */

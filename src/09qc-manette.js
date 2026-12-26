@@ -8,7 +8,7 @@
    - bâton droit : regarder (petite zone morte, courbe réactive, accélération à fond de course, plus lent en visée) ; R3 : couteau ;
    - RT : tirer ; LT : viser (maintenu) ; RB : grenade (maintenu : cuisson, relâché : lancer) ;
    - A : sauter ; B : s'accroupir (en sprint : glissade) ; X : recharger (appui bref) ou ramasser l'arme au sol (maintenu) ; Y : changer d'arme ;
-   - croix : haut UAV, droite frappe aérienne, bas hélicoptère, gauche inspecter l\u0027arme ; Retour : tableau des scores ; Menu (Start) : pause.
+   - croix : haut UAV, droite frappe aérienne, bas hélicoptère, gauche désigner (maintenue : l'anneau des ordres, 09mb-pings.js ; en match à mort : inspecter l'arme) ; Retour : tableau des scores ; Menu (Start) : pause.
    Autres dispositions (Options, Jeu, « Disposition de la manette ») : Gaucher (bâtons échangés), Bumper jumper (saut sur LB, accroupi sur A).
    Dans les menus : croix ou bâton gauche pour naviguer (gauche et droite règlent un curseur ou une liste), A valide, B revient, LB et RB changent d'onglet.
    Les entrées passent par les mêmes variables que le clavier et la souris (PL.held, PL.adsWant, KEYS, fonctions d'action) : le comportement du joueur ne change pas ;
@@ -24,9 +24,9 @@ const PAD = {
 };
 /* Dispositions : numéro de bouton (norme Standard Gamepad) vers action. Les bâtons, RT et LT ne sont pas des boutons à réaffecter. */
 const PAD_LAYOUTS = {
-  default: { 0: 'jump', 1: 'crouch', 2: 'reload', 3: 'swap', 4: 'grapple', 5: 'nade', 10: 'sprint', 11: 'knife', 12: 'ks1', 13: 'ks3', 14: 'inspect', 15: 'ks2' },
-  southpaw: { 0: 'jump', 1: 'crouch', 2: 'reload', 3: 'swap', 4: 'grapple', 5: 'nade', 10: 'knife', 11: 'sprint', 12: 'ks1', 13: 'ks3', 14: 'inspect', 15: 'ks2' },
-  bumper: { 0: 'crouch', 1: 'grapple', 2: 'reload', 3: 'swap', 4: 'jump', 5: 'nade', 10: 'sprint', 11: 'knife', 12: 'ks1', 13: 'ks3', 14: 'inspect', 15: 'ks2' },
+  default: { 0: 'jump', 1: 'crouch', 2: 'reload', 3: 'swap', 4: 'grapple', 5: 'nade', 10: 'sprint', 11: 'knife', 12: 'ks1', 13: 'ks3', 14: 'ping', 15: 'ks2' },
+  southpaw: { 0: 'jump', 1: 'crouch', 2: 'reload', 3: 'swap', 4: 'grapple', 5: 'nade', 10: 'knife', 11: 'sprint', 12: 'ks1', 13: 'ks3', 14: 'ping', 15: 'ks2' },
+  bumper: { 0: 'crouch', 1: 'grapple', 2: 'reload', 3: 'swap', 4: 'jump', 5: 'nade', 10: 'sprint', 11: 'knife', 12: 'ks1', 13: 'ks3', 14: 'ping', 15: 'ks2' },
 };
 const PAD_KEYS = new Set(['padSens', 'padAdsMul', 'padDead', 'padCurve', 'padAccel', 'padRun', 'padLay', 'padVib']); // réglages montrés dans les Options une fois une manette détectée
 /* Réponse du bâton du regard : la déflexion v (0 à 1, après la zone morte) donne la part de la vitesse maximale. Réactive (par défaut) : une part linéaire pour
@@ -49,7 +49,7 @@ const PAD_HELP = [
   [_t('Bâton gauche'), _t('Se déplacer (analogique). L3 (appui sur le bâton) pour sprinter, en lunette pour retenir son souffle')], [_t('Bâton droit'), _t('Regarder. R3 (appui sur le bâton) pour le couteau, maintenu pour le garder en main')],
   ['RT / LT', _t('Tirer / viser (maintenu)')], ['RB', _t('Grenade (maintenir pour la garder en main)')], ['LB', _t('Grappin')],
   ['A', _t('Sauter')], ['B', _t('S\u0027accroupir (glissade en sprintant)')], ['X', _t('Recharger, maintenir pour ramasser l\u0027arme au sol')], ['Y', _t('Changer d\u0027arme')],
-  [_t('Croix directionnelle'), _t('Haut : UAV, droite : frappe aérienne, bas : hélicoptère, gauche : inspecter l\u0027arme')],
+  [_t('Croix directionnelle'), _t('Haut : UAV, droite : frappe aérienne, bas : hélicoptère, gauche : désigner (maintenu : ordres)')],
   [_t('Retour'), _t('Tableau des scores')], ['Menu', _t('Pause')], [_t('Dans les menus'), _t('Croix ou bâton gauche pour naviguer, A valider, B revenir, LB et RB changer d\u0027onglet')],
 ];
 const padClamp = (v) => (v < -1 ? -1 : v > 1 ? 1 : v);
@@ -96,6 +96,7 @@ function padAction(act, down) {
     return;
   }
   if (act === 'reload') { padReloadUse(down); return; }
+  if (act === 'ping') { if (MATCH.mode === 'ffa') { if (down) inspectWeapon(); } else pingButton(down); return; } // désigner, anneau des ordres (09mb-pings.js) ; seul contre tous, la croix gauche inspecte l'arme
   if (!down) return;
   if (act === 'crouch') { if (!trySlide()) PL.crouchToggle = !PL.crouchToggle; }
   else if (act === 'swap') quickSwap();
@@ -107,18 +108,27 @@ function padAction(act, down) {
 }
 
 /* X : recharger (appui bref) ou ramasser l'arme au sol qui est à portée (maintenu PAD_HOLD s), comme dans les Call of Duty. Sans arme à portée, le rechargement part
-   dès l'appui, sans attente ; avec une arme à portée, on attend de savoir : relâché avant PAD_HOLD, il recharge, tenu jusqu'au bout, il échange (padUseTick) */
+   dès l'appui, sans attente ; avec une arme à portée, on attend de savoir : relâché avant PAD_HOLD, il recharge, tenu jusqu'au bout, il échange (padUseTick).
+   Survie : la même règle devant une fenêtre à clouer ou un équipier à relever tant que le chargeur est entamé (l'action passait toujours avant le
+   rechargement, qui ne partait jamais là où l'on se bat) ; chargeur plein, ou action en cours à interrompre, l'appui bref agit tout de suite */
 function padReloadUse(down) {
-  if (down) { if (survUse()) return; if (DROP.cur || MECHA_P.me || mechaNear()) PAD.useT = 0; else startReload(); return; } // (survie : l'action d'abord, 08m-barricades.js)
+  if (down) {
+    if ((SACT.cur || !padMagOpen()) && survUse()) return;
+    if ((survOn() && SACT.hint) || DROP.cur || MECHA_P.me || mechaNear()) PAD.useT = 0; else startReload();
+    return;
+  }
   if (PAD.useT >= 0 && PAD.useT < PAD_HOLD) startReload();
   PAD.useT = -1;
 }
+/* Le chargeur de l'arme en main est entamé et peut être rempli : l'appui bref sert alors à recharger */
+function padMagOpen() { const w = curW(); return !!w && w.mag < w.def.mag && w.reserve > 0 && !PL.knifeOut; }
 function padUseTick(dt) {
   if (PAD.useT < 0 || PAD.useT >= PAD_HOLD) return; // pas d'appui en attente, ou ramassage déjà fait (le relâchement ne rechargera pas)
   PAD.useT += dt;
   if (PAD.useT < PAD_HOLD) return;
   PAD.useT = PAD_HOLD + 1;
-  if (mechaUse()) padRumble(0.7, 0.5, 140, true); // monter dans son mecha, ou en descendre
+  if (survUse()) padRumble(0.45, 0.35, 70, true); // clouer, réparer, relever, acheter (08m-barricades.js)
+  else if (mechaUse()) padRumble(0.7, 0.5, 140, true); // monter dans son mecha, ou en descendre
   else if (DROP.cur) { swapWithDrop(); padRumble(0.55, 0.35, 80, true); } else startReload(); // l'arme a disparu ou s'est éloignée pendant l'appui : on recharge
 }
 
@@ -163,8 +173,13 @@ function padPlay(g, dt) {
   if (fire !== PAD.fireOn) { PAD.fireOn = fire; if (alive && performance.now() >= PL.noFireT) { if (fire) PL.queued = true; PL.held = fire; } else if (!fire) PL.held = false; if (fire) PAD.sprint = false; } // tirer arrête le sprint : L3 pour le relancer
   if (ads !== PAD.adsOn) { PAD.adsOn = ads; if (alive) PL.adsWant = ads; else PL.adsWant = false; }
   if (ads && PAD.sprint) PAD.sprint = false;
-  if (!alive) { PAD.useT = -1; if (padEdge(g, 0) > 0 || padEdge(g, 2) > 0) kcSkip(); return; }
-  for (const k in lay) { const e = padEdge(g, +k); if (e) padAction(lay[k], e > 0); }
+  if (!alive) { PAD.useT = -1; if (PAD.jumpOn) PAD.jumpOn = KEYS.Space = false; if (padEdge(g, 0) > 0 || padEdge(g, 2) > 0) kcSkip(); return; }
+  pingPad(); // anneau des ordres ouvert : le bâton du regard y choisit
+  for (const k in lay) {
+    const e = padEdge(g, +k); if (!e) continue;
+    if (PING.wheel && +k === 1) { if (e > 0) pingCancel(); continue; } // B le ferme, sans s'accroupir
+    padAction(lay[k], e > 0);
+  }
   padUseTick(dt);
   const back = padDown(g, 8); if (back !== !!HUD.board) showScoreboard(back);
 }
@@ -297,8 +312,20 @@ function padNav(scope, dx, dy) {
     const i = clamp(cur.selectedIndex + dx, 0, cur.options.length - 1);
     if (i !== cur.selectedIndex) { cur.selectedIndex = i; cur.dispatchEvent(new Event('change', { bubbles: true })); sfxUi('hover'); } return;
   }
+  if (dy && padLire(cur, dy)) return;
   const best = padTarget(cur, list, dx, dy);
   if (best) padFocus(scope, best);
+}
+/* Un texte plus haut que l'écran ([data-lire] : Nouveautés, textes légaux) se lit en entier avant de passer à la suite : haut et bas le font défiler tant que
+   son bout, de ce côté, est caché */
+function padLire(cur, dy) {
+  const t = cur.closest('[data-lire]'); if (!t || (t.tagName === 'DETAILS' && !t.open)) return false;
+  let p = t.parentElement; for (; p && p !== document.body; p = p.parentElement) { const oy = getComputedStyle(p).overflowY; if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight + 2) break; }
+  if (!p || p === document.body) return false;
+  const r = t.getBoundingClientRect(), q = p.getBoundingClientRect(), end = p.scrollHeight - p.clientHeight;
+  if (dy > 0 ? r.bottom <= q.bottom + 2 || p.scrollTop >= end - 1 : r.top >= q.top - 2 || p.scrollTop <= 1) return false;
+  p.scrollTop = clamp(p.scrollTop + dy * Math.max(60, p.clientHeight * 0.3), 0, end);
+  return true;
 }
 /* Défilement d'une liste longue au bâton droit : le parent défilant de l'élément qui a le focus, sinon de l'écran ; sinon la zone [data-scroll] de
    l'écran (résultats : le focus est sur les boutons du pied, le corps défile à côté) */
@@ -320,6 +347,7 @@ function padMenu(g, dt) {
   const sx = g.axes[0], sy = g.axes[1], thr = PAD.navKey ? 0.35 : 0.6;
   let dx = (padDown(g, 15) || sx > thr ? 1 : 0) - (padDown(g, 14) || sx < -thr ? 1 : 0), dy = (padDown(g, 13) || sy > thr ? 1 : 0) - (padDown(g, 12) || sy < -thr ? 1 : 0);
   if (dx && dy) { if (Math.abs(sx) > Math.abs(sy)) dy = 0; else dx = 0; }
+  if (dx || dy || Math.abs(g.axes[3]) > 0.3 || g.buttons.some((b) => b.pressed)) endStay(); // (résultats en ligne : qui lit à la manette a le même temps, 09la-parcours.js)
   const key = dx + ',' + dy;
   if (!dx && !dy) PAD.navKey = '';
   else if (key !== PAD.navKey) { PAD.navKey = key; PAD.navT = 0.38; padNav(scope, dx, dy); }
@@ -388,6 +416,7 @@ function padTick(dt) {
       if ($('lockPrompt').classList.contains('show')) showLockPrompt(false);
     } else {
       if (PAD.mx || PAD.mz || PAD.lx || PAD.ly || PAD.fireOn || PAD.adsOn || PAD.sprint || PAD.useT >= 0) padIdle();
+      if (st === 'killcam' && !MATCH.online && padEdge(g, 9) > 0) PARC.away = 'esc'; // (Menu pendant la relecture : la pause s'ouvre à son terme, comme avec Échap)
       if (st === 'killcam' && padEdge(g, 0) > 0) kcSkip();
       else if (st === 'menu' || st === 'paused' || st === 'ended') padMenu(g, dt);
     }
@@ -401,6 +430,7 @@ function padIdle() {
   if (PAD.l3) PAD.l3 = false;
   PAD.mx = PAD.mz = PAD.lx = PAD.ly = 0; PAD.sprint = false; PAD.fireOn = PAD.adsOn = false; PAD.ramp = 0; PAD.useT = -1;
   if (PAD.jumpOn) { PAD.jumpOn = false; KEYS.Space = false; }
+  pingCancel();
 }
 /* Regard à la manette, appelé par updatePlayer : radians par seconde, plus lent quand le champ de vision se resserre (lunette) */
 function padLook(dt) {

@@ -46,11 +46,11 @@ const srv = http.createServer((q, r) => { let u = decodeURIComponent(q.url.split
   {
     const { c, p, logs } = await open('?deck=1', { userAgent: LINUX });
     await p.waitForFunction("typeof MATCH!=='undefined' && MATCH.state==='menu'", null, { timeout: 300000 });
-    const st = await p.evaluate(() => ({ deck: DECK, coarse: COARSE, touch: TOUCH.on, gate: document.body.classList.contains('gated'), fs: $('fsBtn').classList.contains('hidden'), card: !$('deckCard').classList.contains('hidden'), tier: RQ.q.label }));
+    const st = await p.evaluate(() => ({ deck: DECK, coarse: COARSE, touch: TOUCH.on, gate: document.body.classList.contains('gated'), fs: $('fsBtn').classList.contains('hidden'), card: !$('deckCard').classList.contains('hidden'), tier: RQ.q.label, age: performance.now() - DECK_UI.t0 }));
     ok(st.deck && !st.coarse && !st.touch, 'mode Deck : pas d\'écran tactile ni de contrôles tactiles');
     ok(!st.gate, 'mode Deck : pas de fenêtre d\'installation');
     ok(st.fs, 'mode Deck : bouton Plein écran caché');
-    ok(!st.card, 'mode Deck : pas de carte au démarrage');
+    ok(!st.card || st.age > 5000, 'mode Deck : pas de carte au démarrage (elle vient au bout de 5 s ; une machine chargée peut mettre plus longtemps à ouvrir le menu)');
     await p.waitForTimeout(6000); await p.evaluate(() => deckCard());
     const hint = await p.evaluate(() => (!$('deckCard').classList.contains('hidden') && $('deckGo').classList.contains('hidden')) ? $('deckTxt').textContent : '');
     ok(/Manette avec trackpad souris/.test(hint), 'mode Deck, aucune manette : la carte indique la disposition : ' + hint);

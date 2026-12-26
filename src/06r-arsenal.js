@@ -14,10 +14,11 @@
 /* Niveau maximal d'une arme : 30, celui du camouflage Holo, le dernier déblocage (50 de la 4.1.0 à la 4.4.0, quand le Holo le demandait ; 20 avant,
    WLEVEL_V3 : celui des sauvegardes de version 3 et moins). L'XP gagnée au-delà reste enregistrée, elle ne compte plus */
 const ARS_KEY = 'cod_arsenal', WLEVEL_MAX = 30, WLEVEL_V3 = 20, ARS_XP = { kill: 100, head: 50 };
-const ARS = { wxp: {}, k: {}, h: {}, px: 0, t0: 0, gain: null, sess: {}, saveT: 0, pushT: 0, synced: '', syncT: 0, ver: 4, cfg: {}, lt: 0, lvSeen: 1, lvT: 0, ch: {}, chMaps: [], chSess: {} };
+const ARS = { wxp: {}, k: {}, h: {}, px: 0, t0: 0, gain: null, sess: {}, saveT: 0, pushT: 0, synced: '', syncT: 0, ver: 4, cfg: {}, lt: 0, lvSeen: 1, lvT: 0, ch: {}, chMaps: [], chSess: {}, mid: 0, lv: {} };
 /* cfg : dernière configuration (accessoires et camouflage) de chaque arme dans l'atelier ; elle revient d'elle-même quand on rechoisit l'arme ;
    lt : heure de la dernière retouche des classes personnalisées ou de cfg (arsLoadoutEdit), qui départage deux appareils (arsApply) ;
-   ch, chMaps : avancement des défis (06s-defis.js) ; chSess : ce qu'ils ont gagné pendant la partie */
+   ch, chMaps : avancement des défis (06s-defis.js) ; chSess : ce qu'ils ont gagné pendant la partie ;
+   mid : heure de début de la partie en cours ; lv : les parts de parties pas encore payées que px compte déjà (arsRelire) */
 
 /* XP cumulée pour atteindre le niveau l avec une arme : les pistolets, moins utilisés, montent plus vite. Un niveau demande environ trois fois
    plus d'éliminations qu'avant la 2.20 (WXP_OLD, courbe d'avant, sert à convertir les sauvegardes sans que personne perde un niveau).
@@ -98,11 +99,11 @@ function arsKill(wid, head) {
   return { weapon: wid, level: l1, up: l1 - l0, gained: gain, items };
 }
 /* Les gains d'une partie : remis à zéro à son ouverture, repris par l'écran de fin */
-function arsSessionReset() { ARS.sess = {}; ARS.chSess = {}; ARS.t0 = MATCH.time; ARS.gain = null; ARS.lvSeen = playerLevel(); ARS.lvT = 0; }
+function arsSessionReset() { ARS.sess = {}; ARS.chSess = {}; ARS.t0 = MATCH.time; ARS.gain = null; ARS.lvSeen = playerLevel(); ARS.lvT = 0; ARS.mid = Date.now() + Math.random(); }
 function arsSessionHtml() {
   const rows = Object.keys(ARS.sess).filter((id) => ARS.sess[id].xp > 0).sort((a, b) => ARS.sess[b].xp - ARS.sess[a].xp).map((id) => {
     const S = ARS.sess[id], L = wLevelInfo(id), up = L.level - S.l0;
-    return `<div class="ars-row"><b>${WEAPONS[id].name}</b><span>${_t('+{0} XP · {1} élim.', S.xp, S.k)}</span><i>${_t('niveau {0}{1}', L.level, up > 0 ? ` <em>+${up}</em>` : '')}</i></div>`;
+    return `<div class="ars-row"><b>${WEAPONS[id].name}</b><span>${_tn(S.k, '+{1} XP · {0} élimination', '+{1} XP · {0} éliminations', S.xp)}</span><i>${_t('niveau {0}{1}', L.level, up > 0 ? ` <em>+${up}</em>` : '')}</i></div>`;
   });
   return rows.join('');
 }
@@ -117,17 +118,19 @@ function playerLevel() {
   const acct = typeof ACCT !== 'undefined' && ACCT.user && ACCT.level ? ACCT.level.level : 1;
   return Math.max(acct, levelOfXp(ARS.px));
 }
-/* XP d'une partie jouée sans compte, avec les règles du serveur (api/_lib/progress.js, matchXp) ; appelé à la fin de la partie */
+/* XP d'une partie jouée sans compte, avec les règles du serveur (api/_lib/progress.js, matchXp) ; appelé une fois par partie (matchPay,
+   09la-parcours.js), à sa fin ou en la quittant (quit : sans la prime de 100 XP d'une partie finie) */
 function arsLocalXp(result) {
   ARS.gain = null;
   const me = PL.ent, dur = Math.max(0, Math.floor(MATCH.time - ARS.t0));
   if (dur < 30 || (typeof ACCT !== 'undefined' && ACCT.user)) return;
+  arsRelire(); // (ce qu'un autre onglet a gagné pendant la partie : le gain s'y ajoute)
   const k = me.kills, h = Math.min(PL.hsKills || 0, k), l0 = playerLevel();
-  let xp = k * 50 + h * 15 + me.assists * 20 + Math.floor(dur / 60) * 20 + 100 + (result === 'win' ? 150 : result === 'draw' ? 50 : 0);
+  let xp = k * 50 + h * 15 + me.assists * 20 + Math.floor(dur / 60) * 20 + (result === 'quit' ? 0 : 100) + (result === 'win' ? 150 : result === 'draw' ? 50 : 0);
   // les morts abattus en survie (09ib-survie-score.js) : 25 chacun, la moitié d'une élimination (l'XP des armes n'en compte qu'un sur deux)
   xp += (me.zKills | 0) * 25;
   if (!MATCH.online) xp *= 0.5;
-  xp = Math.min(2500, Math.round(xp)); ARS.px += xp; arsSaveSoon();
+  xp = Math.min(2500, Math.round(xp)); ARS.px += xp; clearTimeout(ARS.saveT); arsSave(); // (écrit tout de suite : un autre onglet qui finit au même moment part de ce total)
   const l1 = playerLevel();
   ARS.gain = { xp, level: l1, up: l1 - l0, slots: CUSTOM_UNLOCK.filter((v) => v > l0 && v <= l1).length };
 }
@@ -137,7 +140,8 @@ function arsLocalXp(result) {
 function arsLiveXp() {
   const me = PL.ent, dur = Math.floor(MATCH.time - ARS.t0); if (dur < 30) return 0;
   const k = me.kills, h = Math.min(PL.hsKills || 0, k);
-  let xp = k * 50 + h * 15 + me.assists * 20 + Math.floor(dur / 60) * 20; if (!MATCH.online) xp *= 0.5;
+  // (les morts abattus en survie comptent ici aussi : sans eux, les niveaux gagnés là n'étaient annoncés qu'à la fin)
+  let xp = k * 50 + h * 15 + me.assists * 20 + Math.floor(dur / 60) * 20 + (me.zKills | 0) * 25; if (!MATCH.online) xp *= 0.5;
   return Math.min(2500, Math.round(xp));
 }
 /* Niveau du joueur compte tenu de la partie en cours */
@@ -184,7 +188,8 @@ function classToggleKs(i, id) {
   c.ks = ksSort(c.ks.filter((x) => x !== same).concat(id)); arsLoadoutEdit(); return '';
 }
 /* Construit d'avance les modèles d'une arme montée (vue subjective et vue extérieure) : le menu, pas la partie, en paie le coût */
-function gunPrebuild(def) { if (!VM.models[def.key]) VM.models[def.key] = vmGunModel(def.key); worldGunGeometry(def.key); }
+/* (lHandFrame : la prise de la main gauche est mesurée sur le maillage, 10 à 30 ms ; faite à la première image où l'arme était en main, elle la figeait) */
+function gunPrebuild(def) { if (!VM.models[def.key]) VM.models[def.key] = vmGunModel(def.key); lHandFrame(VM.models[def.key]); worldGunGeometry(def.key); }
 function arsenalPrebuild() { for (const i of classIds()) for (const d of classWeapons(i)) gunPrebuild(d); }
 /* Libère les modèles construits pour des essais d'accessoires dans l'Armurerie : on garde ceux des classes, des armes nues
    (bots, armes au sol) et tout ce qu'un soldat, une arme au sol ou la killcam porte encore */
@@ -284,16 +289,44 @@ function classClearWeapon(i, which) {
 function arsSaveSoon() { if (ARS.saveT) return; ARS.saveT = setTimeout(arsSave, 700); }
 /* Une classe personnalisée ou la configuration d'une arme vient de changer : notée, elle passera devant celle des autres appareils */
 function arsLoadoutEdit() { ARS.lt = Math.max(Date.now(), ARS.lt + 1); arsSaveSoon(); }
-/* Instantané enregistrable : stockage local et copie du compte (api/_lib/handlers.js, arsenal) */
-function arsSnapshot() {
-  const custom = CLASSES.slice(PRESETS).map((c) => (c.made ? { n: c.name, p: c.primary, pa: c.pa, pc: c.pc, s: c.secondary, sa: c.sa, sc: c.sc, k: c.ks, g: c.nade } : null));
-  return { v: ARS.ver, wxp: ARS.wxp, k: ARS.k, h: ARS.h, px: Math.floor(ARS.px), cfg: ARS.cfg, lt: ARS.lt, custom, ch: ARS.ch, cm: ARS.chMaps };
+/* Instantané enregistrable : stockage local et copie du compte (api/_lib/handlers.js, arsenal). live : l'XP de la partie en cours, écrite avec le
+   reste quand la page se cache ou se ferme (matchKeep, 09la-parcours.js) ; lv dit de quelle partie vient chaque part, pour un autre onglet (arsRelire) */
+function arsSnapshot(live = 0) {
+  const custom = CLASSES.slice(PRESETS).map((c) => (c.made ? { n: c.name, p: c.primary, pa: c.pa, pc: c.pc, s: c.secondary, sa: c.sa, sc: c.sc, k: c.ks, g: c.nade } : null)), lv = live ? { ...ARS.lv, [ARS.mid]: live } : ARS.lv;
+  return { v: ARS.ver, wxp: ARS.wxp, k: ARS.k, h: ARS.h, px: Math.floor(ARS.px + live), lv: Object.keys(lv).length ? lv : undefined, cfg: ARS.cfg, lt: ARS.lt, custom, ch: ARS.ch, cm: ARS.chMaps };
 }
 function arsSave() {
-  ARS.saveT = 0;
-  try { localStorage.setItem(ARS_KEY, JSON.stringify(arsSnapshot())); } catch (e) { /* stockage indisponible : la progression reste valable pour la session */ }
+  ARS.saveT = 0; arsWrite();
   arsPushSoon();
 }
+/* Le jeu ouvert deux fois dans le même navigateur (un lien d'invitation ouvre un onglet) : chacun gardait sa copie en mémoire, et le premier à enregistrer
+   effaçait ce que l'autre avait gagné. La copie rangée est donc relue et fusionnée avant chaque écriture (le plus haut de chaque arme, la retouche de classe la
+   plus récente, comme pour un compte), et dès que l'autre onglet écrit. Hors du menu, les chiffres seulement : les classes ne changent pas sous les doigts, elles
+   attendent dans la copie rangée. Seul, relire sa propre copie ne change rien.
+   La part d'une partie en cours est comptée et notée (lv : heure de début de la partie, XP). Page fermée, elle reste acquise ; sinon la page qui joue la
+   partie la retire de ce qu'elle relit, puisqu'elle ajoutera le tout à la fin. Les vingt dernières notes restent, sans limite de temps : une partie peut attendre des jours en pause */
+const arsParts = (o) => Object.fromEntries(Object.entries(o || {}).filter((e) => e[1] > 0).slice(-20));
+function arsRelire(txt) {
+  let s = null; try { s = JSON.parse(txt || localStorage.getItem(ARS_KEY) || 'null'); } catch (e) { /* illisible : la nôtre la remplace */ }
+  if (!s || typeof s !== 'object') return null;
+  const lv = arsParts(s.lv), px = ARS.px, lt = ARS.lt, vu = levelOfXp(s.px);
+  if (lv[ARS.mid]) { s.px -= lv[ARS.mid]; delete lv[ARS.mid]; }
+  arsApply(MATCH.state === 'menu' ? s : { ...s, cfg: null, custom: null, lt: 0 }, true);
+  if (ARS.px > px) { ARS.lv = lv; if (MATCH.state !== 'menu') ARS.lvSeen = Math.max(ARS.lvSeen, vu); } // (un niveau gagné dans l'autre onglet s'est annoncé là-bas, sur un total qui comptait la part de cette partie)
+  if (ARS.lt !== lt) { for (const c of CLASSES) classCleanAll(c); if (!classAvail(Settings.loadout)) Settings.loadout = SET_LU.loadout = 0; } // (sans l'enregistrer : l'autre onglet a déjà choisi)
+  return s;
+}
+function arsWrite(live = 0) {
+  const r = arsRelire(), s = arsSnapshot(live);
+  if (r && r.lt > s.lt) { s.lt = r.lt; s.cfg = r.cfg; s.custom = r.custom; }
+  try { localStorage.setItem(ARS_KEY, JSON.stringify(s)); } catch (e) { /* stockage indisponible : la progression reste valable pour la session */ }
+}
+addEventListener('storage', (e) => {
+  if (e.key !== ARS_KEY || !e.newValue) return;
+  const lt = ARS.lt; arsRelire(e.newValue); if (MATCH.state !== 'menu') return;
+  PICKERS.forEach(renderPicker); acctChip(); if (UI.screen === 'classes') classesHeader();
+  if (UI.screen === 'arsenal' && ARS.lt !== lt) { arsPopClose(); if (classEditable(ARSUI.cls)) renderArsenal(false); else uiGo(UI.stack.pop() || 'classes', false); } // (l'atelier ouvert montre la classe comme elle est maintenant, ou se ferme si elle n'existe plus)
+});
 /* Copie sur le compte : la progression des armes suit le joueur d'un appareil à l'autre. Les enregistrements se regroupent
    (une seule requête toutes les 5 s au plus) ; sans compte, rien n'est envoyé. */
 function arsPushSoon() {
@@ -315,8 +348,11 @@ async function arsSync() {
    n'arrivait donc jamais. Au retour au premier plan (hors partie, au plus une fois par minute) elle est relue et fusionnée ; à la mise en arrière-plan, ce qui attend
    d'être envoyé part tout de suite (keepalive : la requête survit à la page), sans quoi le délai de 5 s laissait la progression sur l'appareil. */
 function arsFlush() {
-  if (!ACCT.user || location.protocol === 'file:' || !(ARS.saveT || ARS.pushT)) return;
-  if (ARS.saveT) { clearTimeout(ARS.saveT); ARS.saveT = 0; try { localStorage.setItem(ARS_KEY, JSON.stringify(arsSnapshot())); } catch (e) { /* ignoré */ } }
+  // (6.5.0) le stockage local d'abord, avec ou sans compte : une page fermée dans les 0,7 s d'un gain le perdait, et une partie en cours tout ce
+  // qu'elle valait. Une partie qui continue ensuite récrit cette sauvegarde à sa fin
+  const live = matchKeep(), due = !!ARS.saveT;
+  if (due || live) { clearTimeout(ARS.saveT); ARS.saveT = 0; arsWrite(live); }
+  if (!ACCT.user || location.protocol === 'file:' || !(due || ARS.pushT)) return;
   clearTimeout(ARS.pushT); ARS.pushT = 0;
   try { fetch('/api/arsenal', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-Lang': LANG }, body: JSON.stringify({ data: arsSnapshot() }) }).catch(() => {}); } catch (e) { /* ignoré */ }
 }
@@ -360,7 +396,7 @@ function arsApply(s, merge) {
 }
 function arsLoad() {
   let s = null; try { s = JSON.parse(localStorage.getItem(ARS_KEY) || 'null'); } catch (e) { /* ignoré */ }
-  arsApply(s, false);
+  arsApply(s, false); ARS.lv = arsParts(s && s.lv);
   for (const c of CLASSES) classCleanAll(c);
 }
 arsLoad();

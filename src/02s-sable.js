@@ -888,8 +888,10 @@ function dressing() {
     cafeSet(M, 5.35, Z(29), [Math.PI / 2 + 0.25, -Math.PI / 2 + 0.1], [0.9, 0.9, 0.86]);
     M.dyn('jar', -5.65, 0, Z(24), 0); const jar1 = M.lastDyn; M.dyn('jar', -5.6, 0, Z(24.6), 1, { s: 0.8 });
     propLink([jar1, M.lastDyn], { x0: -6, x1: -5.35, y0: 0, y1: 0.6, z0: Z(24.3) - 0.6, z1: Z(24.3) + 0.6 }, 'concrete'); // la collision d'origine, rendue quand une jarre part
-    M.save().move(-6, 0.2, Z(12.2)).rotY(s > 0 ? Math.PI / 2 : Math.PI / 2); M.put(PF.bougainvillea(2.4, 3.2), { cls: 1 }); M.restore();
-    M.save().move(6, 2.4, Z(33)).rotY(-Math.PI / 2); M.put(PF.bougainvillea(2.0, 2.6), { cls: 1 }); M.restore();
+    // l'un pousse contre un pan de mur libre, entre deux fenêtres (il bouchait l'entrée d'une boutique, z = 12,2) ; l'autre monte à tige nue entre une
+    // porte et une boutique et fleurit au-dessus d'elles (il commençait en l'air, à 2,4 m)
+    M.save().move(-6, 0, Z(7)).rotY(Math.PI / 2); M.put(PF.bougainvillea(2.2, 3.1), { cls: 1 }); M.restore();
+    M.save().move(6, 0, Z(33.7)).rotY(-Math.PI / 2); M.put(PF.bougainvillea(2.0, 5.0, 2.6, -0.1 * s), { cls: 1 }); M.restore();
     // bases : palettes, carton, groupe électrogène
     M.place(PF.pallet(), 14.5, 0, Z(48.8), 0.1); M.place(PF.generator(), -9.2, 0, Z(49.3), 0, { tint: [0.4, 0.44, 0.3] }); // plus à l'est (ni dans la sortie de la bande derrière la tente, ni devant la porte de x = -12)
     M.place(PF.reel(), 27.5, 0, Z(49.3), Math.PI / 2);
@@ -903,7 +905,8 @@ function dressing() {
     groundDecal(12, -31, Z(34), 2.2, 1.6, 0.4); groundDecal(12, 0.5, Z(44.5), 3, 2, 0.1); groundDecal(12, 26, Z(10), 2, 1.5, 1.2);
     groundDecal(13, -30.5, Z(20), 1.9, 8, 0.05); groundDecal(13, 1, Z(35), 1.9, 7, -0.03); groundDecal(13, 28, Z(-2 + 0) + 0, 1.9, 6, Math.PI / 2 + 0.05);
     groundDecal(14, -3, Z(12), 3, 3, 0); groundDecal(14, 16, Z(6), 2.5, 2.5, 1); groundDecal(12, 28.5, Z(26), 1.8, 1.8, 0.7);
-    DECOR.save().move(-24.99, 0, Z(6)).rotY(-Math.PI / 2); wallDecal(DECOR, 11, 0, 1.2, 1.2, 1.2); DECOR.restore();
+    DECOR.save().move(-24.0, 0, Z(6.9)).rotY(-Math.PI / 2); // (sur le mur : à 1 m devant, les impacts flottaient)
+    wallDecal(DECOR, 11, 0, 1.2, 1.2, 1.2); DECOR.restore();
     // bouches d'égout, avaloirs, gravillons
     M.place(PF.manhole(), 0.5, 0, Z(33), 0); M.place(PF.manhole(), -30, 0, Z(24), 0); M.place(PF.manhole(), 28, 0, Z(12.5), 0);
     for (const z of [8, 26]) M.place(PF.drain(), -5.2, 0, Z(z), 0); M.place(PF.drain(), 5.25, 0, Z(12), 0);

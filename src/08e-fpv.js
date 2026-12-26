@@ -184,6 +184,7 @@ function fpvRemove(d) {
 /* La vue revient au corps du pilote */
 function fpvLeave() {
   PILOT.d = null; PL.yaw = PILOT.yaw; PL.pitch = PILOT.pitch; PL.held = false; PL.queued = false;
+  KEYS.ControlLeft = KEYS.Space = false; // (descendre et monter : B ou A tenu quand le drone éclate, puis lâché, le soldat restait accroupi pour de bon)
   $('hud').classList.remove('fpv'); if (PL.ent.alive) VM.root.visible = true;
 }
 function fpvClear() { for (const d of DRONES.slice()) fpvRemove(d); }

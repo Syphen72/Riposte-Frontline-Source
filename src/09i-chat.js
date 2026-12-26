@@ -74,6 +74,7 @@ function chatOpen() {
   if (CHAT.open || !NET.on || KS.map.open) return;
   CHAT.open = true; $('chatBox').classList.add('open');
   for (const k in KEYS) KEYS[k] = false; PL.held = false; PL.adsWant = false;
+  releaseNade(); // (dégoupillée, elle part : le relâchement de sa touche ne se lit pas pendant la saisie)
   const el = $('chatIn'); el.value = ''; el.focus({ preventScroll: true }); chatFade();
 }
 function chatClose() {

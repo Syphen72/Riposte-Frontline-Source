@@ -4,7 +4,7 @@
    parties par tenue). Une tenue se débloque quand ses trois défis sont accomplis ; les compteurs partent de zéro (rien de ce
    qui a été joué avant les défis ne compte).
    Comptés pendant la partie, au moment où l'action a lieu (élimination du joueur : killEnt, defisKill ; drone UAV : useUAV ;
-   point capturé : domChanged ; partie terminée : endMatch, defisMatchEnd), en solo comme en ligne ; un défi accompli et une
+   point capturé : domChanged ; partie terminée : endMatch, ou toMenu si elle est quittée une fois jouée, defisMatchEnd), en solo comme en ligne ; un défi accompli et une
    tenue débloquée s'annoncent comme les déblocages d'armes (arsShow), l'écran de fin résume les progrès de la partie.
    Gardés avec la progression des armes (ARS.ch : compteurs, ARS.chMaps : cartes où une partie a été terminée ; 06r-arsenal.js,
    arsSnapshot et arsApply) : dans le navigateur et, connecté, sur le compte (le plus haut de chaque compteur l'emporte à la
@@ -62,7 +62,7 @@ function defiAdd(id, n = 1) {
   ARS.chSess[id] = (ARS.chSess[id] || 0) + n;
   arsSaveSoon();
   if (!defiDone(id)) return;
-  arsShow(`<b>${_t('Défi accompli')}</b><span>${esc(D.label)} : ${D.goal}</span>`);
+  arsShow(`<b>${_t('Défi accompli')}</b><span>${_t('{0} : {1}', esc(D.label), D.goal)}</span>`);
   if (!was && skinUnlocked(D.skin)) {
     arsShow(`<b>${_t('Tenue débloquée : {0}', SKINS[D.skin].name)}</b><span>${_t('À porter depuis l\u0027écran Tenues')}</span>`);
     if (typeof skinRefresh === 'function') skinRefresh();
@@ -82,7 +82,7 @@ function defisKill(a, v, weapon, head) {
   if ((a.slideT || 0) > 0 || !a.onGround) defiAdd('rMouv');
   void head;
 }
-/* Fin d'une partie menée à terme (endMatch) : rang en match à mort, carte jouée, victoire (result : 'win', 'loss' ou 'draw') */
+/* Fin d'une partie menée à terme (endMatch, ou toMenu quand on la quitte pendant l'annonce du résultat) : rang en match à mort, carte jouée, victoire (result : 'win', 'loss' ou 'draw') */
 function defisMatchEnd(result, rank) {
   if (MATCH.mode === 'ffa' && rank <= 3) defiAdd('nFfa');
   if (CURMAP.id) defiAdd('fCartes', CURMAP.id);

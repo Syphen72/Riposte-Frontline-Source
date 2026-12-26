@@ -142,7 +142,6 @@ Secousse de l'arme ⇒ Weapon kick
 Mobilité ⇒ Mobility
 Flash de bouche ⇒ Muzzle flash
 Secousse de la vue ⇒ View shake
-Tir silencieux : les bots ne l'entendent que de tout près ⇒ Silent shot: bots only hear it from very close
 Point laser visible à la hanche ⇒ Laser dot visible when hip firing
 Posé (accroupi, immobile), recul et dispersion réduits ⇒ Deployed (crouched, still), recoil and spread reduced
 Une seule balle lourde, sans gerbe ⇒ A single heavy slug, no spread
@@ -163,7 +162,6 @@ Montez le {0} au niveau {1} (niveau {2}) ⇒ Level up the {0} to level {1} (now 
 Niveau {0} de l'arme (niveau {1}) ⇒ Weapon level {0} (now level {1})
 niveau {0} de l'arme (niveau {1}) ⇒ weapon level {0} (now level {1})
 Camouflage {0} ⇒ Camo {0}
-+{0} XP · {1} élim. ⇒ +{0} XP · {1} kills
 niveau {0}{1} ⇒ level {0}{1}
 Classe {0} ⇒ Class {0}
 Une classe de votre composition, avec armes, accessoires et camouflages. ⇒ A class of your own making, with weapons, attachments and camos.
@@ -325,8 +323,6 @@ L'hôte vous a exclu du salon. ⇒ The host removed you from the room.
 masqué ⇒ muted
 Afficher ⇒ Unmute
 Masquer ⇒ Mute
-Afficher de nouveau les messages de ce joueur ⇒ Show this player's messages again
-Ne plus voir les messages de ce joueur ⇒ Stop seeing this player's messages
 Confirmer l'exclusion ⇒ Confirm removal
 Exclure ⇒ Remove
 Retirer ce joueur du salon (il ne peut pas revenir) ⇒ Remove this player from the room (they cannot come back)
@@ -458,7 +454,6 @@ Jeu ⇒ Game
 Langue ⇒ Language
 Automatique ⇒ Automatic
 Sensibilité ⇒ Sensitivity
-Champ de vision ⇒ Field of view
 Inverser l'axe vertical ⇒ Invert vertical axis
 Écran tactile ⇒ Touch screen
 Visée ⇒ Aiming
@@ -586,7 +581,6 @@ Ouvrir la modération ⇒ Open moderation
 Votre photo a été signalée par plusieurs joueurs. Elle est masquée aux autres en attendant la modération. ⇒ Your picture was reported by several players. It is hidden from others until the moderators review it.
 Profil ⇒ Profile
 Se connecter ⇒ Sign in
-Comptes indisponibles ici ⇒ Accounts unavailable here
 Niveau, statistiques et multijoueur ⇒ Level, stats and multiplayer
 Profil de {0}, niveau {1} ⇒ {0}'s profile, level {1}
 Votre nom d'affichage (à changer dans Profil) ⇒ Your display name (change it in Profile)
@@ -595,8 +589,6 @@ Connectez-vous pour jouer en ligne. ⇒ Sign in to play online.
 Serveur injoignable : réessayez dans un instant. ⇒ Server unreachable: try again in a moment.
 Compte et progression ⇒ Account and progression
 <p class="hint">Chargement du profil...</p> ⇒ <p class="hint">Loading the profile...</p>
-Comptes indisponibles ⇒ Accounts unavailable
-<div class="card"><p class="hint">Les comptes ne sont pas joignables depuis cette page (page ouverte depuis un fichier, ou serveur injoignable). Vous pouvez jouer sans compte. La progression n'est pas enregistrée.</p><button class="btn" id="acRetry" type="button">Réessayer</button></div> ⇒ <div class="card"><p class="hint">Accounts cannot be reached from this page (page opened from a file, or server unreachable). You can play without an account. Progression is not saved.</p><button class="btn" id="acRetry" type="button">Retry</button></div>
 Une erreur est survenue. ⇒ An error occurred.
 J'ai 15 ans au moins et j'accepte les ⇒ I am at least 15 years old and I accept the
 conditions d'utilisation ⇒ terms of use
@@ -775,7 +767,6 @@ ajouter un accessoire ⇒ add an attachment
 # shell.html
 Breachline, FPS gratuit dans le navigateur ⇒ Breachline, free FPS in your browser
 Vue du jeu ⇒ Game view
-Chargement de three.js ⇒ Loading three.js
 Menu principal ⇒ Main menu
 Classes ⇒ Classes
 Options ⇒ Options
@@ -1065,10 +1056,7 @@ Ouvrez le menu du navigateur (les trois points). ⇒ Open the browser menu (the 
 Touchez "Installer l'application" ou "Ajouter à l'écran d'accueil". ⇒ Tap "Install app" or "Add to Home screen".
 Confirmez, puis lancez le jeu depuis sa nouvelle icône. ⇒ Confirm, then launch the game from its new icon.
 Sur iPhone et iPad, le jeu se joue en paysage. Désactivez le verrouillage de l'orientation. ⇒ On iPhone and iPad, the game is played in landscape. Turn off the orientation lock.
-Installer l'application ⇒ Install the app
-Plein écran en paysage. Tout l'écran pour jouer ⇒ Full screen in landscape. The whole screen to play
 Une icône sur l'écran d'accueil. Un toucher et c'est parti ⇒ An icon on your home screen. One tap and you're in
-Le même jeu. Même progression, parties en ligne comprises ⇒ The same game. Same progress, online matches included
 Votre session a expiré. Reconnectez-vous. ⇒ Your session has expired. Please log in again.
 Compte injoignable pour le moment ⇒ Account unreachable for now
 Connexion en cours... ⇒ Signing in...
@@ -1104,12 +1092,7 @@ C'est installé ! ⇒ Installed!
 Le jeu est déjà installé ⇒ The game is already installed
 Ouvrez Breachline depuis son icône sur votre écran d'accueil. ⇒ Open Breachline from its icon on your home screen.
 Ouvrez-le depuis son icône. Plein écran, même progression. ⇒ Open it from its icon. Full screen, same progress.
-Jouer dans le navigateur quand même ⇒ Play in the browser anyway
 Plus tard ⇒ Later
-Installez le jeu pour y jouer ⇒ Install the game to play
-Il se joue en application. Plein écran, sans barre d'adresse, lancée d'un toucher depuis l'écran d'accueil. ⇒ It is played as an app. Full screen, no address bar, started with one tap from the home screen.
-Impossible d'installer ? ⇒ Cannot install?
-Dans le navigateur d'une application (Facebook, Instagram, Discord...), ouvrez le lien dans Chrome ou Safari. Sinon, vous pouvez jouer ici, avec moins de confort. Barre d'adresse, pas de plein écran assuré. ⇒ If you are in an app's built-in browser (Facebook, Instagram, Discord...), open the link in Chrome or Safari. Otherwise you can play here, with less comfort. Address bar, full screen not guaranteed.
 
 # Mobile : rendus refusés par l'appareil (src/01a-gpu.js, écran d'échec du chargement)
 Votre appareil a refusé certains rendus du jeu. Relancez le jeu. Ils seront remplacés par des versions simples (voir le rapport graphique). ⇒ Your device refused some of the game's rendering programs. Restart the game. They will be replaced by simple versions (see the graphics report).
@@ -1239,11 +1222,9 @@ Bâton gauche ⇒ Left stick
 Bâton droit ⇒ Right stick
 Regarder. R3 (appui sur le bâton) pour le couteau, maintenu pour le garder en main ⇒ Look around. R3 (press the stick) for the knife, hold it to keep the knife in hand
 Tirer / viser (maintenu) ⇒ Fire / aim (hold)
-Ramasser l'arme au sol ⇒ Pick up the weapon on the ground
 Recharger, maintenir pour ramasser l'arme au sol ⇒ Reload, hold to pick up the weapon on the ground
 S'accroupir (glissade en sprintant) ⇒ Crouch (slide while sprinting)
 Croix directionnelle ⇒ D-pad
-Haut : UAV, droite : frappe aérienne, bas : hélicoptère, gauche : inspecter l'arme ⇒ Up: UAV, right: airstrike, down: helicopter, left: inspect weapon
 Dans les menus ⇒ In menus
 Croix ou bâton gauche pour naviguer, A valider, B revenir, LB et RB changer d'onglet ⇒ D-pad or left stick to navigate, A to confirm, B to go back, LB and RB to switch tabs
 Sensibilité de la manette ⇒ Controller sensitivity
@@ -1823,7 +1804,6 @@ Survie ⇒ Survival
 Survivants ⇒ Survivors
 Tenez près du pick-up : {0} s ⇒ Hold near the pickup, {0} s
 Tenez près du 4x4 : {0} s ⇒ Hold near the 4x4, {0} s
-Tenir la ferme contre les morts, seul ou à quatre ⇒ Hold the farm against the dead, alone or with up to four
 Tous les survivants sont tombés, {0} vagues tenues ⇒ Every survivor has fallen, {0} waves held
 Une horde arrive par {0} ⇒ A horde is coming from {0}
 Une tourelle est prête ⇒ A turret is ready
@@ -2052,3 +2032,226 @@ Radio ⇒ Radio
 Vous l'avez déjà ⇒ You already have it
 La radio de la cuisine livre du matériel en parachute ⇒ The kitchen radio orders gear, delivered by parachute
 Les caisses des boutiques vendent armes et matériel ⇒ The shop tills sell guns and gear
+Je vous suis ⇒ Right behind you
+Je reprends ma route ⇒ Back to my route
+Je m'en occupe ⇒ I am on it
+Je tiens la position ⇒ Holding here
+En route vers {0} ⇒ On my way to {0}
+J'y vais ⇒ Going there
+En position ⇒ In position
+Personne de libre ⇒ Nobody free
+Suivez-moi ⇒ Follow me
+Reprenez votre route ⇒ As you were
+Clouez ici ⇒ Board up
+Tenez {0} ⇒ Hold {0}
+Tenez ici ⇒ Hold here
+Prenez {0} ⇒ Take {0}
+Allez là ⇒ Go there
+Confirmer ? ⇒ Confirm?
+Appuyez encore pour quitter ⇒ Press again to quit
+Elle s'arrête pour tout le monde ⇒ It ends for everyone
+La partie continue sans vous ⇒ The match goes on without you
+Terminer la survie ⇒ End the run
+Vos résultats et votre record sont gardés ⇒ Your results and record are kept
+Vos {0} XP sont gardés ⇒ Your {0} XP are kept
+Un problème est survenu, la partie continue ⇒ Something went wrong, the match goes on
+Encore une élimination ⇒ One more kill
+{0} vague tenue ⇒ {0} wave held
+{0} vagues tenues ⇒ {0} waves held
+Partie arrêtée ⇒ Run ended
+Tous les survivants sont tombés au bout de {0} ⇒ Every survivor has fallen after {0}
+Tous les survivants sont tombés, {0} vague tenue ⇒ Every survivor has fallen, {0} wave held
+Tirs en pleine tête ⇒ Headshots
+Maintenir {0} · {1} ⇒ Hold {0} · {1}
++{1} XP · {0} élimination ⇒ +{1} XP · {0} kill
++{1} XP · {0} éliminations ⇒ +{1} XP · {0} kills
+Abattus ⇒ Kills
+Fois à terre ⇒ Downs
+Relevés ⇒ Revives
+Planches ⇒ Planks
+{0} vague, {1} points ⇒ {0} wave, {1} points
+{0} vagues, {1} points ⇒ {0} waves, {1} points
+Record à battre avec ces réglages ⇒ Best with these settings
+Record à battre avec ces réglages : {0} ⇒ Best with these settings: {0}
+Aucun record encore avec ces réglages ⇒ No record yet with these settings
+Survie, {0} vagues à tenir ⇒ Survival, {0} waves to hold
+Survie, sans fin ⇒ Survival, endless
+Vague en cours ⇒ Current wave
+Points ⇒ Points
+Vague tenue ⇒ Wave held
+Vague ⇒ Wave
+Suivante dans ⇒ Next wave in
+Morts restants ⇒ Dead left
+{0} planche ⇒ {0} plank
+{0} tôle ⇒ {0} metal sheet
+Carte suivante ⇒ Next map
+Connexion instable, des textures ou des sons manquent pour cette partie ⇒ Unstable connection, some textures or sounds are missing for this match
+Luminosité (montez-la jusqu'à deviner le carré dans la case noire) ⇒ Brightness (raise it until you can just make out the square in the black box)
+Sensibilité (et la distance d'un tour complet, pour une souris à 800 points par pouce) ⇒ Sensitivity (and the distance for a full turn, for a mouse at 800 dpi)
+Visée en lunette (fusils de précision, en plus du réglage au zoom) ⇒ Scoped aim (sniper rifles, on top of the zoom setting)
+Champ de vision (vertical, et l'horizontal dessous) ⇒ Field of view (vertical, with the horizontal one below)
+Course au clavier ⇒ Sprint on the keyboard
+Touche maintenue ⇒ Hold the key
+Un appui la lance ⇒ Press once
+Killcam (l'action revue par les yeux du tueur) ⇒ Killcam (the play seen through the killer's eyes)
+À chaque mort ⇒ After every death
+Fin de partie ⇒ End of match
+Jamais ⇒ Never
+Éclairs adoucis (éblouissement gris au lieu de blanc, caméra plus calme) ⇒ Reduce flashes and shaking (grey instead of white when blinded, calmer camera)
+Tir discret, que les bots n'entendent et que la mini-carte ne montre que de tout près ⇒ Quiet shots that bots hear and the minimap shows only from very close
+Plus de munitions, trouvez une caisse de munitions ⇒ Out of ammo, find an ammo crate
+Plus de munitions, passez sur une arme au sol ⇒ Out of ammo, walk over a dropped weapon
+Plus de munitions, {0} {1} ⇒ Out of ammo, {0} {1}
+Plus de munitions, changez d'arme ⇒ Out of ammo, switch weapons
+Chargement ⇒ Loading
+Niveau {0}, {1} / {2} XP ⇒ Level {0}, {1} / {2} XP
+Profil, niveau {0} ⇒ Profile, level {0}
+Chaque élimination fait monter l'arme que vous avez en main. Ses niveaux débloquent accessoires, camouflages et d'autres armes. ⇒ Every kill levels up the weapon in your hands. Its levels unlock attachments, camos and other weapons.
+{0} au niveau {1} ⇒ {0} at level {1}
+Tout est débloqué ⇒ Everything unlocked
+Tenue {0} ⇒ {0} outfit
+Tous les défis sont accomplis. ⇒ Every challenge is complete.
+{0} défi accompli sur {1} ⇒ {0} of {1} challenges complete
+{0} défis accomplis sur {1} ⇒ {0} of {1} challenges complete
+Tenez une vague de survie et votre record s'inscrira ici. ⇒ Hold a survival wave and your record will show here.
+en équipe ⇒ as a team
+seul ⇒ alone
+{0} vagues à tenir ⇒ {0} waves to hold
+sans fin ⇒ endless
+{1} mort abattu en tout ⇒ {1} dead taken down in total
+{1} morts abattus en tout ⇒ {1} dead taken down in total
+Gardé sur cet appareil ⇒ Kept on this device
+prochaine classe personnalisée au niveau {0} ⇒ next custom class at level {0}
+toutes les classes personnalisées sont ouvertes ⇒ every custom class is open
+Changer de tenue ⇒ Change outfit
+Votre nom en ligne ⇒ Your name online
+Avancement vers le niveau suivant ⇒ Progress to the next level
+{0} XP en tout, {1} ⇒ {0} XP in total, {1}
+Jouez une partie. Votre ratio, vos victoires et vos meilleures séries s'afficheront ici. ⇒ Play a match. Your ratio, your wins and your best streaks will show here.
+Vos parties sont comptées ici depuis la version 6.5.0. Votre niveau et vos armes gardent tout ce que vous aviez. ⇒ Your matches have been counted here since version 6.5.0. Your level and your weapons keep everything you had.
+Vos armes ⇒ Your weapons
+Défis en cours ⇒ Challenges in progress
+Records de survie ⇒ Survival records
+Tout est gardé dans ce navigateur, sur cet appareil. Effacer les données du site efface aussi votre progression. ⇒ Everything is kept in this browser, on this device. Clearing the site data also clears your progress.
+Réessayer de joindre les comptes ⇒ Try to reach the accounts again
+Votre salon s'ouvre, avec un lien à envoyer. Jusqu'à 8 joueurs, des bots complètent les équipes. ⇒ Your lobby opens, with a link to send. Up to 8 players, bots fill the teams.
+Un ami a ouvert son salon. Entrez le code de 5 caractères qu'il vous a donné, ou ouvrez son lien. ⇒ A friend opened a lobby. Enter the 5-character code they gave you, or open their link.
+Seul contre des bots, ou avec vos amis ⇒ Solo against bots, or with your friends
+Seul ou avec vos amis ⇒ Solo or with your friends
+Avec vos amis, jusqu'à 8 joueurs ⇒ With your friends, up to 8 players
+Prêt à jouer ⇒ Ready to play
+Jouez tout de suite dans le navigateur, ou installez le jeu. C'est gratuit dans les deux cas. ⇒ Play right away in the browser, or install the game. It is free either way.
+Installé, il s'ouvre en plein écran, sans barre d'adresse ⇒ Installed, it opens full screen, with no address bar
+Le même jeu et la même progression ⇒ The same game and the same progress
+Dans le navigateur d'une application (Facebook, Instagram, Discord...), ouvrez d'abord le lien dans Chrome. ⇒ Inside an app's own browser (Facebook, Instagram, Discord...), open the link in Chrome first.
+Action (ramasser, clouer, relever, acheter) ⇒ Action (pick up, nail, revive, buy)
+Désignez ce que vous regardez avec {0}. Maintenez la touche pour donner un ordre à votre escouade. ⇒ Press {0} to ping what you are looking at. Hold it to give your squad an order.
+Le bouton Désigner montre à l'équipe ce que vous regardez. Gardez le doigt dessus pour donner un ordre. ⇒ The Ping button shows your team what you are looking at. Keep your finger on it to give an order.
+Enchaînez les éliminations sans mourir pour gagner vos séries. {0} lance la première. ⇒ Chain kills without dying to earn your killstreaks. {0} launches the first one.
+Enchaînez les éliminations sans mourir pour gagner vos séries. Touchez leur icône pour les lancer. ⇒ Chain kills without dying to earn your killstreaks. Tap their icon to launch them.
+Appuyez sur {0} en plein sprint pour glisser. ⇒ Press {0} while sprinting to slide.
+Touchez S'accroupir en plein sprint pour glisser. ⇒ Tap Crouch while sprinting to slide.
+Maintenez {0} pour garder la grenade en main, relâchez pour la lancer. ⇒ Hold {0} to keep the grenade in hand, release to throw it.
+Gardez le doigt sur Grenade pour la tenir en main, relâchez pour la lancer. ⇒ Keep your finger on Grenade to hold it, release to throw it.
+Visez la tête. Les dégâts y sont bien plus forts et l'élimination rapporte plus d'XP. ⇒ Aim for the head. It deals far more damage and the kill earns more XP.
+Chargeur vide en plein combat ? Changez d'arme avec {0}, c'est plus rapide que recharger. ⇒ Empty magazine in a fight? Swap weapons with {0}, it is faster than reloading.
+Chargeur vide en plein combat ? Changez d'arme, c'est plus rapide que recharger. ⇒ Empty magazine in a fight? Swap weapons, it is faster than reloading.
+Visez le haut d'un mur et lancez le grappin avec {0}. Il vous hisse dessus. ⇒ Aim at the top of a wall and fire the grapple with {0}. It pulls you up onto it.
+Visez le haut d'un mur et touchez Grappin. Il vous hisse dessus. ⇒ Aim at the top of a wall and tap Grapple. It pulls you up onto it.
+Changez de classe dans la pause. La nouvelle s'équipe à votre prochaine réapparition. ⇒ Change class from the pause menu. The new one is equipped at your next respawn.
+Au corps à corps, un seul coup de couteau suffit. {0} le porte sans changer d'arme. ⇒ Up close, a single knife hit is enough. {0} strikes without switching weapons.
+Au corps à corps, un seul coup de couteau suffit. ⇒ Up close, a single knife hit is enough.
+Chaque élimination fait monter votre arme. Montez ses accessoires dans Classes, depuis le menu principal. ⇒ Every kill levels up your weapon. Fit its attachments in Classes, from the main menu.
+En lunette, maintenez {0} pour retenir votre souffle et stabiliser le tir. ⇒ When scoped, hold {0} to hold your breath and steady your aim.
+En lunette, gardez le doigt sur le bouton du souffle pour stabiliser le tir. ⇒ When scoped, keep your finger on the breath button to steady your aim.
+Chaque point tenu rapporte toutes les 4 secondes. En tenir deux sur trois suffit pour prendre l'avantage. ⇒ Every point you hold scores every 4 seconds. Holding two out of three is enough to take the lead.
+Regardez un point et maintenez {0} pour y envoyer votre escouade. ⇒ Look at a point and hold {0} to send your squad there.
+Regardez un point et gardez le doigt sur Désigner pour y envoyer votre escouade. ⇒ Look at a point and keep your finger on Ping to send your squad there.
+À plusieurs dans la zone, la capture va plus vite. ⇒ The more of you stand in the zone, the faster it is captured.
+{0} cloue une planche, répare, relève un équipier et achète des munitions. ⇒ {0} nails a plank, repairs, revives a teammate and buys ammo.
+Un bouton s'affiche près d'une fenêtre, d'une caisse ou d'un équipier à terre. Il sert à clouer, à acheter et à relever. ⇒ A button appears near a window, a crate or a downed teammate. Use it to nail, buy and revive.
+Les morts entendent un tir à 55 mètres. Avec un silencieux, à 15 mètres seulement. ⇒ The dead hear a shot from 55 metres away. With a suppressor, only from 15 metres.
+Regardez une fenêtre et maintenez {0} pour demander à un compagnon de la clouer. ⇒ Look at a window and hold {0} to have a companion board it up.
+Regardez une fenêtre et gardez le doigt sur Désigner pour demander à un compagnon de la clouer. ⇒ Look at a window and keep your finger on Ping to have a companion board it up.
+À terre, vous rampez et tirez encore. Un équipier vous relève en trois secondes. ⇒ When you are down you can still crawl and shoot. A teammate gets you up in three seconds.
+Une vague sur trois, une carte change les règles de la nuit. Elle s'annonce pendant la préparation. ⇒ Every third wave, a card changes the rules of the night. It is announced during the preparation.
+La classe Nettoyeur relève plus vite, la classe Brèche répare plus vite. ⇒ The Cleaner class revives faster, the Breacher class repairs faster.
+Une vague sur cinq amène un mort à part. La clé qu'il laisse ouvre une cache bien remplie. ⇒ Every fifth wave brings one of the dead like no other. The key it drops opens a well-stocked cache.
+La cloche de Holloway et la sono d'Halcyon attirent les morts loin de vous. ⇒ The Holloway bell and the Halcyon loudspeakers draw the dead away from you.
+Prêt avant la fin de la préparation ? Votez à la cloche ou à la sono, chaque seconde sautée rapporte des points. ⇒ Ready before the preparation ends? Vote at the bell or the loudspeakers, every second skipped earns points.
+Seul, l'adrénaline vous relève une fois. Il faut ensuite en retrouver ou en racheter. ⇒ On your own, adrenaline gets you back up once. After that you have to find or buy another one.
+Sprinter ⇒ Sprint
+Accroupi, glissade ⇒ Crouch, slide
+Désigner ⇒ Ping
+Clouer, relever, acheter ⇒ Nail, revive, buy
+Tenir face aux morts, seul ou jusqu'à quatre ⇒ Hold out against the dead, alone or up to four
+Moins de morts, plus lents et plus fragiles. ⇒ Fewer dead, slower and weaker.
+Le niveau prévu, pour qui barricade et garde ses munitions. ⇒ The intended challenge, if you board up and save your ammo.
+Plus de morts, plus rapides et plus résistants. Leurs coups font plus mal. ⇒ More dead, faster and tougher. Their blows hurt more.
+bots de niveau {0} ⇒ {0} bots
+Jouer entre amis ⇒ Play with friends
+Seul, avec des compagnons ou entre amis ⇒ Alone, with companions or with friends
+Les parties se jouent directement d'un navigateur à l'autre, sans serveur de jeu. Les appareils de l'hôte et de ses invités échangent donc leurs adresses IP, et un joueur qui sait s'y prendre peut lire celle des autres. Votre pseudo, vos actions de jeu et vos messages de discussion vont à ces joueurs. N'entrez que dans les salons de personnes en qui vous avez confiance. ⇒ Matches run directly from one browser to another, with no game server. The devices of the host and the guests therefore exchange their IP addresses, and a player who knows how can read the others'. Your nickname, your actions in the game and your chat messages go to those players. Only join the lobbies of people you trust.
+Pour se trouver, les navigateurs passent par le service de mise en relation de PeerJS et par un serveur public de Google qui indique à chacun son adresse. Quand la connexion directe est impossible, les échanges chiffrés passent par un relais public de PeerJS. Ces services voient votre adresse IP. ⇒ To find each other, the browsers use the PeerJS connection service and a public Google server that tells each one its address. When a direct connection is impossible, the encrypted exchanges go through a public PeerJS relay. These services see your IP address.
+Contact ⇒ Contact
+Objet ⇒ Purpose
+Breachline est un jeu de tir gratuit, joué dans le navigateur, seul ou entre amis, sans compte. ⇒ Breachline is a free shooter played in the browser, alone or with friends, without an account.
+Entre amis aussi, restez corrects. Pas de triche, pas d'insultes, pas de harcèlement, pas de pseudo injurieux. Dans un salon, chacun peut masquer un joueur et l'hôte peut l'exclure. ⇒ Be decent, with friends too. No cheating, no insults, no harassment, no offensive nickname. In a lobby, anyone can mute a player and the host can kick them.
+Disponibilité et responsabilité ⇒ Availability and liability
+Le jeu est fourni "en l'état", gratuitement, sans garantie de disponibilité continue. Il peut être interrompu, modifié ou arrêté, et la progression gardée dans votre navigateur peut être perdue. Dans la mesure permise par la loi, l'éditeur n'est pas responsable des dommages indirects liés à l'usage du jeu. ⇒ The game is provided "as is", free of charge, with no guarantee of continuous availability. It can be interrupted, changed or stopped, and the progress kept in your browser can be lost. To the extent permitted by law, the publisher is not liable for indirect damage related to the use of the game.
+Propriété ⇒ Ownership
+Le jeu, son code et ses contenus restent à leur éditeur. Les textures et éclairages employés sont sous licence CC0 (voir les crédits du menu principal). ⇒ The game, its code and its content remain with their publisher. The textures and lighting used are under the CC0 licence (see the credits in the main menu).
+{0}, aux États-Unis. Les parties en ligne n'ont pas de serveur, elles se jouent d'un navigateur à l'autre. ⇒ {0}, in the United States. Online matches have no server, they run from one browser to another.
+En bref ⇒ In short
+Le jeu se joue sans compte. Il ne demande ni nom réel, ni adresse e-mail, et ne dépose aucun cookie. Pas de publicité, pas de revente de données. ⇒ The game is played without an account. It asks for no real name and no email address, and sets no cookie. No ads, no selling of data.
+Ce qui reste sur votre appareil ⇒ What stays on your device
+Vos réglages, votre pseudo, vos classes, votre progression et vos records sont gardés dans ce navigateur. Rien n'en est envoyé, sauf ce que les joueurs d'un même salon voient de vous (votre pseudo, votre niveau, votre tenue). Effacer les données du site efface tout. ⇒ Your settings, nickname, classes, progress and records are kept in this browser. None of it is sent anywhere, except what the players in the same lobby see of you (your nickname, level and outfit). Clearing the site data erases everything.
+Quand vous jouez en ligne ⇒ When you play online
+Qui d'autre voit votre adresse IP ⇒ Who else sees your IP address
+Comme pour tout site, l'hébergeur qui envoie la page ({0}). La page charge aussi ses polices de caractères chez Google Fonts et sa bibliothèque de connexion chez jsDelivr, qui la voient également. ⇒ As with any site, the host that serves the page ({0}). The page also loads its fonts from Google Fonts and its connection library from jsDelivr, which see it too.
+{0} : {1} ⇒ {0}: {1}
+Endroit ⇒ Here
+Danger ⇒ Danger
+Arme ⇒ Weapon
+Caisse ⇒ Crate
+Largage ⇒ Airdrop
+Barricade ⇒ Barricade
+Panneau fragile ⇒ Weak panel
+Point {0} ⇒ Point {0}
+Besoin d'aide ⇒ Need help
+Outils ⇒ Tools
+Clous ⇒ Nails
+Repérage ⇒ Spotted
+Hors d'atteinte ⇒ Out of reach
+Aucun endroit visé ⇒ No spot targeted
+{0} désigne ce que vous regardez. Maintenez pour donner un ordre à votre équipe. ⇒ {0} pings what you are looking at. Hold it to give your squad an order.
+Le bouton Désigner montre ce que vous regardez. Appui long pour donner un ordre à votre équipe. ⇒ The Ping button marks what you are looking at. Hold it to give your squad an order.
+Désigner (maintenir pour donner un ordre) ⇒ Ping (hold to give orders)
+Haut : UAV, droite : frappe aérienne, bas : hélicoptère, gauche : désigner (maintenu : ordres) ⇒ Up: UAV, right: airstrike, down: helicopter, left: ping (held: orders)
+Marques de l'équipe (désignations et ordres) ⇒ Team pings and orders on screen
+Clic du milieu ⇒ Middle click
+Désigner, maintenu pour donner un ordre ⇒ Ping, hold to give an order
+Un appui marque ce que vous regardez. Maintenu puis glissé, il donne un ordre à votre équipe ⇒ Tap to mark what you are looking at. Hold and slide to give your squad an order
+Afficher de nouveau les messages et les marques de ce joueur ⇒ Show this player's messages and marks again
+Ne plus voir les messages ni les marques de ce joueur ⇒ Stop seeing this player's messages and marks
+Il nous faut des planches ⇒ We need boards
+{0} vous relève ⇒ {0} is reviving you
+{0} arrive ⇒ {0} is on the way
+vous relève ⇒ reviving you
+vient vous relever ⇒ coming to revive you
+répare ⇒ repairing
+cloue ⇒ boarding up
+vous suit ⇒ following you
+en route ⇒ on the way
+garde l'ouverture ⇒ holding the opening
+tient la position ⇒ holding position
+garde une porte ⇒ watching a door
+garde une fenêtre ⇒ watching a window
+avec vous ⇒ with you
+Votre écran n'a pas de bouton Désigner. Ajoutez-le dans Options, Jeu, Disposition des commandes tactiles. ⇒ Your screen has no Ping button. Add it in Options, Game, Touch controls layout.
+Installer le jeu ⇒ Install the game
+Trois gestes, et il s'ouvre depuis votre écran d'accueil. ⇒ Three steps, and it opens from your home screen.
+Trois gestes, et il s'ouvre depuis votre écran d'accueil. Sa progression est à part de celle de Safari. ⇒ Three steps, and it opens from your home screen. Its progress is separate from the one in Safari.
+Le même jeu. Sur iPhone et iPad, sa progression est à part de celle de Safari ⇒ The same game. On iPhone and iPad, its progress is separate from the one in Safari
+Personne ne vous a relevé à temps ⇒ Nobody got you back up in time
+Touche réservée ⇒ Reserved key

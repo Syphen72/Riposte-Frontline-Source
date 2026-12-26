@@ -881,6 +881,7 @@ function slateRoof(x0, x1, z0, z1, y, o = {}) {
   M.color(gt).world(1);
   for (const [xx, dir] of [[0, -1], [len, 1]]) {
     M.tri3(o.gableMat || 'stone', [xx, 0, -span / 2], [xx, 0, span / 2], [xx, rise, 0], [dir, 0, 0]);
+    if (o.dedans) M.tri3(o.gableMat || 'stone', [xx - dir * 0.02, 0, -span / 2], [xx - dir * 0.02, 0, span / 2], [xx - dir * 0.02, rise, 0], [-dir, 0, 0]); // o.dedans : comble visible de l'intérieur
     if (o.rampants !== false) for (const s of [1, -1]) { const dy = rise + drop, dz = -s * hs, L = hyp(dy, dz); M.save().move(xx - dir * 0.12, (rise - drop) / 2 + 0.07, (s * hs) / 2).rotX(Math.atan2(-dy, dz)); M.box('stone', 0.4, 0.16, L); M.restore(); }
   }
   const nc = o.chimneys !== undefined ? o.chimneys : 2;

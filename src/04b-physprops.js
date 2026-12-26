@@ -81,6 +81,15 @@ function propWake(b, force) {
   if (rest && !b.pooled) { if (b.d.spill) propSpill(b); if (b.d.stack) propUnsupport(b); }
   return true;
 }
+/* Menu fretin (ce qu'un cageot porte, d.spill : poissons, fruits) : au-delà de PHYS.maxFret corps en mouvement, il disparaît au lieu de partir (une
+   grenade dans la criée en réveillait 300, 6 ms par image). Caché et non laissé au repos : il flotterait là où était son cageot */
+function propFret(b) { return b.d.type === 'fish' || b.d.type === 'fruit'; }
+function propWakeFret(b) {
+  if (b.state === 2 || PHYS.awake.length < PHYS.maxFret) return propWake(b, true);
+  b.state = 0; if (b.inSlept) { b.inSlept = false; const k = PHYS.slept.indexOf(b); if (k >= 0) PHYS.slept.splice(k, 1); }
+  propFreeCols(b); PHYS.pv++; propWrite(b); b.G.attr.needsUpdate = true;
+  return false;
+}
 /* Demi-dimensions de la boîte alignée sur les axes qui contient la forme du corps (dans sa pose actuelle) */
 function propExtent(b) {
   const s = b.sh[0], R = b.R;
@@ -112,7 +121,7 @@ function propSpill(b) {
   for (const c of PHYS.pcols) if (c.crate && c.x0 >= x0 && c.x1 <= x1 && c.z0 >= z0 && c.z1 <= z1 && c.y0 >= y0 - 0.02 && c.y1 <= y0 + 0.5) { c.x0 = c.x1 = c.z0 = c.z1 = 1e6; c.y0 = c.y1 = -1e6; }
   for (const f of PHYS.bodies) {
     if (f.state !== 1 || f.pooled || f.d.type !== b.d.spill || f.p.x < x0 || f.p.x > x1 || f.p.z < z0 || f.p.z > z1 || f.p.y < y0 || f.p.y > y0 + 0.5) continue;
-    if (propWake(f, true)) { f.vel.set(rand(-0.5, 0.5), rand(0.8, 1.8), rand(-0.5, 0.5)); f.w.set(rand(-4, 4), rand(-4, 4), rand(-4, 4)); }
+    if (propWakeFret(f)) { f.vel.set(rand(-0.5, 0.5), rand(0.8, 1.8), rand(-0.5, 0.5)); f.w.set(rand(-4, 4), rand(-4, 4), rand(-4, 4)); }
   }
 }
 function propSleep(b) {
@@ -606,10 +615,13 @@ function propHitFx(b, P, dir) {
 /* Explosion en p, rayon radius, dégâts maxDmg au centre : tous les props touchés sont soulevés, éloignés, parfois cassés */
 function propBlast(p, radius, maxDmg, by) {
   if (!PHYS.live) return;
-  for (const b of PHYS.bodies) {
+  // d'abord les corps à portée : les gros, puis le menu fretin du plus proche au plus loin (propWakeFret : le budget va aux plus visibles)
+  const T = [];
+  for (const b of PHYS.bodies) if (b.state !== 0) { const d = hyp3(b.p.x - p.x, b.p.y - p.y, b.p.z - p.z); if (d <= radius + b.rad * 0.5) T.push({ b, d: d + (propFret(b) ? 1000 : 0) }); }
+  T.sort((q, r) => q.d - r.d);
+  for (const { b } of T) {
     if (b.state === 0) continue;
     const dx = b.p.x - p.x, dy = b.p.y - p.y, dz = b.p.z - p.z, dist = hyp3(dx, dy, dz), reach = radius + b.rad * 0.5;
-    if (dist > reach) continue;
     // à couvert derrière un mur : rien (le rayon vise la surface du corps, sans compter le corps lui-même). Ce qui se dresse tout près du corps est son
     // support, pas un abri : le souffle passe par-dessus l'étal et la caisse, on ne compte pas leur flanc (marge d'autant plus large que le corps est haut posé)
     const ex = dx, ey = dy - 0.3, ez = dz, el = hyp3(ex, ey, ez) || 1, tt = Math.max(0.05, el - b.rad * 0.6);
@@ -619,7 +631,7 @@ function propBlast(p, radius, maxDmg, by) {
     if (b.boom) dmgNoteBy(b, by);
     // un corps au repos qui résiste (mur de sacs, pile de caisses) ne cède qu'à un souffle assez fort, ou à des souffles répétés
     if (b.state === 1 && b.d.hold) { b.shock += maxDmg * f; if (b.shock < b.d.hold) continue; }
-    if (!propWake(b, true)) continue;
+    if (!(propFret(b) ? propWakeFret(b) : propWake(b, true))) continue;
     const dv = b.d.blast * f / Math.max(0.6, Math.cbrt(b.s)), up = 0.45 + b.d.lift * 0.35;
     b.vel.x += (dx / L) * dv; b.vel.z += (dz / L) * dv; b.vel.y += (dy / L * 0.5 + up) * dv;
     const sp = clamp(dv * 0.5 / Math.max(0.2, b.rad), 1, 18);

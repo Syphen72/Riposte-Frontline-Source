@@ -45,19 +45,27 @@ function botPickCat(mix, noSniper) {
   return 'ar';
 }
 /* Tirage fait au chargement de la carte (mapCompile) : la première partie le garde, ses armes ont été construites et compilées avec la carte
-   (tirées au lancement, elles l'étaient en pleine partie, à leur première apparition) ; les parties suivantes refont un tirage */
-const BOT_ARM = { map: null };
+   (tirées au lancement, elles l'étaient en pleine partie, à leur première apparition) ; les parties suivantes refont un tirage. ffa : tirage fait
+   pour un match à mort (chaque bot le sien), à refaire si la partie se joue finalement par équipes */
+const BOT_ARM = { map: null, ffa: false };
+const botArmFfa = () => (MATCH.state === 'playing' ? MATCH.mode : netInLobby() ? NET.cfg.mode : Settings.mode) === 'ffa';
 /* Armes des bots (tirage botArmForMap) construites d'avance : modèle extérieur et modèle de la vue subjective (killcam du tueur) ; une fois
    construites, elles restent pour la session (gunTrim garde les armes nues) */
 function botArmPrebuild() { for (const b of entities) if (!b.isPlayer && !b.isRemote && !b.isZombie) gunPrebuild(b.weapon); }
 function botArmForMap() {
-  const type = CURMAP.def && BOT_WEAPON_MIX[CURMAP.def.type] ? CURMAP.def.type : 'mid', mix = BOT_WEAPON_MIX[type], maxSn = type === 'open' ? 2 : 1, sn = [0, 0];
+  const type = CURMAP.def && BOT_WEAPON_MIX[CURMAP.def.type] ? CURMAP.def.type : 'mid', mix = BOT_WEAPON_MIX[type], maxSn = type === 'open' ? 2 : 1;
   const byCat = {}; for (const id in WEAPONS) { const c = WEAPONS[id].cat; if (mix[c] !== undefined) (byCat[c] || (byCat[c] = [])).push(id); }
+  // par équipes, les deux camps ont les mêmes familles, rang par rang (l'arme reste au hasard dans sa famille) : chacun tirait les siennes, et trois fusils à
+  // pompe et un fusil de précision contre cinq pistolets-mitrailleurs décidaient souvent d'une partie sous le niveau Vétéran. En match à mort, à chacun son tirage
+  const ffa = BOT_ARM.ffa = botArmFfa(), draws = [[], []], rank = [0, 0];
+  const catOf = (t) => {
+    const L = draws[ffa ? t : 0], i = rank[t]++;
+    if (i >= L.length) L.push(botPickCat(mix, L.filter((c) => c === 'sniper').length >= maxSn));
+    return L[i];
+  };
   for (const b of entities) {
     if (b.isPlayer || b.isRemote || b.isZombie) continue; // (les morts de la survie n'ont pas d'arme)
-    const cat = botPickCat(mix, sn[b.team] >= maxSn), list = byCat[cat] || byCat.ar, wid = list[Math.floor(Math.random() * list.length)];
-    if (WEAPONS[wid].ai.sniper) sn[b.team]++;
-    const def = WEAPONS[wid];
+    const list = byCat[catOf(b.team)] || byCat.ar, def = WEAPONS[list[Math.floor(Math.random() * list.length)]];
     if (b.weapon !== def) { b.weapon = def; b.mag = def.mag; setSoldierGun(b.model, def.key); }
     b.skin = skinOfWeapon(def); soldierLook(b.model, b.skin, skinRel(b)); // la tenue suit la famille de l'arme (06ga-tenues.js)
   }
@@ -76,6 +84,9 @@ const BOT_STATE = {
   chaseE: null, contactT: -99, contactD: 0, lostVX: 0, lostVZ: 0, lostWeak: false, searchN: 0, searchP: null, searchC: null, searchPts: null,
   sweepT: 0, sweepDur: 0, sweepYaw: 0, sweepA: 0, startleT: 0, startleAt: -99, blindT: 0, blindW: 0, blindX: 0, blindZ: 0, mkNadeT: -99,
   uT: 0, uTgt: null, // unité ennemie prise pour cible (tourelle, chien robot, mine : unitsBotsTick, 08h-unites.js)
+  goalAt: 0, // pas de nouvelle recherche de chemin avant cette heure (la dernière n'a rien trouvé)
+  ord: null, ordSeen: 0, // l'ordre du joueur (07db-ordres.js)
+  mateOp: null, mateDoor: null, mateT: 0, mateAt: 0, mateCd: 0, mateN: 0, mateBack: false, mateEar: 0, mateSos: 0, mateHot: false, mateOn: null, mateJob: '', headOnly: false, // compagnon de survie (09ib-survie-compagnons.js)
 };
 function makeBot(team, idx) {
   let wid = BOT_WEAPONS[(idx * 3 + team * 2) % BOT_WEAPONS.length];
@@ -83,7 +94,7 @@ function makeBot(team, idx) {
   const def = WEAPONS[wid];
   const b = {
     ...BOT_STATE, id: entities.length, hfDt: 0, name: BOT_NAMES[team][idx], team, isPlayer: false, pos: new V3(), vel: new V3(), vy: 0, yaw: 0, pitch: 0,
-    alive: false, health: 100, crouch: false, crouchAmt: 0, kills: 0, deaths: 0, score: 0, assists: 0, streak: 0, lastShotT: -9,
+    alive: false, health: 100, crouch: false, crouchAmt: 0, kills: 0, deaths: 0, score: 0, assists: 0, streak: 0, lastShotT: -9, shotQuiet: false,
     weapon: def, mag: def.mag, reloadT: 0, fireCd: 0, burst: 0, pauseT: 0,
     target: null, visible: false, lastKnown: new V3(), lastSeenT: -99, reactT: 0, seenT: 0, aimHead: false,
     path: null, pathI: 0, goal: null, repathT: 0, stuckT: 0, lastPos: new V3(), strafeDir: 0, strafeT: 0, senseT: Math.random() * 0.2,
@@ -120,7 +131,7 @@ function spawnEntity(e) {
     e.lookYaw = e.yaw; e.lastForce = null; releaseCover(e); initTactics(e); e.atCover = false;
     // heures de la partie (MATCH.time) qui repartent de zéro à la suivante : un bot ébloui à 400 s restait aveugle 400 s de la partie
     // d'après (il titubait sur place sans tirer, surtout en ligne où l'hôte enchaîne les parties), sourd aux bruits, prompt à reculer
-    e.blindT = 0; e.heardT = -99; e.stepHeardT = -99; e.warnT = 0; e.senseAt = 0; e.slideAt = -99; e.unstickN = 0; e.unstickAt = -99; e.recT = 0; e.backT = 0; e.sideT = 0; e.jumpT = 0; e.mkNadeT = -99;
+    e.blindT = 0; e.heardT = -99; e.stepHeardT = -99; e.warnT = 0; e.senseAt = 0; e.slideAt = -99; e.unstickN = 0; e.unstickAt = -99; e.recT = 0; e.backT = 0; e.sideT = 0; e.jumpT = 0; e.mkNadeT = -99; e.goalAt = 0; e.mateAt = 0; e.mateCd = 0; e.mateT = 0; e.mateN = 0; e.mateOp = null; e.mateDoor = null; e.mateBack = false; e.mateEar = 0; e.mateSos = 0; e.mateHot = false; e.mateOn = null; e.mateJob = ''; e.headOnly = false;
     e.model.rag = null; e.model.sink = 0; e.model.root.visible = true; e.vel.set(0, 0, 0);
     poseSoldier(e, 0); poseSoldier(e, 0); layoutSoldier(e.model, true);
   }
@@ -137,6 +148,9 @@ function botGuess(from, pos, base, perM) {
 function botLookAt(b, p, now, dur) { b.lookAtX = p.x; b.lookAtZ = p.z; b.lookAtT = now + dur; }
 const _gpick = new V3();
 function pickGoal(b, now) {
+  // (6.5.0) dans l'ordre : relever le joueur à terre (survie), l'ordre reçu, la place du compagnon de survie, puis le reste
+  // (g.ord : le but de cet ordre-là, celui où il dira « En position » ; ordreTick, 07db-ordres.js)
+  { const s = SV.on && compagnonSecours(b, now), o = s ? null : ordreGoal(b, now), g = s || o || (SV.on && compagnonBut(b, now)); if (o) o.ord = b.ord; if (g) return SV.on ? compagnonVers(b, g) : g; }
   const ffa = MATCH.mode === 'ffa', dom = MATCH.mode === 'dom', uav = !ffa && MATCH.uav[b.team] > 0; // chacun pour soi : l'UAV n'est qu'au joueur
   // domination : le plan d'équipe (07d-squad.js) donne à chacun son point, à prendre ou à défendre
   if (dom) { const g = squadGoal(b, now); if (g) return g; }
@@ -181,6 +195,7 @@ function pickGoal(b, now) {
 }
 function setPath(b, target) {
   b.path = findPath(b.pos, target, botNearNode(b)); b.pathI = 1; b.goal = target.clone(); b.goal.hold = !!target.hold; b.goal.dom = target.dom; b.repathT = 1.5;
+  b.goal.holdFor = target.holdFor; b.goal.look = target.look; b.goal.op = target.op; b.goal.crouch = target.crouch; b.goal.ord = target.ord; // (6.5.0) combien de temps il tient, où il regarde, l'ouverture qu'il garde, debout ou accroupi, pour quel ordre
   if (!b.path) { b.goal = null; return; }
   if (b.path.length > 1 && !navWalkable(b.pos, b.path[1])) b.pathI = 0; // pas de raccourci à travers une cloison au départ : d'abord le nœud le plus proche
 }
@@ -198,7 +213,7 @@ function botSense(b, now) {
   const blind = now < (b.blindT || 0); // aveuglé par une flash : il ne voit rien (il entend encore)
   const eye = entEye(b, new V3());
   const fx = -Math.sin(b.lookYaw), fz = -Math.cos(b.lookYaw);
-  let best = null, bd = 1e9, glance = null, gw = 0;
+  let best = null, bd = 1e9, glance = null, gw = 0, hid = false;
   for (const e of entities) {
     if (!e.alive || e.off || e.inMecha || e.zSleep || allied(e, b)) continue; // (un pilote à bord ne se voit pas : on tire sur le mecha, mechaBotsShoot)
     const dx = e.pos.x - b.pos.x, dz = e.pos.z - b.pos.z, d = hyp(dx, dz);
@@ -210,11 +225,11 @@ function botSense(b, now) {
     let f = ang < 0.35 ? 1 : ang < 1.0 ? lerp(1, 0.35, (ang - 0.35) / 0.65) : ang < 1.6 ? lerp(0.35, 0.06, (ang - 1.0) / 0.6) : 0;
     if (d < SEE.near) f = Math.max(f, 0.6);
     if (tracking) f = Math.max(f, 0.7);
-    let seen = 0;
+    let seen = 0, chest = false;
     if (f > 0 && !blind) { // tête et buste : deux lignes de vue ; un adversaire à demi caché se repère plus lentement ; pas à travers un fumigène
       // (ni à travers le maïs debout de Holloway : cornBlocks, 09ib-survie-mais.js)
-      if (lineClear(eye, entHead(e, _v2)) && !smokeBlocks(eye, _v2) && !cornBlocks(eye, _v2)) seen += 0.55;
-      if (lineClear(eye, entChest(e, _v3)) && !smokeBlocks(eye, _v3) && !cornBlocks(eye, _v3)) seen += 0.55;
+      if (lineClear(eye, entHead(e, _v2)) && !smokeBlocks(eye, _v2) && (d < SEE.near || !cornBlocks(eye, _v2))) seen += 0.55; // (à deux pas, le maïs ne cache plus personne)
+      if (lineClear(eye, entChest(e, _v3)) && !smokeBlocks(eye, _v3) && (d < SEE.near || !cornBlocks(eye, _v3))) { seen += 0.55; chest = true; }
     }
     if (seen > 0) {
       const sp = hyp(e.vel.x, e.vel.z), A = e.arms ? armsW(e).def : null;
@@ -232,7 +247,8 @@ function botSense(b, now) {
     if (aw >= 1 && seen > 0) {
       let s = d * (tracking ? 0.6 : 1) * (e.isPlayer ? 0.95 : 1);
       if (e.crouch && d > 30) s *= 1.3;
-      if (s < bd) { bd = s; best = e; }
+      if (b.mateOn) s = compagnonPrio(b, e, s); // (survie) celui qui tient le joueur, avant les autres
+      if (s < bd) { bd = s; best = e; hid = !chest; }
     } else if (seen > 0 && aw > 0.4 && aw > gw) { gw = aw; glance = e; }
   }
   if (best) {
@@ -241,7 +257,7 @@ function botSense(b, now) {
       b.seenT = 0; b.aimHead = Math.random() < D.head && b.pos.distanceTo(best.pos) < 45;
       if (b.target !== best) squadIntel(b, best, now); // il le crie à l'équipe
     }
-    b.target = best; b.visible = true; b.lastKnown.copy(best.pos); b.lastSeenT = now;
+    b.target = best; b.visible = true; b.headOnly = hid; b.lastKnown.copy(best.pos); b.lastSeenT = now;
     b.chaseE = best; b.contactT = now; b.contactD = hyp(best.pos.x - b.pos.x, best.pos.z - b.pos.z); // le contact qu'il poursuivra s'il se cache (decideTactic)
   } else {
     if (b.visible) {
@@ -520,7 +536,7 @@ function botThrowNade(b, target) {
   const type = NADE_TYPES[b.nadeType] ? b.nadeType : 'frag', fu = Math.max(0.6, nadeFuse(type) - 0.3);
   spawnNade(b, eye, v, fu, type);
   if (MATCH.online && b.netBot) netEvent({ k: 'nade', px: +eye.x.toFixed(2), py: +eye.y.toFixed(2), pz: +eye.z.toFixed(2), vx: +v.x.toFixed(2), vy: +v.y.toFixed(2), vz: +v.z.toFixed(2), fu, ty: type }, b);
-  if (type === 'flash' && b.target && b.target.alive) { b.tactic = 'push'; setPath(b, target); b.rush = true; b.decideT = 2.4; } // il entre dans la foulée
+  if (type === 'flash' && b.target && b.target.alive && !ordrePoste(b)) { b.tactic = 'push'; setPath(b, target); b.rush = true; b.decideT = 2.4; } // il entre dans la foulée
   b.nades--; b.throwT = 0.7; sfxMech('throw', 0, eye); // lancer spatialisé, à la place du bot
   if (!allied(b, PL.ent) && eye.distanceTo(camera.position) < 30) hudMsg(_t('Grenade !'), 'enemy', 1.2);
 }

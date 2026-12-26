@@ -37,9 +37,13 @@ function applyDamage(victim, dmg, attacker, weapon, head, dir, srcPos, life) { /
     PL.lastDmgT = MATCH.time; sfxHurt(dmg); padRumble(0.4 + dmg / 120, 0.8, 140 + dmg * 2); touchBuzz(clamp(dmg * 0.6, 12, 40));
     FinalShader.uniforms.uDamage.value = Math.min(0.8, FinalShader.uniforms.uDamage.value + dmg / 90);
     // la vue encaisse du côté d'où vient le coup : choc vers le haut, lacet et roulis à l'opposé du tireur
-    let side = 0;
-    if (attacker !== victim) {
-      const sp = srcPos || attacker.pos; PL.dmgInd.push({ x: sp.x, z: sp.z, t: 1.6 });
+    // l'endroit donné (hélicoptère, tourelle, mort), sinon à rebours du coup (dir), à la distance de l'attaquant : pour une balle, c'est lui ; pour une explosion,
+    // c'est le souffle, et non le lanceur, qui peut être de l'autre côté d'un mur. Ma propre grenade a aussi son arc
+    let side = 0; const own = attacker === victim, dl = dir ? hyp(dir.x, dir.z) : 0;
+    const far = own ? 8 : Math.max(8, hyp(attacker.pos.x - victim.pos.x, attacker.pos.z - victim.pos.z));
+    const sp = srcPos || (dl > 0.05 ? { x: victim.pos.x - (dir.x / dl) * far, z: victim.pos.z - (dir.z / dl) * far } : own ? null : attacker.pos);
+    if (sp) {
+      PL.dmgInd.push({ x: sp.x, z: sp.z, t: 1.6 });
       side = clamp(((sp.x - victim.pos.x) * Math.cos(PL.yaw) - (sp.z - victim.pos.z) * Math.sin(PL.yaw)) / 5, -1, 1);
     }
     PL.vpP += 0.8 + dmg * 0.012; PL.vpY += (Math.random() - 0.5) * 0.8 + side * 0.9; PL.vrollP += side * 0.45;
@@ -90,7 +94,8 @@ function killEnt(v, a, weapon, head, dir, life) {
   if (v.isPlayer) {
     if (PILOT.d) fpvLeave(); // la vue revient au corps ; le drone tombe (fpvStep)
     PL.deathT = 0; PL.killer = a !== v ? a : null; PL.reload = null; dropCookedNade(); PL.nadeState = null; PL.knifeT = 0; PL.knifeOut = false; PL.knifeHold = 0; PL.knifeBtn = null; vmClearHeld();
-      KC.pending = a && a !== v && a.model && !a.isZombie && weapon !== NET_WSPECIAL.heli && weapon !== NET_WSPECIAL.drone && weapon !== NET_WSPECIAL.mecha && weapon !== NET_WSPECIAL.fall && weapon !== NET_WSPECIAL.zone && !wsNoCam(weapon) ? a : null; KC.deathT = MATCH.time; // (le nom traduit : en anglais, 'Hélicoptère' ne correspondait jamais)
+    // (Options, Jeu : à chaque mort, la dernière seulement, ou jamais ; le délai de réapparition est celui du mode dans tous les cas)
+    KC.pending = Settings.killcam === 'all' && a && a !== v && a.model && !a.isZombie && weapon !== NET_WSPECIAL.heli && weapon !== NET_WSPECIAL.drone && weapon !== NET_WSPECIAL.mecha && weapon !== NET_WSPECIAL.fall && weapon !== NET_WSPECIAL.zone && !wsNoCam(weapon) ? a : null; KC.deathT = MATCH.time; // (le nom traduit : en anglais, 'Hélicoptère' ne correspondait jamais)
     if (KC.pending) KC.info = `<span class="enemy">${esc(a.name)}</span><i>${esc(weapon)}</i><i>${Math.round(a.pos.distanceTo(v.pos))} m</i>`;
     showDeathScreen(a, weapon, head);
   } else {
@@ -111,7 +116,7 @@ function killEnt(v, a, weapon, head, dir, life) {
       a.kills++; a.score += 100 + (head ? 50 : 0) + combo; up = streakKill(a, weapon, life); if (up) a.streak++;
     }
     if (MATCH.mode === 'tdm') MATCH.score[a.team]++; // en domination, le score vient des points tenus
-    domKillBonus(a, v);
+    domKillBonus(a, v); pingKillBonus(a, v);
     if (a.isPlayer) {
       PL.bestStreak = Math.max(PL.bestStreak, a.streak);
       xpPopup('+100', HUD.chain > 1 ? chainLabel(HUD.chain) : head ? _t('Tir en pleine tête') : _t('Élimination'), HUD.chain > 1 ? 'chain' : head ? 'head' : '');
@@ -125,6 +130,9 @@ function killEnt(v, a, weapon, head, dir, life) {
         const g = actGlyph(ksAct(id)), name = KSDEF[id].name;
         PL.ks[id] = true; sfxAnnounce(id + '_ready', 'st_ready'); hudMsg(g ? _t('{0} disponible : {1}', name, g) : _t('{0} disponible', name), 'xp', 3, !!g);
       }
+      // à une élimination de la série suivante : son nom, un instant, sous les points (le HUD ne montre que les séries prêtes)
+      const nx = up && PL.ksSel.find((id) => KSDEF[id].n === a.streak + 1 && !PL.ks[id]); // (une série gardée d'une vie à l'autre est déjà prête)
+      if (nx) ksNext(nx, 4);
       updateStreakHud();
     } else if (up) botStreak(a);
     for (const [ent, t] of v.dmgBy) {
@@ -144,6 +152,14 @@ function killEnt(v, a, weapon, head, dir, life) {
 function killInfo(a, v, weapon) { return `<span class="${teamCls(a)}">${esc(a.name)}</span><i>${esc(weapon)}</i><i>${Math.round(a.pos.distanceTo(v.pos))} m</i>`; }
 /* Séries d'un bot : trois au hasard, à trois seuils différents, tirées une fois pour toutes */
 function botKs(b) { if (!b.ks) b.ks = ksSort(ksPick(KS_IDS.slice().sort(() => Math.random() - 0.5))); return b.ks; }
+/* « Encore une élimination » pour la série id, après les lignes de la frappe : elle attend une place (trois au plus à l'écran) et ne paraît que si c'est
+   encore vrai (une seconde élimination a pu suivre aussitôt) */
+function ksNext(id, tries) {
+  setTimeout(() => {
+    if (MATCH.state !== 'playing' || !PL.ent.alive || PL.ks[id] || PL.ent.streak !== KSDEF[id].n - 1) return;
+    if (tries && $('xpbox').children.length > 2) ksNext(id, tries - 1); else xpPopup(KSDEF[id].name, _t('Encore une élimination'), 'small');
+  }, 520);
+}
 function botStreak(b) {
   if (MATCH.mode === 'ffa' || ksJammed(b.team)) return; // chacun pour soi : les séries restent au joueur ; brouillé par une IEM : la série est perdue
   for (const id of botKs(b)) if (b.streak === KSDEF[id].n) KSDEF[id].bot(b);
@@ -246,6 +262,9 @@ function clearHitmarker() { $('hitmarker').classList.remove('on', 'head', 'kill'
 function hideDeathScreen() { $('death').classList.remove('show'); clearHitmarker(); }
 function fmtTime(s) { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
 
+/* Un tir montre l'adversaire o à e sur la mini-carte et la carte tactique pendant t secondes ; au silencieux, seulement à moins de SHOT_QUIET_R mètres */
+const SHOT_QUIET_R = 12;
+const shotSeen = (o, e, t) => MATCH.time - o.lastShotT < t && !(o.shotQuiet && hyp(o.pos.x - e.pos.x, o.pos.z - e.pos.z) > SHOT_QUIET_R);
 /* Mini-carte, à chaque image : dessinée en unités de 240 (W, H), sur un bitmap à la taille affichée et à la densité de l'écran (au plus 2), recalculé
    seulement quand la taille change (HUD.mmFit : fenêtre, réglage de taille, passage au doigt) */
 function drawMinimap() {
@@ -273,7 +292,7 @@ function drawMinimap() {
     if (allied(o, e)) arrow(o, C.ally);
     else if (sat) arrow(o, C.enemy);
     else {
-      const shot = now - o.lastShotT < 1.4, b = shot ? null : uavBlip(o, e, true); // tir : à sa place ; sinon le dernier relevé de l'UAV
+      const shot = shotSeen(o, e, 1.4), b = shot ? null : uavBlip(o, e, true); // tir : à sa place ; sinon le dernier relevé de l'UAV
       if (!shot && !b) continue;
       g.globalAlpha = shot ? 1 : b.a;
       g.fillStyle = C.enemy; g.beginPath(); g.arc((shot ? o.pos.x : b.x) * scale, (shot ? o.pos.z : b.z) * scale, 4.2, 0, TAU); g.fill();
@@ -285,6 +304,7 @@ function drawMinimap() {
   if (SV.on && !jam) eliteMinimap(g, scale);
   // survie : les morts que montrent la vidéosurveillance ou une fusée (09ib-survie-boutiques.js)
   if (!jam) shopMinimap(g, scale);
+  if (!jam) pingMinimap(g, scale); // (6.5.0) marques de l'équipe (09mb-pings.js)
   g.restore();
   if (jam) mmJamDraw(g, W, H, now);
   // joueur
@@ -321,6 +341,13 @@ function hudStyle(el, prop, v) { const k = '__s' + prop; if (el[k] !== v) { el[k
 function hudVar(el, name, v) { const k = '__v' + name; if (el[k] !== v) { el[k] = v; el.style.setProperty(name, v); } }
 function hudHtml(el, v) { if (el.__h !== v) { el.__h = v; el.innerHTML = v; } } // texte qui porte un glyphe de touche (actGlyph)
 function hudCls(el, c, on) { const k = '__c' + c; if (el[k] !== on) { el[k] = on; el.classList.toggle(c, on); } }
+/* Arme vide, réserve comprise : la touche et le nom de l'autre arme si elle a de quoi tirer (presser la détente y passe aussi, drySwap, 08-player.js), sinon où
+   se ravitailler (en survie, les caisses ; ailleurs, marcher sur une arme du même type) */
+function dryHint() {
+  const o = spareGun(), g = o ? actGlyph('swap') : '';
+  if (!o) return SV.on ? _t('Plus de munitions, trouvez une caisse de munitions') : _t('Plus de munitions, passez sur une arme au sol');
+  return g ? _t('Plus de munitions, {0} {1}', g, esc(o.def.name)) : _t('Plus de munitions, changez d\u0027arme');
+}
 function updateHud(dt) {
   const e = PL.ent, w = curW(), d = w.def, now = MATCH.time, mode = inputMode(), hud = $('hud');
   // taille de l'interface en jeu (Options, Jeu) : --hud-k multiplie --hu ; au doigt, le HUD est en u et ne change pas
@@ -348,9 +375,11 @@ function updateHud(dt) {
     for (let i = 0; i < n; i++) pips.children[i].className = i < w.mag ? '' : 'spent';
   }
   // invite de rechargement : chargeur au quart ou vide (en rouge), avec la touche ou le bouton du mode d'entrée
-  const rh = $('reloadHint'), low = e.alive && !PL.knifeOut && w.mag <= Math.ceil(d.mag * 0.25) && !PL.reload && w.reserve > 0;
-  hudStyle(rh, 'opacity', low ? '1' : '0');
+  const rh = $('reloadHint'), inHand = e.alive && !PL.knifeOut && !PL.reload, low = inHand && w.mag <= Math.ceil(d.mag * 0.25) && w.reserve > 0;
+  const dry = inHand && w.mag <= 0 && w.reserve <= 0 && !(PL.switching > 0); // plus une balle, réserve comprise (dryHint)
+  hudStyle(rh, 'opacity', low || dry ? '1' : '0');
   if (low) { const g = actGlyph('reload'); hudHtml(rh, g ? _t('{0} Recharger', g) : _t('Recharger')); hudCls(rh, 'empty', w.mag === 0); }
+  else if (dry) { hudHtml(rh, dryHint()); hudCls(rh, 'empty', true); }
   if ((HUD.zT = (HUD.zT || 0) - dt) <= 0) { hudText($('zone'), zoneName(e.pos.x, e.pos.z)); HUD.zT = 0.3; }
   arsLevelTick(dt); // niveau du joueur franchi en cours de partie (06r-arsenal.js)
   { const t = performance.now(); if (t - HUD.mmAt >= 8) { HUD.mmAt = t; drawMinimap(); } } // mini-carte : 120 fois par seconde au plus (à 280 images par seconde, elle se redessinait à chacune)
@@ -387,14 +416,18 @@ function updateHud(dt) {
     // (6.4.0) une menace dans le dos (th : un mort arme son coup, 09ib-survie-son.js) : l'arc est ambre
     hudStyle(el, 'borderTopColor', k.th ? 'rgba(255,170,40,.95)' : '');
   }
-  // grenade proche
-  let nd = null;
-  for (const n of NADES) { if (allied(n.owner, e) && n.owner !== e) continue; if (n.p.distanceTo(e.pos) < 8) { nd = n; break; } }
+  // grenade proche, la plus dangereuse d'abord : la plus près, une flash après les autres. Rien pour un fumigène, ambre pour la mienne (et pas au moment où
+  // elle quitte la main)
+  let nd = null, nr = 1e9;
+  for (const n of NADES) {
+    const mine = n.owner === e; if (n.type === 'smoke' || (mine ? n.age < 0.6 : allied(n.owner, e))) continue;
+    const dn = n.p.distanceTo(e.pos), r = dn + (n.type === 'flash' ? 8 : 0); if (dn < 8 && r < nr) { nd = n; nr = r; }
+  }
   const nw = $('nadeWarn');
   if (nd && e.alive) {
     const dx = nd.p.x - e.pos.x, dz = nd.p.z - e.pos.z;
     const ang = Math.atan2(dx * Math.cos(PL.yaw) - dz * Math.sin(PL.yaw), -dx * Math.sin(PL.yaw) - dz * Math.cos(PL.yaw));
-    hudStyle(nw, 'opacity', '1'); hudVar(nw, '--a', ang + 'rad'); hudCls(nw, 'on', true);
+    hudStyle(nw, 'opacity', '1'); hudVar(nw, '--a', ang + 'rad'); hudCls(nw, 'on', true); hudCls(nw, 'mine', nd.owner === e);
   } else { hudStyle(nw, 'opacity', '0'); hudCls(nw, 'on', false); } // le battement ne tourne que visible
   // nom sous le réticule : jamais pour un ennemi (on le reconnaît à l'absence de marqueur) ; pour un allié seulement si les marqueurs
   // d'alliés sont coupés, car sinon son nom est déjà au-dessus de sa tête (09m-marqueurs.js)
@@ -438,6 +471,7 @@ function fillScoreboard() {
   const ffa = MATCH.mode === 'ffa'; hudCls($('board'), 'one', ffa || MATCH.mode === 'zombie');
   const head = `<thead><tr><th>${_t('Nom')}</th><th>${_t('Score')}</th><th>${_t('Élim.')}</th><th>${_t('Morts')}</th><th>${_t('Aides')}</th></tr></thead>`;
   const row = (x) => `<tr class="${x.isPlayer ? 'me' : ''}${x.alive ? '' : ' dead'}"><td>${esc(boardName(x))}</td><td>${survBoardScore(x)}</td><td>${survBoardKills(x)}</td><td>${x.deaths}</td><td>${x.assists}</td></tr>`;
+  if (MATCH.mode === 'zombie') { hudHtml($('board0'), survBoardHtml()); return; } // (les colonnes de la survie : 09ib-survie-bilan.js)
   if (ffa) { // un seul classement, tous les soldats
     hudHtml($('board0'), `<caption class="ally"><span>${_t('Classement, premier à {0}', MATCH.limit)}</span></caption>${head}<tbody>${ffaList().sort(ffaCmp).map(row).join('')}</tbody>`);
     return;
@@ -461,6 +495,7 @@ function endRow(x, k, mvp) {
 }
 function fillEnd() {
   if (MATCH.mode === 'ffa') return fillEndFfa();
+  if (MATCH.mode === 'zombie') return survEndBoard(); // (09ib-survie-bilan.js)
   const me = PL.ent, all = [0, 1].flatMap(boardList).sort(boardCmp), mvp = all[0], rank = all.indexOf(me) + 1;
   [me.team, 1 - me.team].forEach((t, i) => {
     const mine = t === me.team, win = MATCH.winner === t, L = boardList(t);
@@ -488,11 +523,13 @@ function endXpHtml(o) {
       <div class="ex-bar" style="--x0:${x0.toFixed(3)};--x1:${x1.toFixed(3)}"><i></i></div>
       <p class="ex-sub"><span>${o.need ? _t('{0} / {1} XP avant le niveau {2}', fmtNum(o.into), fmtNum(o.need), o.level + 1) : _t('Niveau maximal')}</span>${notes}</p></div>`;
 }
+/* En ligne seulement : le salon attend (09la-parcours.js, endStay). En solo, personne n'attend : l'écran reste jusqu'au choix du joueur */
 function updateEnd(dt) {
+  if (!MATCH.online) return;
   END.t -= dt;
   const n = Math.max(0, Math.ceil(END.t));
-  if (n !== END.shown) { END.shown = n; $('endTimer').textContent = `${_t('{0} dans {1} s', MATCH.online ? _t('Retour au salon') : _t('Retour au menu'), n)}`; }
-  if (END.t <= 0) toMenu(MATCH.online ? undefined : 'solo');
+  if (n !== END.shown) { END.shown = n; $('endTimer').textContent = `${_t('{0} dans {1} s', _t('Retour au salon'), n)}`; }
+  if (END.t <= 0) toMenu();
 }
 
 /* ---------- Déroulement du match ---------- */
@@ -505,19 +542,21 @@ function startMatch(opt = {}) {
   MATCH.online = !!opt.online; if (MATCH.online) hostBgInit(); // hôte en arrière-plan : la partie continue (hostBgTick)
   const want = MATCH.online ? NET.cfg.mode : Settings.mode, mode = !MODES[want] || !CURMAP.def || !modeMapOk(want, CURMAP.id) ? (CURMAP.def && CURMAP.def.zombie ? 'zombie' : 'tdm') : want; // en ligne, le mode est celui du salon ; une carte de survie n'a que la survie
   MATCH.limit = MATCH.online ? NET.cfg.limit : Settings[MODES[mode].key];
+  pingClear(); ordreClear();
   SMOKES.length = 0; PL.flashT = 0; MATCH.score = [0, 0]; MATCH.time = 0; MATCH.timeLeft = (MATCH.online ? NET.cfg.time : Settings.minutes) * 60; MATCH.uav = [0, 0]; MATCH.uavPing = [null, null]; MATCH.sat = [0, 0]; MATCH.iem = [0, 0]; MATCH.events = []; MATCH.winner = -1;
   for (const n of NADES) scene.remove(n.mesh); NADES.length = 0; clearThrowKnives(); soundEvents.length = 0; clearAircraft(); clearDrops(); clearRockets(); clearUnits();
   FX.holes.clear(); FX.splats.clear(); FX.scorch.clear(); propsReset(); dmgReset(); grappleReset();
   // (zKills : morts abattus en survie, 09ib-survie-score.js)
   for (const e of entities) { e.kills = e.deaths = e.score = e.assists = e.streak = e.comboN = e.zKills = 0; e.comboT = -99; e.alive = false; e.lastShotT = -9; }
   MATCH.state = 'playing'; kcReset(); MATCH.finalPending = null; MATCH.lastKill = null; MATCH.fin = null; MATCH.finSoon = false; finClear(); MATCH.startAt = MATCH.time;
+  PL.ent.team = MATCH.online ? NET.team : 0; // (avant modeStart : après une partie en ligne jouée côté Bravo, la survie en solo prenait pour compagnons des bots de l'autre camp, qui tiraient sur le joueur)
   modeStart(mode);
   // armes des bots selon le type de la carte (07-bots.js) : la première partie après le chargement garde le tirage fait pendant la compilation
   // (mapCompile) ; les suivantes tirent à nouveau, et ce qui manque se construit ici, au déploiement, pas à la première apparition
-  if (BOT_ARM.map !== MAPL.id) { botArmForMap(); botArmPrebuild(); }
+  if (BOT_ARM.map !== MAPL.id || BOT_ARM.ffa !== botArmFfa()) { botArmForMap(); botArmPrebuild(); }
   BOT_ARM.map = null;
-  if (MATCH.online) { PL.ent.team = NET.team; for (const e of entities) if (!e.isPlayer && !e.isRemote) { e.netBot = false; e.alive = false; e.respawnT = Infinity; e.model.root.visible = false; e.model.rag = null; } }
-  else { PL.ent.team = 0; for (const e of entities) if (!e.isPlayer && !e.off) spawnEntity(e); }
+  if (MATCH.online) { for (const e of entities) if (!e.isPlayer && !e.isRemote) { e.netBot = false; e.alive = false; e.respawnT = Infinity; e.model.root.visible = false; e.model.rag = null; } }
+  else for (const e of entities) if (!e.isPlayer && !e.off) spawnEntity(e);
   spawnEntity(PL.ent);
   soldierLookAll(); // alliés en clair, ennemis en sombre, d'après l'équipe du joueur (en ligne, il peut jouer Bravo)
   // mon camp (classe a : à gauche du chrono, en vert) et l'adverse (b : à droite, en rouge) ; en ligne, on peut jouer Bravo. En match à mort, la première
@@ -530,13 +569,14 @@ function startMatch(opt = {}) {
   FinalShader.uniforms.uDamage.value = 0; FinalShader.uniforms.uDesat.value = 0; FinalShader.uniforms.uHurt.value = 0;
   giveLoadout(); updateStreakHud(); hideDeathScreen();
   VM.root.visible = true; VM.holder.visible = true;
-  uiHide(); $('end').classList.remove('show'); $('pause').classList.remove('show'); $('hud').classList.remove('hidden');
+  uiHide(); $('end').classList.remove('show'); $('pause').classList.remove('show'); $('hud').classList.remove('hidden', 'held');
   HUD.lastAmmo = '';
   // le passage en plein écran (demandé au clic de déploiement) fait refuser une capture demandée pendant la transition : on l'attend
   if (LOCK.fsPending) { const fs = LOCK.fsPending; LOCK.fsPending = null; LOCK.quiet = true; fs.then(() => setTimeout(() => { if (MATCH.state === 'playing') requestLock(); }, 80)); }
   else requestLock();
   hudText($('scLim'), MATCH.mode === 'dom' ? _t('Premier à {0} points', MATCH.limit) : _t('Premier à {0}', MATCH.limit));
-  PL.hsKills = 0; arsSessionReset(); acctMatchStart(); // jeton de partie du compte (09j-compte.js)
+  PL.hsKills = 0; arsSessionReset(); PARC.paid = false; acctMatchStart(); // jeton de partie du compte (09j-compte.js) ; la partie n'est pas encore payée (matchPay)
+  sfxBootGame(); setTimeout(packNotice, 3500); // sons restés manquants : redemandés ; et le joueur est prévenu de ce qui manque (01-core.js)
   skinTrim(); // tenues de défi que personne ne porte : libérées (09u-tenues.js)
   pfrStart(); // enregistreur de performances, avec « Afficher les performances » (09zo-perfs.js)
   cdStart(); // « La partie commence dans 10 » : personne ne bouge avant le départ (09y-decompte.js)
@@ -549,36 +589,41 @@ function endMatch() {
   const me = PL.ent, o = MATCH.fin ? MATCH.fin.out : matchOutcome(); // figé par l'annonce : les deux disent la même chose
   // (survie : un seul camp, celui des survivants)
   $('end').classList.toggle('one', MATCH.mode === 'ffa' || MATCH.mode === 'zombie');
-  MATCH.winner = o.winner;
+  MATCH.winner = o.winner; MATCH.uav = [0, 0]; PARC.endT = performance.now() + 15000; // (l'avion de reconnaissance s'en va ; image figée ensuite : endStill, 09la-parcours.js)
+  if (!MATCH.online) { clearAircraft(); clearRockets(); } // (en solo : figés avec l'image, ils gardaient leur bruit tant que les résultats restaient ouverts)
   $('endKick').textContent = finKicker(); // ce qui a fini la partie : limite atteinte ou temps écoulé
-  $('endTitle').textContent = FIN_TEXT[o.result];
-  $('endTitle').className = FIN_CLS[o.result]; $('end').dataset.res = o.result;
+  $('endTitle').textContent = o.word || FIN_TEXT[o.result]; // (la survie a parfois ses propres mots : survOutcome)
+  $('endTitle').className = FIN_CLS[o.look || o.result] + (o.word ? ' long' : ''); $('end').dataset.res = o.look || o.result;
   $('endScore').textContent = o.sub;
   $('endMeta').textContent = [mapById(MATCH.online ? NET.cfg.map : Settings.map).name, modeDef().name, MATCH.online ? _t('Match en ligne') : _t('Solo')].join(' · ');
   const acc = PL.shots ? Math.round((PL.hits / PL.shots) * 100) : 0;
   const ratio = me.deaths ? (me.kills / me.deaths).toFixed(2) : me.kills.toFixed(2);
-  const R = fillEnd(); defisMatchEnd(o.result, R.rank); arsEndFill(); // défis : rang en match à mort, carte terminée (06s-defis.js)
-  END.t = END_SECONDS; END.shown = -1; $('end').style.setProperty('--es', END_SECONDS + 's'); updateEnd(0); // (minuteur écrit tout de suite ; sa barre est en CSS)
+  const R = fillEnd(); if (!o.stop) defisMatchEnd(o.result, R.rank); arsEndFill(); // défis : rang en match à mort, carte terminée (06s-defis.js)
+  END.t = END_SECONDS; END.shown = -1; PARC.endMax = 45; $('end').style.setProperty('--es', END_SECONDS + 's'); updateEnd(0); // (minuteur écrit tout de suite ; sa barre est en CSS)
   // statistiques personnelles : une tuile par chiffre, le classement en tête
   const st = (v, l, c) => `<div class="st${c ? ' ' + c : ''}"><span>${l}</span><b>${v}</b></div>`;
+  $('endStats').classList.remove('n8');
   $('endStats').innerHTML = st(`${ordinal(R.rank)}<small>/${R.total}</small>`, _t('Classement'), 'hi') + st(me.score, _t('Score')) + st(me.kills, _t('Éliminations')) + st(me.deaths, _t('Morts'))
     + st(ratio, _t('Ratio')) + st(`${acc}<small>%</small>`, _t('Précision')) + st(PL.bestStreak, _t('Meilleure série'));
   if (MATCH.mode === 'zombie') survEndFill(); // (survie : vagues, morts abattus, relevés, planches)
   $('end').classList.add('show'); $('pause').classList.remove('show'); $('hud').classList.add('hidden'); showScoreboard(false); hideDeathScreen();
-  $('againBtn').textContent = MATCH.online ? _t('Retour au salon') : _t('Rejouer');
-  $('menuBtn').classList.toggle('hidden', !!MATCH.online);
+  endButtons(); // (09la-parcours.js)
   if (document.pointerLockElement) document.exitPointerLock();
   for (const k in KEYS) KEYS[k] = false; PL.held = false; PL.adsWant = false;
   if (MATCH.online) netMatchEnded();
-  arsLocalXp(o.result); // sans compte : XP gardée dans le navigateur (06r-arsenal.js)
-  acctMatchEnd(o.result, true); // XP et statistiques du compte
+  matchPay(o.stop ? 'quit' : o.result); // record de survie ; sans compte, XP gardée dans le navigateur (09la-parcours.js)
+  acctMatchEnd(o.stop ? 'quit' : o.result, true); // XP et statistiques du compte
 }
 /* Retour aux menus : l'écran demandé, sinon le salon si on y est encore, sinon le menu principal */
 function toMenu(screen) {
+  if (matchLive()) { // quittée en cours de route : ce qu'elle valait est gardé (09la-parcours.js) ; déjà décidée (annonce, killcam finale), elle est jouée, défis compris
+    const F = MATCH.fin, done = F && !F.out.stop; if (done) defisMatchEnd(F.out.result, F.rank);
+    matchPay(done ? F.out.result : 'quit');
+  }
   pfrStop(); acctMatchAbandon(); netLeaveMatch(); modeEnd(); arsShowClear();
   if (KC.active) { KC.active = false; $('killcam').classList.remove('show'); KC.body.root.visible = false; }
   kcReset(); MATCH.fin = null; finClear(); cdClear();
-  MATCH.state = 'menu'; showLockPrompt(false); setAmbience(false); musicRestart();
+  MATCH.state = 'menu'; showLockPrompt(false); setAmbience(false); musicRestart(); arsRelire(); // (une classe retouchée dans un autre onglet pendant la partie : 06r-arsenal.js)
   if (document.fullscreenElement && Settings.fsGame && document.exitFullscreen) document.exitFullscreen().catch(() => {}); // les menus gardent Échap (retour) et la sortie du plein écran
   for (const e of entities) { e.alive = false; if (e.model) e.model.root.visible = false; }
   for (const n of NADES) scene.remove(n.mesh); NADES.length = 0; clearThrowKnives(); clearAircraft(); clearRockets(); clearUnits();
@@ -592,15 +637,17 @@ function toMenu(screen) {
 function pauseGame() {
   if (MATCH.state !== 'playing') return;
   MATCH.state = 'paused'; LOCK.escArmed = false; LOCK.quiet = false; $('pause').classList.add('show'); showLockPrompt(false);
-  // la partie continue derrière le menu (en ligne comme en solo) : les bots jouent, le temps s'écoule
-  $('quitBtn').firstElementChild.textContent = !MATCH.online ? _t('Quitter le match') : NET.role === 'host' ? _t('Terminer la partie') : _t('Retour au salon');
-  chatClose(); laneSuspend(); // une annonce du couloir reprendra à la reprise (09s-rankup.js)
+  // en ligne la partie continue derrière le menu ; en solo elle s'arrête (matchTick) et se tait (09la-parcours.js)
+  if (!MATCH.online) { pauseHold(true); pauseStir(); }
+  PARC.ask = false; quitDraw();
+  pingCancel(); chatClose(); laneSuspend(); // une annonce du couloir reprendra à la reprise (09s-rankup.js)
   for (const k in KEYS) KEYS[k] = false; PL.held = false; PL.adsWant = false;
+  releaseNade(); PL.knifeBtn = null; // la main est lâchée aussi : la grenade dégoupillée part (à la reprise, en solo) au lieu d'éclater dans la main
   pmOpen();
 }
 function resumeGame() {
   if (MATCH.state !== 'paused') return;
-  MATCH.state = 'playing'; $('pause').classList.remove('show');
+  MATCH.state = 'playing'; $('pause').classList.remove('show'); quitReset(); audioWake(); if (!MATCH.online) pauseHold(false);
   LOCK.resumeT = performance.now(); LOCK.quiet = true; // reprise : pas d'invite, la première touche ou le premier clic redonne la souris
   requestLock(); lanePump(); trackpadNote(); // la détection a basculé souris ou pavé pendant la pause (09qe-pavetactile.js)
   // arme équipée pendant la pause : elle sort maintenant, devant le joueur (voir giveLoadout)
@@ -637,7 +684,7 @@ function closeKeyBlock(e) {
 }
 addEventListener('keydown', closeKeyBlock, true);
 addEventListener('beforeunload', (e) => {
-  if (PAGE_LEAVE.ok || !(MATCH.state === 'playing' || MATCH.state === 'paused')) return;
+  if (PAGE_LEAVE.ok || !['playing', 'paused', 'finish', 'killcam'].includes(MATCH.state)) return;
   e.preventDefault(); e.returnValue = ''; // (returnValue : Chrome et Safari plus anciens)
 });
 /* Capture de la souris. Le navigateur ne l'accorde qu'en réponse à un geste de l'utilisateur :
@@ -690,6 +737,7 @@ function lockFailed() {
 }
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement === canvas) { LOCK.pending = false; LOCK.fails = 0; LOCK.quiet = false; LOCK.scriptExit = false; showLockPrompt(false); PL.noFireT = Math.max(PL.noFireT, performance.now() + 300); return; }
+  if (MATCH.state === 'killcam' && !MATCH.online && !LOCK.fallback) PARC.away = PARC.away || true; // Échap pendant la relecture d'une mort (endKillcam)
   if (MATCH.state !== 'playing' || LOCK.fallback) return;
   // capture perdue à l'instant d'une reprise : le navigateur a défait la capture demandée, ce n'est pas un Échap du joueur
   if (performance.now() - LOCK.resumeT < 500) return;
@@ -723,6 +771,7 @@ function buildMenu() { menuInit(); } // écrans, options, classes : voir 09e-men
 function renderFrame(dt) {
   scene.updateMatrixWorld(); vmScene.updateMatrixWorld();
   scene.matrixWorldAutoUpdate = false; vmScene.matrixWorldAutoUpdate = false;
+  FinalShader.uniforms.uBright.value = brightOf(); // (Options, Vidéo ; agit aussitôt, au menu comme en pause)
   try { composer.render(dt); } finally { scene.matrixWorldAutoUpdate = true; vmScene.matrixWorldAutoUpdate = true; }
 }
 /* Mise à jour des bots. À cadence haute (HF.k > 1, voir 01-core.js), chaque bot n'est mis à jour qu'une image sur k, en alternance (le coût est réparti
@@ -734,29 +783,34 @@ function botsTick(dt, t) {
     const e = entities[i]; if (e.isPlayer) continue;
     e.hfDt = (e.hfDt || 0) + dt; // (les joueurs distants, créés ailleurs, n'ont pas le champ)
     if (k > 1 && (frameN + i) % k !== 0) continue;
-    const d = e.hfDt; e.hfDt = 0; if (e.isZombie) zombieTick(e, d, t); else updateBot(e, d, t);
+    const d = e.hfDt; e.hfDt = 0;
+    // (un soldat en faute n'arrête ni les autres ni l'image : botFail, 09la-parcours.js)
+    try { if (e.isZombie) zombieTick(e, d, t); else updateBot(e, d, t); if (e.failN) e.failN = 0; } catch (err) { botFail(e, err); }
   }
 }
 /* Une image de partie (en jeu, en pause en ligne, annonce du résultat) : le temps, les règles, le joueur, les bots, les projectiles, le réseau ;
-   renvoie le pas de temps (ralenti pendant l'annonce du résultat). bg : simulation seule, onglet de l'hôte en arrière-plan (hostBgTick) ;
+   renvoie le pas de temps (ralenti pendant l'annonce du résultat ; 0 en pause solo, où tout s'arrête). Chaque morceau passe par safe
+   (09la-parcours.js) : une erreur dans l'un n'arrête pas les autres. bg : simulation seule, onglet de l'hôte en arrière-plan (hostBgTick) ;
    ni carte tactique, ni HUD, ni enregistrement de la killcam */
 function matchTick(dt, bg) {
+  if (soloPaused()) return 0;
   const fin = MATCH.state === 'finish';
   if (fin) dt *= finTick(); // annonce du résultat : le jeu continue derrière, en ralenti (09l-fin.js)
-  cdTick(); const hold = playHold(); // décompte du départ, migration de l'hôte : le chrono ne tourne pas, ni les points ni le score (09y-decompte.js)
+  safe('decompte', cdTick); const hold = playHold(); // décompte du départ, migration de l'hôte : le chrono ne tourne pas, ni les points ni le score (09y-decompte.js)
   MATCH.time += dt; if (!fin && !hold) MATCH.timeLeft -= dt;
   const t = MATCH.time;
-  for (let i = MATCH.events.length - 1; i >= 0; i--) if (MATCH.events[i].t <= t) { const ev = MATCH.events[i]; MATCH.events.splice(i, 1); ev.fn(); }
-  uavTick(dt);
-  if (!fin && !hold) modeUpdate(dt);
-  pfrLap(3); updatePlayer(dt, t); pfrLap(0); // pfrLap : étapes de l'enregistreur de performances (09zo-perfs.js)
+  for (let i = MATCH.events.length - 1; i >= 0; i--) if (MATCH.events[i].t <= t) { const ev = MATCH.events[i]; MATCH.events.splice(i, 1); safe('evenement', ev.fn); }
+  safe('uav', uavTick, dt);
+  if (PING.btn) safe('designation', pingTick, performance.now()); if (!bg) safe('designation', pingHintTick, dt); // (6.5.0) désignation, anneau des ordres (09mb-pings.js)
+  if (!fin && !hold) safe('mode', modeUpdate, dt);
+  pfrLap(3); safe('joueur', updatePlayer, dt, t); pfrLap(0); // pfrLap : étapes de l'enregistreur de performances (09zo-perfs.js)
   botsTick(dt, t); pfrLap(1);
-  updateNades(dt); updateThrowKnives(dt); updateSmokes(dt); updateDrops(dt); updateProps(dt); pfrLap(2);
-  updateKillstreak(dt); updateAircraft(dt); dmgTick(dt); updateRockets(dt); updateUnits(dt);
-  if (!bg) { drawTacMap(); if (ESSAI || ESSAI_MECHA) essaiTick(dt); updateHud(dt); }
+  safe('grenades', updateNades, dt); safe('couteaux', updateThrowKnives, dt); safe('fumees', updateSmokes, dt); safe('armes au sol', updateDrops, dt); safe('objets', updateProps, dt); pfrLap(2);
+  safe('series', updateKillstreak, dt); safe('aviation', updateAircraft, dt); safe('decor', dmgTick, dt); safe('roquettes', updateRockets, dt); safe('machines', updateUnits, dt);
+  if (!bg) { safe('carte de frappe', drawTacMap); if (ESSAI || ESSAI_MECHA) essaiTick(dt); safe('HUD', updateHud, dt); }
   if (!fin && MATCH.timeLeft <= 0) matchFinish();
-  if (!bg && !(KC.active && KC.live)) kcRecord(); // relecture en ligne : tampon figé
-  netUpdate(dt);
+  if (!bg && !(KC.active && KC.live)) safe('relecture', kcRecord); // relecture en ligne : tampon figé
+  safe('reseau', netUpdate, dt);
   return dt;
 }
 /* Hôte d'une partie en ligne dont l'onglet passe en arrière-plan (autre onglet, autre fenêtre, écran éteint) : le navigateur n'appelle plus
@@ -797,6 +851,7 @@ function frame(now) {
   // menus : scène 3D non rendue, sauf au choix de la classe (vue aérienne de la carte) ; le fond animé (09w-fond.js) remplace l'image CSS (#menuBg) une fois prêt
   musicTick(dt); sfxTick(dt);
   CAMO_U.uCamoT.value = now / 1000; CAMO_U.uHoloFx.value = RQ.q.lean ? 0 : 1; // le Holo dérive aussi dans la vitrine de l'atelier ; ses paillettes, pas en qualité Basse (06q-camos.js)
+  if ((soloPaused() || endStill(now)) && !pauseDraws(now)) return; // rien ne bouge derrière la pause du solo, ni longtemps derrière ses résultats : l'image reste (09la-parcours.js)
   const aerial = MATCH.state === 'menu' && UI.screen === 'deploy';
   if (MATCH.state === 'menu' && !aerial) { menuBgShow(true); if (UI.screen === 'arsenal' && ARSUI.tab !== 'k') vwTick(dt); else if (UI.screen === 'skins') skinTick(); const drew = mbgDraw(dt); if (UI.screen === 'skins') skinLive(drew, dt); return; } // l'atelier de classe dessine l'arme dans son cadre (09o-vitrine.js), puis le fond animé (09w-fond.js), et par-dessus, l'écran Tenues son soldat animé (09u-tenues.js)
   menuBgShow(false);
@@ -818,9 +873,10 @@ function frame(now) {
     U.uDamage.value = Math.max(0, U.uDamage.value - dt * 0.9);
     const hurt = PL.ent.alive ? clamp(1 - PL.ent.health / 100, 0, 1) : 0.85;
     U.uHurt.value = damp(U.uHurt.value, hurt, hurt > U.uHurt.value ? 14 : 2.2, dt);
-    U.uDesat.value = damp(U.uDesat.value, fin ? (MATCH.fin.out.result === 'loss' ? 0.55 : MATCH.fin.out.result === 'win' ? 0.12 : 0.3) : PL.ent.alive ? 0 : 0.85, 3, dt);
+    const look = fin && (MATCH.fin.out.look || MATCH.fin.out.result);
+    U.uDesat.value = damp(U.uDesat.value, fin ? (look === 'loss' ? 0.55 : look === 'win' ? 0.12 : 0.3) : PL.ent.alive ? 0 : 0.85, 3, dt);
     if (KC.active && KC.live) { updateKillcam(dt); U.uDesat.value = damp(U.uDesat.value, 0.35, 3, dt); U.uHurt.value = damp(U.uHurt.value, 0, 3, dt); U.uDamage.value = 0; } // killcam de mort en ligne : la partie continue derrière
-    if (fin && MATCH.fin.t >= FIN_LEN) finDone(); // la suite (killcam finale ou résultats) change l'état : en toute fin d'image
+    if (fin && MATCH.fin.t >= FIN_LEN) safe('fin', finDone); // la suite (killcam finale ou résultats) change l'état : en toute fin d'image
   } else if (MATCH.state === 'killcam') {
     netUpdate(dt);
     updateKillcam(dt);
@@ -833,16 +889,17 @@ function frame(now) {
     const r = (CURMAP.def ? CURMAP.def.cam : 46) * 0.65; camera.position.set(Math.sin(a) * r, 22, Math.cos(a) * r); camera.lookAt(0, 2, 0);
     VM.root.visible = false; U.uDesat.value = damp(U.uDesat.value, 0.3, 2, dt); U.uHurt.value = damp(U.uHurt.value, 0, 3, dt); PL.ent.model.root.visible = false;
   }
-  U.uFlash.value = Math.max(0, U.uFlash.value - dt * 1.4);
-  flashTick(dt); smokeView(); // aveuglé par une flash, dans un nuage de fumée (07-bots.js)
+  U.uFlash.value = Math.max(0, U.uFlash.value - dt * 1.4); U.uSoftFlash.value = Settings.softFlash ? 1 : 0;
+  safe('eblouissement', flashTick, dt); safe('fumees', smokeView); // aveuglé par une flash, dans un nuage de fumée (07-bots.js)
   U.uTime.value = now / 1000; CLOTH_U.uClT.value = now / 1000; WIND_U.uWnT.value = now / 1000; // tissus et flore au vent (02mc-tissus.js, 02md-vent.js)
-  skyMat.uniforms.uTime.value = now / 1000; mapUpdate(now / 1000, dt); updatePostFx();
+  skyMat.uniforms.uTime.value = now / 1000; safe('carte', mapUpdate, now / 1000, dt); updatePostFx();
   sky.position.copy(camera.position);
-  updateFx(dt); updateFlashLights(dt);
-  updateListener();
-  allyMarksUpdate(); // marqueurs d'alliés (09m-marqueurs.js) : la caméra est définitive
-  grappleDraw(); // câbles de grappin (08k-grappin.js)
-  updateSoldierLods(); clothUpdate(dt); updateMapDetail(); grassUpdate(now / 1000); // clothUpdate : tissus des soldats (06gb-tissu.js), après le choix des modèles détaillés
+  safe('effets', updateFx, dt); safe('eclairs', updateFlashLights, dt);
+  safe('ecoute', updateListener);
+  safe('marqueurs', allyMarksUpdate); // marqueurs d'alliés (09m-marqueurs.js) : la caméra est définitive
+  safe('marques', pingMarksUpdate, dt); // (6.5.0) marques de l'équipe (09mb-pings.js)
+  safe('grappin', grappleDraw); // câbles de grappin (08k-grappin.js)
+  safe('modeles', updateSoldierLods); safe('tissus', clothUpdate, dt); safe('details', updateMapDetail); safe('herbe', grassUpdate, now / 1000); // clothUpdate : tissus des soldats (06gb-tissu.js), après le choix des modèles détaillés
   pfrLap(4); updateShadows(); pfrLap(5);
   if (GPUT) GPUT.begin();
   renderFrame(dt); pfrLap(6);

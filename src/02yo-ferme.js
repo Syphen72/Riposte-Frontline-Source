@@ -299,7 +299,7 @@ function fermeYard() {
   for (let i = 0; i < 3; i++) DECOR.place(PF.hayBale(), 3.6 + i * 0.95, 0, -8.6, 0.05 * i);
   DECOR.place(PF.hayBale(), 4.55, 0.45, -8.6, 0.1);
   DECOR.place(PF.plankStack(2.6, 1.0, 0.7), -12.2, 0, -10.6, Math.PI / 2);
-  DECOR.place(PF.woodpile(2.4, 1.2, 0.5), -4.3, 0, -4.78, 0); // contre le mur nord de la maison
+  DECOR.place(PF.woodpile(2.4, 1.2, 0.5), -4.3, 0, -4.78, Math.PI); // contre le mur nord de la maison, le bois de bout vers la cour (il regardait le mur)
   DECOR.place(PF.fdBrouette(), 6.6, 0, -6.9, 0.9);
   DECOR.place(PF.frmCoop(), -9.4, 0, 7.4, 0);
   // silo et goulotte, éolienne et abreuvoir, citerne de fioul sur ses pieds
@@ -354,13 +354,17 @@ function fermeFields() {
 /* ---------- Lisière des bois et arrière-plan : plusieurs rangs décalés (le premier arrête, les autres sont hors des bornes), des arbres morts,
    du sous-bois entre les troncs, des souches, des troncs couchés, des rochers ; rien sur les bâtiments, le chemin ni la sortie des morts ---------- */
 function fermeWoods() {
-  const M = DECOR, R = rngOf(9001), kinds = ['oak', 'linden', 'oak', 'linden', 'oak', 'linden', 'oak', 'linden', 'oak', 'linden', 'maple'], T1 = [];
+  const M = DECOR, R = rngOf(9001), kinds = ['oak', 'linden', 'oak', 'linden', 'oak', 'linden', 'oak', 'linden', 'oak', 'linden', 'maple'], T1 = [], T2 = [];
+  // les rangs suivent des ellipses, la zone où l'on marche est un rectangle : dans ses angles, les arbres des autres rangs sont eux aussi pleins et
+  // de près (28 se traversaient) ; aucun là où naissent les morts (fermeClear)
   const tree = (x, z, o = {}) => {
     if (!o.far && !fermeClear(x, z)) return;
-    if (o.col) T1.push([x, z]);
-    if (R() < (o.dead || 0)) { M.place(PF.frmDeadTree(Math.round(R.range(7, 11)), 1 + Math.floor(R() * 4)), x, 0, z, R() * TAU, o.col ? undefined : { nocol: true }); return; }
+    const inb = Math.abs(x) < 32.5 && Math.abs(z) < 34.5, col = o.col || inb, far = o.far && !inb, put = !(o.far && inb) || fermeClear(x, z);
+    if (o.col) T1.push([x, z]); else if (inb && put) T2.push([x, z]);
+    const place = (pf, ry, po) => { if (put) M.place(pf, x, 0, z, ry, po); }; // (tirages faits même sans arbre : le reste de la forêt ne bouge pas)
+    if (R() < (o.dead || 0)) { place(PF.frmDeadTree(Math.round(R.range(7, 11)), 1 + Math.floor(R() * 4)), R() * TAU, col ? undefined : { nocol: true }); return; }
     const kd = kinds[Math.floor(R() * kinds.length)], hh = Math.round(R.range(o.h0 || 8, o.h1 || 12) * 2) / 2; // (même ordre de tirage qu'avant)
-    M.place(PF.tree(kd, hh, Math.round(R.range(2.8, 4) * 5) / 5, 1 + Math.floor(R() * 5), o.far ? { lod: 1, shape: 'spread', th: Math.round(hh * 0.4) / 2 } : {}), x, 0, z, R() * TAU, o.col ? undefined : o.far ? { nocol: true, tint: { bark: [0.42, 0.4, 0.38] } } : { nocol: true });
+    place(PF.tree(kd, hh, Math.round(R.range(2.8, 4) * 5) / 5, 1 + Math.floor(R() * 5), far ? { lod: 1, shape: 'spread', th: Math.round(hh * 0.4) / 2 } : {}), R() * TAU, col ? undefined : far ? { nocol: true, tint: { bark: [0.42, 0.4, 0.38] } } : { nocol: true });
   };
   // premier rang (collisions) : pas et rayon irréguliers
   for (let a = R() * 0.05; a < TAU; a += R.range(0.065, 0.12)) { const j = R.range(-1.6, 1.6); tree(Math.cos(a) * (31 + j), Math.sin(a) * (33.4 + j), { col: true, dead: 0.12 }); }
@@ -383,10 +387,12 @@ function fermeWoods() {
     const a = R() * TAU, k = R.range(0.92, 1.25), x = Math.cos(a) * 31 * k, z = Math.sin(a) * 33.4 * k, inb = Math.abs(x) < 31.5 && Math.abs(z) < 33.5;
     if (!fermeClear(x, z, 1.2)) continue;
     const p = R(), o = inb ? undefined : { nocol: true }, L = p >= 0.4 && p < 0.7 ? Math.round(R.range(2.5, 5) * 2) / 2 : 0, ra = a + Math.PI / 2 + R.range(-0.5, 0.5);
-    if ([-0.5, 0, 0.5].some((u) => T1.some(([tx, tz]) => hyp(x + Math.cos(ra) * L * u - tx, z - Math.sin(ra) * L * u - tz) < 1.3))) continue;
-    if (p < 0.4) M.place(PF.frmStump(1 + Math.floor(R() * 6)), x, 0, z, R() * TAU, o);
-    else if (p < 0.7) M.place(PF.frmLog(L, Math.round(R.range(0.22, 0.4) * 20) / 20, 1 + Math.floor(R() * 4)), x, 0, z, ra, o);
-    else M.place(PF.stone(1 + Math.floor(R() * 6)), x, 0, z, R() * TAU, o);
+    const hit = (T) => [-0.5, 0, 0.5].some((u) => T.some(([tx, tz]) => hyp(x + Math.cos(ra) * L * u - tx, z - Math.sin(ra) * L * u - tz) < 1.3));
+    if (hit(T1)) continue;
+    const put = !hit(T2), place = (pf, ry) => { if (put) M.place(pf, x, 0, z, ry, o); }; // (tirages faits même sans l'objet)
+    if (p < 0.4) place(PF.frmStump(1 + Math.floor(R() * 6)), R() * TAU);
+    else if (p < 0.7) place(PF.frmLog(L, Math.round(R.range(0.22, 0.4) * 20) / 20, 1 + Math.floor(R() * 4)), ra);
+    else place(PF.stone(1 + Math.floor(R() * 6)), R() * TAU);
   }
 }
 
@@ -506,6 +512,7 @@ const ATMO_FERME = Object.assign({}, ATMO_DEFAULT, {
   bounce: [0.5, 0.55, 0.7], dust: [0.3, 0.32, 0.38], motes: [0.45, 0.48, 0.6],
   grade: { lo: [0.86, 0.95, 1.16], hi: [1.02, 0.98, 0.9], exp: 1.35, sat: 0.72, con: 1.08, lift: 0.07 }, rays: [0.3, 0.34, 0.45],
   impact: [0.35, 0.33, 0.3], wind: [420, 0.06], winLit: 0.7,
+  body: [0.042, 0.052, 0.074], // contour des corps au clair de lune (skNightPatch, 06e-gear.js)
   bloom: [0.6, 0.6, 0.7], aoFloor: 0.22, raysThr: 9, raysCap: 1, satExp: 1.6, interior: [2.2, 0.35, 0.45],
 });
 
@@ -514,7 +521,7 @@ MAP_DEFS.ferme = {
   type: 'close', zombie: true, only: ['zombie'], night: true,
   bounds: { x0: -32, x1: 32, z0: -34, z1: 34 },
   textures: ['plaster', 'slate', 'asphalt', 'sand', 'stone', 'rooftiles', 'concrete', 'pavers', 'lawn', 'pathgravel', 'wood', 'paintwood', 'steel', 'timber', 'bark', 'dirt', 'canvas', 'crate', 'burlap', 'cardboard', 'ashlar', 'rollshutter'],
-  surfaces: ['hedge', 'ripple', 'parpaing'],
+  surfaces: ['hedge', 'ripple', 'parpaing', 'logend'], // logend : le bois de bout du bûcher (02i-hiver.js), ailleurs réservé aux cartes enneigées
   // nuit à la campagne (les sons de Val-Blanc : vent, corneilles, bois qui craque) : la charpente de la grange et l'éolienne grincent
   sound: { pack: 'amb_givre', bed: 0.24, spots: [
     { id: 'a_gust', every: [10, 24], gain: 0.38, dist: [4, 12], y: [3, 8] },
@@ -533,7 +540,7 @@ MAP_DEFS.ferme = {
       { id: 'z_frog', p: [FRM_PUMP[0] - 2.2, 0.4, FRM_PUMP[1] + 1.4], gain: 0.5, ref: 4, roll: 1.4, max: 60, grp: 'cri' },
     ] },
   kit: () => fdKit(),
-  materials: (M) => makeFdMaterials(M),
+  materials: (M) => { makeFdMaterials(M); M('logend', { tex: 'logend', macro: 0.15 }); },
   art: { cam: [16, 3.2, 26], look: [-2, 2.4, 0], fov: 55 },
   skyPhoto: { key: 'kloppenheim_02', rot: 0.3, gain: 0.16 }, // ciel étoilé et halo de lune (comme Val-Blanc)
   grass: {

@@ -221,8 +221,10 @@ function fdTemoin(s) {
     // pignon ouest : porte du cellier au rez (vers le garage), porte-fenêtre de la terrasse du garage à l'étage (seuil à 30 cm)
     outer('z', X0 + t / 2, a, b, [{ a0: ga, a1: gb, b0: 0, b1: 2.1, open: true }, { a0: ga, a1: gb, b0: F1 + 0.3, b1: F1 + 2.3, open: true }], true);
     outer('z', X1 - t / 2, a, b, [{ a0: la, a1: lb, b0: F1 + 1.0, b1: F1 + 1.9 }]); }
-  // porte d'entrée de PVC ouverte vers l'intérieur (gonds à l'est), la poignée et sa serrure
-  M.save().move(4.05, 0, Z(10.27)).rotY(s * 1.4).color(FDP.pvc).local(1); M.cls = 1;
+  // porte d'entrée de PVC ouverte vers l'intérieur (gonds à l'est), la poignée et sa serrure ; rabattue vers le mur : à angle droit, le bout du vantail
+  // bouche le seul nœud du réseau entre l'entrée et le séjour (plus d'étage pour les bots), ou les accroche en chemin vers l'escalier
+  M.save().move(4.05, 0, Z(10.27)).rotY(s * 2.7).color(FDP.pvc).local(1); M.cls = 1;
+  M.col(-1.15, 0, 0, 2.12, Math.min(0, s * 0.05), Math.max(0, s * 0.05), 'wood'); // le vantail ouvert arrête (on le traversait)
   M.boxB('paintwood', -1.15, 0, 0.02, 2.12, 0, s * 0.05); M.color([0.3, 0.33, 0.36]); M.boxB('glass', -0.85, -0.3, 1.3, 1.9, s * 0.05, s * 0.055);
   M.color([0.7, 0.7, 0.7]); M.boxB('steel', -1.08, -1.0, 1.0, 1.04, -s * 0.06, s * 0.11); M.restore();
   // cloison de l'escalier (rez et étage) et cloison des chambres (porte de 1,2 m)

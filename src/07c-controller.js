@@ -211,7 +211,9 @@ function ctlSwitch(ent, i, again) {
 function ctlWeapon(ent, dt, now) {
   const I = ent.input, A = ent.arms;
   let w = armsW(ent), d = w.def;
-  A.fireCd -= dt; A.bloom = Math.max(0, A.bloom - dt * 0.05);
+  // cadence : le dépassement du délai entre deux coups est gardé (une image d'avance au plus, donc jamais de rafale après une pause). Perdu à chaque coup, il
+  // arrondissait l'intervalle à l'image suivante : une M4 à 780 coups par minute en tirait 720 à 60 images par seconde et 600 à 30 (téléphone)
+  A.fireCd = Math.max(A.fireCd - dt, -dt); A.bloom = Math.max(0, A.bloom - dt * 0.05);
   if (A.boltT > 0) A.boltT -= dt;
   if (A.switching > 0) {
     const before = A.switching; A.switching -= dt;
@@ -239,7 +241,7 @@ function ctlWeapon(ent, dt, now) {
   const pressed = I.firePressed; I.firePressed = false;
   if ((I.fire || pressed) && canFire && A.fireCd <= 0) {
     if (w.mag > 0 && (d.auto ? I.fire : pressed)) return ctlShoot(ent, now);
-    if (w.mag <= 0 && pressed) { if (ent.isPlayer) sfxMech('empty'); if (w.reserve > 0) ctlStartReload(ent); }
+    if (w.mag <= 0 && pressed) { if (ent.isPlayer) sfxMech('empty'); if (w.reserve > 0) ctlStartReload(ent); else if (ent.isPlayer) drySwap(); }
   }
   return null;
 }
@@ -292,12 +294,12 @@ function ctlShoot(ent, now) {
   }
   ent.pitch = clamp(ent.pitch + kv, -1.5, 1.5); ent.yaw += kh;
   if (d.auto) A.bloom = Math.min(0.03, A.bloom + 0.003);
-  A.fireCd = 60 / d.rpm;
+  A.fireCd += 60 / d.rpm;
   if (d.pump && w.mag > 0) { A.boltT = 0.6; ctlAction(ent, 'pump', 0.55); } // pompe : le garde-main recule et revient avant le coup suivant
   if (d.bolt && w.mag > 0) { A.boltT = 1.05; MATCH.events.push({ t: now + 0.12, fn: () => { if (ent.alive && armsW(ent).def === d) ctlAction(ent, 'bolt', 0.93); } }); }
   if (w.mag === 0 && w.reserve > 0) A.autoReload = 0.3;
   soundEvents.push({ pos: ent.pos.clone(), team: ent.team, who: ent, t: now, loud: !!d.loud, quiet: !!d.silent }); if (soundEvents.length > 60) soundEvents.shift();
-  ent.lastShotT = now;
+  ent.lastShotT = now; ent.shotQuiet = !!d.silent; // (mini-carte adverse : shotSeen, 09-game.js)
   kcEvent('shot', { m: muzzle.clone(), d: f.clone(), kind: d.sound, sid: ent.kcI });
   if (ent.isPlayer) playerShotFx(d, ads, f, muzzle, kv, kh, hitAny);
   else { muzzleWorldFx(muzzle, f, d.silent, d.feel ? d.feel.flash : 1); if (!d.silent) flashLight(muzzle, 2.5, 7, 0.05); sfxGun(d.sound, muzzle, ent); ent.recoil = 0.05; }

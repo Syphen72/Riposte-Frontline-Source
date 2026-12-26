@@ -14,8 +14,10 @@
 const BUILD_ID = (document.querySelector('meta[name="cod-build"]') || {}).content || '';
 const UPD = { latest: '', pending: false, lastCheck: -1e9, busy: false, el: null, closed: false, playT: 0 };
 const updOn = () => /^https?:$/.test(location.protocol) && /^[0-9a-f]{12}$/.test(BUILD_ID);
-/* rechargement sans risque : ni en partie (y compris pause, killcam, tableau de fin), ni dans un salon en ligne */
-const updSafe = () => !['playing', 'paused', 'killcam', 'ended'].includes(MATCH.state) && !netInLobby() && !UI.flow && !ACCT.code && !ACCT.busy; // pas pendant un lancement, ni pendant que le code de secours est affiché (il ne vit qu'en mémoire) ou qu'une demande du compte est en route
+/* rechargement sans risque : ni en partie (y compris pause, annonce du résultat, killcam, tableau de fin), ni dans un salon en ligne. L'annonce
+   manquait jusqu'en 6.4.0 : une mise à jour y rechargeait la page, et la partie perdait ses résultats */
+const updInMatch = () => ['playing', 'paused', 'finish', 'killcam', 'ended'].includes(MATCH.state);
+const updSafe = () => !updInMatch() && !netInLobby() && !UI.flow && !ACCT.code && !ACCT.busy; // pas pendant un lancement, ni pendant que le code de secours est affiché (il ne vit qu'en mémoire) ou qu'une demande du compte est en route
 async function updCheck(force = false) {
   if (!updOn() || UPD.busy) return;
   const now = performance.now();
@@ -58,7 +60,7 @@ function updBanner() {
 function updMsgSet() {
   if (!UPD.el) return;
   const msg = updSafe() ? _t('Nouvelle version du jeu disponible.')
-    : netInLobby() && !['playing', 'paused', 'killcam', 'ended'].includes(MATCH.state) ? _t('Nouvelle version du jeu disponible. Elle se chargera en quittant le salon.') : _t('Nouvelle version du jeu disponible. Elle se chargera à la fin de la partie.');
+    : netInLobby() && !updInMatch() ? _t('Nouvelle version du jeu disponible. Elle se chargera en quittant le salon.') : _t('Nouvelle version du jeu disponible. Elle se chargera à la fin de la partie.');
   const m = UPD.el.querySelector('#updMsg'); if (m.textContent !== msg) m.textContent = msg;
   const play = MATCH.state === 'playing' || MATCH.state === 'killcam';
   if (!play) UPD.playT = 0; else if (!UPD.playT) UPD.playT = performance.now();

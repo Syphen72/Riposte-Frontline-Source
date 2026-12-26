@@ -157,7 +157,8 @@ function survRolesIn(s) {
   const mine = survRoleOf(PL.ent);
   if (SV.roleSeen !== mine && (SV.roleAt === undefined || Math.abs(MATCH.time - SV.roleAt) >= 2)) { SV.roleAt = MATCH.time; netEvent({ k: 'sq', a: 'role', o: SURV_ROLES.indexOf(mine) }); }
 }
-/* La liste de l'équipe (#svTeam) : soi d'abord, puis chacun ; sa vie, son nom, sa spécialité, à terre ou mort */
+/* La liste de l'équipe (#svTeam) : soi d'abord, puis chacun ; sa vie, son nom, sa spécialité, à terre ou mort. (6.5.0) Les compagnons ensuite, avec
+   ce que fait chacun (compagnonEtat, 09ib-survie-compagnons.js), au jaune de leur chevron quand c'est un ordre du joueur */
 function survTeamHtml() {
   let h = '';
   for (const e of survHumans()) {
@@ -165,6 +166,7 @@ function survTeamHtml() {
     const row = `<div class="${e.downed ? 'down' : ''}"><i><b style="width:${e.alive ? Math.round(clamp(e.health, 0, 100)) : 0}%"></b></i>${esc(e.name)}${r ? ' · ' + esc(r) : ''}${st}</div>`;
     h = e === PL.ent ? row + h : h + row;
   }
+  if (compagnonOn()) for (const e of entities) if (compagnonEst(e)) h += `<div class="${!e.alive ? 'dead' : e.ord ? 'ord' : ''}"><i><b style="width:${e.alive ? Math.round(clamp(e.health, 0, 100)) : 0}%"></b></i>${esc(e.name)}<span>${esc(compagnonEtat(e))}</span></div>`;
   return h;
 }
 

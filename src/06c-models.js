@@ -9,7 +9,7 @@ const RBG = new Map();
 function rgeo(w, h, d, r) {
   const k = `${w}|${h}|${d}|${r}`;
   // dimensions gardées pour la version allégée des armes vues de loin (lowPolyGeometry : boîte simple)
-  if (!RBG.has(k)) { const g = new THREE.RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4)); g.userData.box = [w, h, d]; RBG.set(k, g); }
+  if (!RBG.has(k)) { const g = new THREE.RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4)); g.userData.box = [w, h, d]; g.userData.r = r; RBG.set(k, g); }
   return RBG.get(k);
 }
 const rb = (p, mat, x, y, z, w, h, d, r = 0.004, rx = 0, ry = 0, rz = 0) => part(p, rgeo(w, h, d, r), mat, x, y, z, 1, 1, 1, rx, ry, rz);

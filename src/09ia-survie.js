@@ -54,7 +54,7 @@ function survRoleOf(e) {
 
 /* ---------- Début et fin ---------- */
 function survStart() {
-  Object.assign(SV, { on: true, phase: 'prep', wave: 0, t: 35, toSpawn: 0, spawnT: 0, limit: MATCH.limit || 0, diff: clamp(Settings.difficulty | 0, 0, 2), evT: rand(70, 110), power: false, truck: false, ext: 0, result: '', horde: null, blackT: 0, hudT: 0, pubT: 0, dirty: true, kills: 0, drop: null, dropId: 0, airDone: false, stuckN: 0, unstuck: 0, vaults: 0, shoves: 0, comp: null, brutes: 0 });
+  Object.assign(SV, { on: true, phase: 'prep', wave: 0, t: 35, toSpawn: 0, spawnT: 0, limit: MATCH.limit || 0, diff: clamp(Settings.difficulty | 0, 0, 2), evT: rand(70, 110), power: false, truck: false, ext: 0, result: '', horde: null, blackT: 0, hudT: 0, pubT: 0, dirty: true, kills: 0, drop: null, dropId: 0, airDone: false, stuckN: 0, unstuck: 0, vaults: 0, shoves: 0, comp: null, brutes: 0, endT: 0, most: 0 });
   if (MATCH.online) SV.diff = clamp((NET.cfg.diff === undefined ? Settings.difficulty : NET.cfg.diff) | 0, 0, 2);
   Object.assign(SURV_DOWN, { me: false, t: 0, self: 1, revT: 0, lastBy: null });
   for (const k in SVSTAT) SVSTAT[k] = 0;
@@ -97,25 +97,26 @@ function survTick(dt) {
   for (const e of NET.remotes.values()) if (e.team !== 0) { e.team = 0; soldierLookAll(); }
   // la tourelle et le chien des paliers : toujours parmi les séries de la classe (sinon on ne pourrait pas les appeler)
   if (!PL.ksSel.includes('sentry') || !PL.ksSel.includes('dog')) { PL.ksSel = ksFill(['sentry', 'dog'].concat(PL.ksSel)); updateStreakHud(); }
-  survActTick(dt); survDownTick(dt); zombieAmbience(dt); survLightsTick(dt); survAmmoTick(dt);
+  // (chacun sous garde, 09la-parcours.js : une erreur dans le maïs ou les boutiques n'arrête pas les vagues)
+  safe('actions', survActTick, dt); safe('a terre', survDownTick, dt); safe('ambiance', zombieAmbience, dt); safe('lampes', survLightsTick, dt); safe('munitions', survAmmoTick, dt);
   // le maïs de Holloway : bruit de la course, froissement des morts (09ib-survie-mais.js)
-  survMaisTick(dt);
+  safe('mais', survMaisTick, dt);
   // la nuit s'entend : pas des morts, menace dans le dos, bourdon, grillons (09ib-survie-son.js)
-  survSonTick(dt);
+  safe('son', survSonTick, dt);
   // les cartes de la nuit : la carte, son brouillard, ses dormeurs (09ib-survie-cartes.js)
-  survCardTick(dt);
+  safe('cartes', survCardTick, dt);
   // (6.4.0) l'élite : elle sort avant que la vague ne soit tenue, son feu, sa barre, sa clé (09ib-survie-elite.js)
-  eliteTick(dt);
+  safe('elite', eliteTick, dt);
   // les boutiques : livraisons, alarmes, effets achetés (09ib-survie-boutiques.js)
-  shopTick(dt);
+  safe('boutiques', shopTick, dt);
   if (survLocal()) {
     for (const z of ZOMBIES) if (z.zNet) z.zNet = null; // (hôte remplacé : on reprend les morts où ils sont)
-    survCrowdTick(); survDirector(dt);
+    survCrowdTick(); safe('vagues', survDirector, dt);
   }
-  if ((SV.hudT -= dt) <= 0) { SV.hudT = 0.12; survHud(); }
+  if ((SV.hudT -= dt) <= 0) { SV.hudT = 0.12; safe('HUD de survie', survHud); }
   FinalShader.uniforms.uDesat.value = Settings.survNoir ? 0.92 : 0;
   // l'appel de la vague et le dernier carré : décidés chez l'hôte, leurs effets ici (09ib-survie-retour.js)
-  survRetourTick(dt);
+  safe('retour', survRetourTick, dt);
 }
 /* Combien de morts visent chaque obstacle (les chemins évitent l'ouverture où d'autres se pressent déjà) */
 function survCrowdTick() {
@@ -138,8 +139,8 @@ function survDirector(dt) {
     SV.ext = near.length && near.length >= Math.min(2, survStanding().length) ? SV.ext + dt : Math.max(0, SV.ext - dt * 0.5);
     if (SV.ext >= 5) survOver('win');
   }
-  // fin : plus personne debout, et personne à terre qui se relèvera seul (l'adrénaline en attente)
-  const H = survHumans(), up = H.some((e) => e.alive && !e.downed), pend = H.some((e) => e.alive && e.downed && (e === PL.ent ? SURV_DOWN.revT > 0 : !!e.dnRev));
+  // fin : plus personne debout, et personne à terre qui se relèvera seul (l'adrénaline en attente) ou qu'un compagnon debout peut relever
+  const H = survHumans(), up = H.some((e) => e.alive && !e.downed), pend = H.some((e) => e.alive && e.downed && (e === PL.ent ? SURV_DOWN.revT > 0 || compagnonsDebout() > 0 : !!e.dnRev));
   if (SV.phase !== 'over' && SV.wave > 0 && H.length && !up && !pend) survOver('loss');
 }
 /* Les derniers morts d'une vague (tous sortis, il en reste au plus 15 %, depuis 15 s) : ils savent où sont les vivants et viennent les chercher.
@@ -185,6 +186,7 @@ function survWaveStart() {
 }
 function survWaveClear() {
   SV.phase = 'prep'; SV.t = 25; SV.dirty = true; SVSTAT.bestWave = Math.max(SVSTAT.bestWave, SV.wave);
+  survRecSave(); // (le record avance vague par vague : une page fermée ou tuée ne l'efface plus, 09ib-survie-score.js)
   SURV_RES.planks += 2; survAmmoWaveClear(); survPub('r');
   // les boutiques : réassort, livraisons trop vieilles, nouvelles offres de la radio (09ib-survie-boutiques.js)
   shopWaveClear();
@@ -264,15 +266,32 @@ function survEventTick(dt) {
   } else if (r < 0.75) { SV.blackT = 25; survLights(false); survSay(_tk('Le groupe électrogène cale'), [], 'warn'); const g = SURV.objs.find((o) => o.kind === 'power'); if (g) g.done = false; SV.power = false; SV.dirty = true; }
   else if (!SV.drop) survAirdrop();
 }
-/* Fin de la partie : victoire (extraction) ou défaite (plus personne debout) */
+/* Fin de la partie : victoire (extraction), défaite (plus personne debout), ou arrêt demandé par le joueur seul (stop : quitPress, 09la-parcours.js) */
 function survOver(res) {
   if (SV.phase === 'over') return;
   SV.phase = 'over'; SV.result = res; SV.dirty = true; SVSTAT.bestWave = Math.max(SVSTAT.bestWave, res === 'win' ? SV.wave : SV.wave - 1);
   if (survLocal()) matchFinish();
 }
 function survOutcome() {
-  const w = Math.max(0, SVSTAT.bestWave);
-  return SV.result === 'win' ? { result: 'win', winner: 0, sub: _t('Extraction réussie après {0} vagues', w) } : { result: 'loss', winner: -1, sub: _t('Tous les survivants sont tombés, {0} vagues tenues', w) };
+  const w = Math.max(0, SVSTAT.bestWave), held = _tn(w, '{0} vague tenue', '{0} vagues tenues');
+  if (SV.result === 'win') return { result: 'win', winner: 0, sub: _t('Extraction réussie après {0} vagues', w) };
+  // arrêtée par le joueur, ou par l'hôte qui rentre au salon (chez un invité, aucun résultat n'est alors venu) : ni victoire ni défaite
+  if (SV.result !== 'loss') return { result: 'loss', look: 'draw', stop: true, word: _t('Partie arrêtée'), winner: -1, sub: held };
+  const seul = compagnonsDebout() > 0 && _t('Personne ne vous a relevé à temps'); // (en solo, un compagnon tenait encore : ils ne sont pas tous tombés)
+  // sans fin, tomber n'est pas perdre : le titre dit jusqu'où l'on a tenu
+  if (!SV.limit) return { result: 'loss', look: 'draw', word: held, winner: -1, sub: seul || _t('Tous les survivants sont tombés au bout de {0}', fmtTime(SV.endT || MATCH.time)) };
+  return { result: 'loss', winner: -1, sub: seul ? `${seul}, ${held}` : _tn(w, 'Tous les survivants sont tombés, {0} vague tenue', 'Tous les survivants sont tombés, {0} vagues tenues') };
+}
+/* Le résultat part avec l'annonce de fin de l'hôte ('end', sr) : l'invité figeait le sien à ce message (matchFinish), avant l'état qui portait
+   SV.result, et lisait donc toujours une défaite, même après une extraction réussie */
+function survEndOut() { return MATCH.mode === 'zombie' ? [SV.result, SVSTAT.bestWave, Math.ceil(MATCH.time)] : undefined; }
+function survEndIn(r) {
+  if (!SV.on || survLocal()) return;
+  // (un hôte resté en 6.4.0 n'envoie pas de résultat : son invité le lit dans l'état de la partie)
+  if (r === undefined && SV.phase !== 'over') { const w = SV.phase === 'extract' && SV.ext > 4.5; r = [w ? 'win' : 'loss', w ? SV.wave : SV.wave - 1]; }
+  if (!Array.isArray(r)) return;
+  SV.phase = 'over'; SV.result = r[0] === 'win' || r[0] === 'loss' ? r[0] : 'stop'; SVSTAT.bestWave = Math.max(SVSTAT.bestWave, clamp(r[1] | 0, 0, 999));
+  SV.endT = clamp(+r[2] || 0, 0, 1e6); // (la durée de la partie, pas celle de l'invité arrivé en route)
 }
 function survKicker() { return SV.result === 'win' ? _t('Extraction') : _t('Fin de la survie'); }
 /* Résultats : une tuile par chiffre */
@@ -281,15 +300,18 @@ function survEndFill() {
   // le score de la partie, pas la bourse (les munitions achetées ne le font pas baisser) ; un record battu, son bandeau et le filet de sa
   // tuile (09ib-survie-score.js)
   const R = survRecCheck();
-  $('endStats').innerHTML = survRecRibbon(R) + st(SVSTAT.bestWave, _t('Vagues tenues'), R.wave ? 'hi rec' : 'hi') + st(SVSTAT.score, _t('Score'), R.score ? 'rec' : '') + st(SVSTAT.kills, _t('Morts abattus')) + st(SVSTAT.heads, _t('En pleine tête'))
+  // (aucun record battu : celui de ces réglages, à battre)
+  $('endStats').innerHTML = (survRecRibbon(R) || survRecLine(R)) + st(SVSTAT.bestWave, _t('Vagues tenues'), R.wave ? 'hi rec' : 'hi') + st(fmtNum(SVSTAT.score), _t('Score'), R.score ? 'rec' : '') + st(SVSTAT.kills, _t('Morts abattus')) + st(SVSTAT.heads, _t('Tirs en pleine tête'))
     + st(SVSTAT.revives, _t('Équipiers relevés')) + st(SVSTAT.boards, _t('Planches clouées')) + st(SVSTAT.repairs, _t('Réparations')) + st(SVSTAT.objs, _t('Objectifs'));
+  $('endStats').classList.add('n8');
 }
 
 /* ---------- Points et statistiques ---------- */
 /* Un gain : la bourse (SVSTAT.points, que les achats dépensent : survSpend) et le score de la partie (SVSTAT.score, qui ne baisse jamais) */
 // (le dernier carré double les gains du joueur : survCarrePts, 09ib-survie-retour.js)
 function survPoints(n, label, cls) { const x = survCarrePts(n); SVSTAT.points += x; if (x > 0) SVSTAT.score += x; xpPopup('+' + x, x !== n ? survCarreTag(label) : label, cls || ''); }
-function survStat(by, k) { if (by === PL.ent) survStatMine(k); else if (by && by.isRemote && survLocal()) netEvent({ k: 'ss', to: netIdOf(by), s: k }); }
+// (un compagnon du solo : compté pour le tableau, 09ib-survie-bilan.js)
+function survStat(by, k) { if (by === PL.ent) survStatMine(k); else if (by && !by.isRemote) survMateStat(by, k); else if (by && survLocal()) netEvent({ k: 'ss', to: netIdOf(by), s: k }); }
 function survStatMine(k) {
   // un cran de chaîne de morts abattus, compté par l'hôte (09ib-survie-score.js)
   if (survChainStat(k)) return;
@@ -407,7 +429,7 @@ function survDownCheck(v, dmg, a, w) {
   SURV_DOWN.me = true; SURV_DOWN.t = 30; SURV_DOWN.revT = SURV_DOWN.self > 0 ? 5 : -1; SURV_DOWN.lastBy = a; SURV_DOWN.lastW = w; SVSTAT.downs++;
   v.health = 1; v.downed = true; PL.reload = null;
   if (MATCH.online) netEvent({ k: 'dn', s: 1, r: SURV_DOWN.revT > 0 ? 1 : 0 });
-  hudMsg(SURV_DOWN.self > 0 ? _t('À terre : l\u0027adrénaline vous relève dans un instant') : _t('À terre : un équipier peut vous relever'), 'enemy', 3);
+  hudMsg(SURV_DOWN.self > 0 ? _t('À terre : l\u0027adrénaline vous relève dans un instant') : compagnonsDebout() || survStanding().some((o) => o !== v) ? _t('À terre : un équipier peut vous relever') : _t('À terre'), 'enemy', 3);
   sfxHurt(60);
   return true;
 }
@@ -473,7 +495,7 @@ function survHudMake() {
   // (6.4.0 : sous le titre de la vague, une pile centrée (#svStack) où chaque bandeau prend sa ligne : le largage, la caisse de la radio
   // (09ib-survie-boutiques.js), le dernier carré ou le vote (09ib-survie-retour.js), l'élite et les clés (09ib-survie-elite.js) ; posés chacun à
   // sa hauteur fixe, ils s'écrivaient les uns sur les autres dès que deux paraissaient ensemble)
-  d.innerHTML = '<div class="sv-w"><b id="svWave"></b><span id="svInfo"></span><div class="sv-stack" id="svStack"><div class="sv-drop" id="svDrop"><i>\u2191</i><span></span></div></div></div><div class="sv-r"><span id="svPl"></span><span id="svPts"></span></div><div class="sv-team" id="svTeam"></div><div class="sv-act" id="svAct"><i></i><span></span></div>';
+  d.innerHTML = '<div class="sv-w"><b id="svWave"></b><span id="svInfo"></span><div class="sv-stack" id="svStack"><div class="sv-drop" id="svDrop"><i>\u2191</i><span></span></div></div></div><div class="sv-r"><span id="svPl"></span><span id="svPts"></span></div><div class="sv-act" id="svAct"><i></i><span></span></div>';
   const st = document.createElement('style'); st.id = 'survCss';
   st.textContent = '#survHud{position:fixed;inset:0;pointer-events:none;font-family:inherit;color:#e8e4da;z-index:5}'
     + '#survHud .sv-w{position:absolute;top:12px;left:50%;transform:translateX(-50%);text-align:center;text-shadow:0 2px 6px #000}'
@@ -486,14 +508,20 @@ function survHudMake() {
     + '#survHud .sv-r{position:absolute;top:14px;right:18px;display:flex;gap:14px;font-size:14px;text-shadow:0 2px 4px #000}'
     // (au doigt, à gauche des boutons pause, scores et messages du coin, larges de 31 u : shell.html)
     + 'body.touch #survHud .sv-r{right:calc(var(--sr) + 32 * var(--u))}'
-    + '#survHud .sv-team{position:absolute;top:120px;left:14px;font-size:12px;display:flex;flex-direction:column;gap:4px}#survHud .sv-team div{display:flex;gap:6px;align-items:center}'
-    + '#survHud .sv-team i{display:inline-block;width:60px;height:5px;background:#333;position:relative}#survHud .sv-team i b{position:absolute;left:0;top:0;bottom:0;background:var(--ally,#8fd16a)}'
-    + '#survHud .sv-team .down{color:#e4473b}#survHud .sv-act{position:absolute;left:50%;top:62%;transform:translateX(-50%);display:none;align-items:center;gap:8px;font-size:15px;text-shadow:0 2px 4px #000}'
+    // (6.5.0 : la liste de l'équipe dans la colonne de la mini-carte, sous le nom de la zone ; à une hauteur fixe, la carte la recouvrait. Le fil
+    // d'éliminations passe dessous : --svn, son nombre de lignes, posé par survHud)
+    + '#svTeam{display:flex;flex-direction:column;gap:3px;margin-top:calc(7*var(--hu));font:600 max(var(--fs-xs),calc(15*var(--hu)))/1.15 var(--hud);white-space:nowrap}'
+    + '#svTeam div{display:flex;align-items:center;gap:calc(7*var(--hu));height:max(17px,calc(18*var(--hu)))}#svTeam span{font-weight:500;color:var(--dim)}#svTeam .ord span{color:var(--acc)}'
+    + '#svTeam i{flex:none;position:relative;width:max(36px,calc(52*var(--hu)));height:max(4px,calc(5*var(--hu)));background:rgba(5,6,4,.62)}#svTeam i b{position:absolute;left:0;top:0;bottom:0;background:var(--ally)}'
+    + '#svTeam .down,#svTeam .down span{color:var(--enemy)}#svTeam .dead{opacity:.6}'
+    + '#killfeed{margin-top:calc(7*var(--hu) + var(--svn,0)*(max(17px,18*var(--hu)) + 3px))}'
+    + '#survHud .sv-act{position:absolute;left:50%;top:62%;transform:translateX(-50%);display:none;align-items:center;gap:8px;font-size:15px;text-shadow:0 2px 4px #000}'
     + '#survHud .sv-drop{display:none;align-items:center;gap:6px;font-size:13px;color:#f0a090;text-shadow:0 2px 4px #000}#survHud .sv-drop.on{display:flex}#survHud .sv-drop i{font-style:normal;display:inline-block}'
     + '#survHud .sv-act.on{display:flex}#survHud .sv-act i{width:28px;height:28px;border-radius:50%;background:conic-gradient(#d9cdb2 var(--p,0%),rgba(255,255,255,.15) 0)}';
   document.head.appendChild(st); document.body.appendChild(d);
+  const tm = document.createElement('div'); tm.id = 'svTeam'; document.querySelector('.mm').appendChild(tm);
 }
-function survHudRemove() { for (const id of ['survHud', 'survCss']) { const el = document.getElementById(id); if (el) el.remove(); } }
+function survHudRemove() { for (const id of ['survHud', 'survCss', 'svTeam']) { const el = document.getElementById(id); if (el) el.remove(); } }
 function survHud() {
   const w = document.getElementById('svWave'); if (!w) return;
   const left = SV.toSpawn + zombiesUp().length;
@@ -514,12 +542,19 @@ function survHud() {
   $('svPts').textContent = _t('{0} points', SVSTAT.points);
   // la carte de la nuit (09ib-survie-cartes.js)
   survCardHud();
-  // l'équipe, soi compris, avec les spécialités (09ib-survie-equipe.js)
-  $('svTeam').innerHTML = survTeamHtml();
+  // l'équipe, soi compris, avec les spécialités (09ib-survie-equipe.js) ; le fil d'éliminations commence dessous
+  const tm = $('svTeam'); hudHtml(tm, survTeamHtml()); hudVar($('killfeed'), '--svn', tm.children.length);
   const a = $('svAct'), cur = SACT.cur;
   a.classList.toggle('on', !!SACT.hint && PL.ent.alive);
-  if (SACT.hint) { a.lastChild.textContent = (cur ? '' : actGlyph('pick') + ' ') + SACT.hint; a.firstChild.style.setProperty('--p', cur ? Math.round((SACT.t / SACT.dur) * 100) + '%' : '0%'); }
+  // la touche ou le bouton d'abord (glyphe du mode d'entrée ; au doigt, le bouton est à l'écran). À la manette, chargeur entamé, l'appui bref recharge
+  // et l'appui maintenu agit : l'invite le dit, et l'anneau se remplit pendant l'appui (padReloadUse, 09qc-manette.js)
+  if (SACT.hint) {
+    const g = cur ? '' : actGlyph('use'), hold = !!g && inputMode() === 'pad' && padMagOpen(), k = cur ? SACT.t / SACT.dur : hold && PAD.useT > 0 && PAD.useT < PAD_HOLD ? PAD.useT / PAD_HOLD : 0;
+    hudHtml(a.lastChild, g ? (hold ? _t('Maintenir {0} · {1}', g, esc(SACT.hint)) : g + ' ' + esc(SACT.hint)) : esc(SACT.hint));
+    hudVar(a.firstChild, '--p', Math.round(k * 100) + '%');
+  }
   if (SURV_DOWN.me) { w.textContent = _t('À terre'); $('svInfo').textContent = _t('{0} s', Math.max(0, Math.ceil(SURV_DOWN.t))); }
+  if (SURV_DOWN.me) $('svInfo').textContent += compagnonVient(); // le compagnon qui arrive, ou qui le relève
 }
 
 /* ---------- Réseau (09c-net.js) ---------- */
@@ -567,7 +602,7 @@ function survNetSnapIn(s) {
   // (6.4.0) la vague tenue : le mort revient tout de suite, comme chez l'hôte, avant le ravitaillement (09ib-survie-retour.js)
   if (was === 'wave' && (SV.phase === 'prep' || SV.phase === 'extract') && !PL.ent.alive) survRevenir();
   // (la dernière vague tenue mène tout droit à la fuite : l'hôte s'est ravitaillé avant, survWaveClear ; l'invité aussi)
-  if (was === 'wave' && (SV.phase === 'prep' || SV.phase === 'extract')) { survResupplyMe(); SVSTAT.bestWave = Math.max(SVSTAT.bestWave, SV.wave); }
+  if (was === 'wave' && (SV.phase === 'prep' || SV.phase === 'extract')) { survResupplyMe(); SVSTAT.bestWave = Math.max(SVSTAT.bestWave, SV.wave); survRecSave(); }
   if (was === 'prep' && SV.phase === 'wave' && !PL.ent.alive) survRevenir();
   if (SV.phase === 'over' && was !== 'over') { SVSTAT.bestWave = Math.max(SVSTAT.bestWave, SV.result === 'win' ? SV.wave : SV.wave - 1); }
   if (Array.isArray(s.z)) for (const a of s.z) {
@@ -604,6 +639,7 @@ function survNetSnapIn(s) {
     if (moved) SURV.navDirty = true; // (chaque meuble posé range sa boîte à sa nouvelle place : survPropPlace)
   }
   if (s.lu !== undefined) lureNetIn(s.lu);
+  if (was !== 'wave') SV.most = 0; SV.most = Math.max(SV.most, SV.toSpawn + zombiesUp().length); // (combien la vague en comptait : la barre de la pause, survPauseTick)
   survCardNetIn(s.cd, s.cs); survSpikeNetIn(s.sk);
   // (6.4.0) l'élite : sa barre, sa clé, sa cache (09ib-survie-elite.js)
   if (s.bo !== undefined) eliteNetIn(s.bo);
@@ -692,6 +728,10 @@ function survHomeOf(e) {
   // le siège (la galerie) : il va vers les vivants, ou force une entrée quand rien d'ouvert n'y mène
   if (survDef().siege) {
     const hb = survBldAt(h.pos), zb = survBldAt(e.pos), a = e.zSeed * TAU, toH = _svB.set(h.pos.x + Math.cos(a) * 2.5, h.pos.y, h.pos.z + Math.sin(a) * 2.5);
+    // (ce point tombait parfois dans une cloison, derrière elle, ou se rejoignait à l'étage du dessous : il faisait tout le tour de la boutique, puis
+    // revenait, sans jamais forcer la porte)
+    const n = NAV.nx ? navNode(toH.x, toH.y, toH.z) : -1;
+    if (n < 0 || Math.abs(NAV.ny[n] - h.pos.y) > 0.6 || survRoomAt(_svA.set(NAV.nx[n], NAV.ny[n], NAV.nz[n])) !== survRoomAt(h.pos)) toH.copy(h.pos);
     // dehors, et aucun chemin ouvert vers les vivants : il marche sur l'une des entrées (plutôt l'une des plus proches, choisie une fois, gardée
     // jusqu'à ce qu'il arrive), par son côté du dedans : le chemin passe par elle et il la force. Un chemin ouvert vers eux (une entrée a cédé) : il
     // le prend. (Viser le dedans d'une entrée close quand une autre était ouverte l'envoyait faire le tour par celle-ci ; entre deux coups de feu
@@ -712,8 +752,8 @@ function survHomeOf(e) {
 }
 /* Apparition d'un survivant : à l'une des places de la carte (la maison), la plus dégagée */
 function survSpawnSpot(e) {
-  const L = (CURMAP.def && CURMAP.def.spawns) || [[0, 0]];
+  const L = (CURMAP.def && CURMAP.def.spawns) || [[0, 0]], mate = compagnonOn() && compagnonEst(e) && PL.ent.alive;
   let best = L[0], bs = -1e9;
-  for (const p of L) { let dmin = 1e9; for (const o of entities) if (o !== e && o.alive && !o.isZombie) dmin = Math.min(dmin, hyp(o.pos.x - p[0], o.pos.z - p[1])); const s = Math.min(dmin, 6) + Math.random(); if (s > bs) { bs = s; best = p; } }
+  for (const p of L) { let dmin = 1e9; for (const o of entities) if (o !== e && o.alive && !o.isZombie) dmin = Math.min(dmin, hyp(o.pos.x - p[0], o.pos.z - p[1])); const s = Math.min(dmin, 6) + Math.random() + (mate && survOpenReach(PL.ent.pos, _svA.set(p[0], gy0(p[0], p[1]), p[1])) ? 8 : 0); if (s > bs) { bs = s; best = p; } } // (un compagnon : là où il peut rejoindre le joueur)
   return spawnSpot(e, best[0], best[1], null);
 }

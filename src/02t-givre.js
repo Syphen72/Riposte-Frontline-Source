@@ -625,9 +625,9 @@ function givrePerimeter() {
       M.place(PF.boulder(1 + Math.floor(R() * 12), rx, ry, rz), x, 9.6, zf + s * (Math.max(rx, rz) + 0.9 + R() * 1.5), R() * TAU, { nocol: true });
     }
     M.save().color([1, 1, 1]).world(1);
-    M.boxB('snowmat', -26, -9.5, 14.2, 15.2, s > 0 ? zf + 1 : zf - 22, s > 0 ? zf + 22 : zf - 1, { bevel: 0.4 });
+    M.boxB('snowmat', -26, -9.5, 12.0, 13.0, s > 0 ? zf + 1 : zf - 22, s > 0 ? zf + 22 : zf - 1, { bevel: 0.4 });
     M.restore();
-    for (let k = 0; k < 6; k++) M.place(PF.spruce(Math.round(R.range(8, 12)), 1 + Math.floor(R() * 6)), R.range(-23, -11), 15.0, zf + s * R.range(4, 16), R() * TAU, { nocol: true });
+    for (let k = 0; k < 6; k++) M.place(PF.spruce(Math.round(R.range(8, 12)), 1 + Math.floor(R() * 6)), R.range(-23, -11), 12.8, zf + s * R.range(4, 16), R() * TAU, { nocol: true }); // (dalle posée sur les rochers : à 14,2 m, on voyait le ciel dessous)
   }
   // chalets de l'est (façades vers la carte) et des bouts de la vallée (façades vers les bases)
   const R = rngOf(4747);

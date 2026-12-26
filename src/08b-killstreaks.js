@@ -440,7 +440,7 @@ function drawTacMap() {
     } else if (allied(o, me)) {
       g.save(); g.translate(x, y); g.rotate(-o.yaw); g.fillStyle = '#8FD16A'; g.strokeStyle = 'rgba(0,0,0,0.75)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, -8); g.lineTo(6, 6); g.lineTo(0, 3); g.lineTo(-6, 6); g.closePath(); g.fill(); g.stroke(); g.restore();
     } else {
-      const shot = t - o.lastShotT < 1.5 || satOn(me.team), b = shot ? null : uavBlip(o, me, false); // tir ou satellite : à sa place ; sinon le dernier relevé de l'UAV
+      const shot = shotSeen(o, me, 1.5) || satOn(me.team), b = shot ? null : uavBlip(o, me, false); // tir ou satellite : à sa place ; sinon le dernier relevé de l'UAV
       if (!shot && !b) continue;
       g.globalAlpha = shot ? 1 : b.a;
       g.fillStyle = '#E4473B'; g.beginPath(); g.arc(shot ? x : tacX(b.x), shot ? y : tacY(b.z), 5.5, 0, TAU); g.fill(); g.strokeStyle = 'rgba(0,0,0,0.6)'; g.stroke();

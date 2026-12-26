@@ -140,7 +140,7 @@ Construits une fois en coordonnées locales (posés sur y = 0, face principale v
 | `palm` | h = 7, seed = 1, o = {} | Palmier dattier : tronc losangé à pied évasé, couronne dense de palmes arquées en V, palmes sèches pendantes, régimes de dattes ; variantes par o.v (PALM_KINDS) ; o.lite : version allégée pour une... | 02s-sable (Khamsin), 02yl-simoun (Simoun) |
 | `bush` | s = 1 | Buisson (cartes croisées) | 02s-sable (Khamsin), 02yp-galerie (Halcyon) |
 | `grass` | s = 1 | Touffe d'herbes sèches | 02s-sable (Khamsin) |
-| `bougainvillea` | w = 2.2, h = 2.6 | Bougainvillier grimpant sur une façade (repère de façade : plan du mur en z = 0) | 02s-sable (Khamsin) |
+| `bougainvillea` | w = 2.2, h = 2.6, y0 = 0, pied = -0.3 | Bougainvillier grimpant sur une façade (repère de façade : plan du mur en z = 0). | 02s-sable (Khamsin) |
 | `rubble` | seed = 1, r = 1.2 | Gravats : blocs de béton et de brique chanfreinés, poussière | 02s-sable (Khamsin) |
 | `gravel` | seed = 1 | Gravillons : quelques galets serrés | 02h-nature |
 | `stone` | seed = 1 | Pierre isolée, lisse ou éclatée | 02h-nature, 02yo-ferme (Holloway) |

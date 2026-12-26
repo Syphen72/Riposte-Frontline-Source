@@ -30,7 +30,8 @@ const ok = (c, msg, extra) => { console.log((c ? 'ok    ' : 'ÉCHEC ') + msg + (
       else for (let i = 0; i < 2; i++) { window.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, deltaMode: 0 })); await sleep(30); }
       await sleep(420); // la salve est finie (le délai de fin de salve, 140 ms, puis le minuteur de 250 ms)
     };
-    window.__click = (b = 0) => { window.dispatchEvent(new MouseEvent('mousedown', { button: b })); window.dispatchEvent(new MouseEvent('mouseup', { button: b })); };
+    window.__click = (b = 0, t) => { for (const k of ['mousedown', 'mouseup']) { const e = new MouseEvent(k, { button: b }); if (t) Object.defineProperty(e, 'timeStamp', { value: t }); window.dispatchEvent(e); } };
+    window.__two = (dt) => { const t = performance.now(); window.__click(0, t); window.__click(0, t + dt); }; // deux clics à dt ms d'écart, horodatés : sur une machine chargée, deux envois séparés arrivent à une demi-seconde l'un de l'autre
     window.__reset = () => { PL.held = false; PL.queued = false; PL.adsWant = false; TPAD.tap = 0; PL.shots0 = PL.shots; };
   });
   // --- détection ---
@@ -60,9 +61,9 @@ const ok = (c, msg, extra) => { console.log((c ? 'ok    ' : 'ÉCHEC ') + msg + (
   await ev(() => { Settings.tpMode = 'on'; Settings.tpAuto = true; Settings.tpDblAds = true; Settings.adsToggle = false; trackpadSync(); window.__reset(); });
   const S = () => ev(() => ({ held: PL.held, queued: PL.queued, ads: PL.adsWant, shots: PL.shots - (PL.shots0 || 0), cur: PL.cur }));
   await ev(() => window.__click(0)); let t = await S(); ok(!t.held && !t.queued, 'un clic simple ne tire pas (tir automatique)', t);
-  await ev(() => window.__sleep(450)); await ev(() => window.__click(0)); await ev(() => window.__sleep(120)); await ev(() => window.__click(0)); t = await S(); ok(t.ads, 'un double clic épaule', t);
-  await ev(() => window.__sleep(450)); await ev(() => window.__click(0)); await ev(() => window.__sleep(120)); await ev(() => window.__click(0)); t = await S(); ok(!t.ads, 'un autre double clic range l\'arme', t);
-  await ev(() => window.__sleep(450)); await ev(() => window.__click(0)); await ev(() => window.__sleep(600)); await ev(() => window.__click(0)); t = await S(); ok(!t.ads, 'deux clics trop espacés : pas un double clic', t);
+  await ev(() => window.__sleep(450)); await ev(() => window.__two(120)); t = await S(); ok(t.ads, 'un double clic épaule', t);
+  await ev(() => window.__sleep(450)); await ev(() => window.__two(120)); t = await S(); ok(!t.ads, 'un autre double clic range l\'arme', t);
+  await ev(() => window.__sleep(450)); await ev(() => window.__two(600)); t = await S(); ok(!t.ads, 'deux clics trop espacés : pas un double clic', t);
   await ev(() => window.__click(2)); t = await S(); ok(t.ads, 'clic droit (toucher à deux doigts) : épaule', t);
   await ev(() => window.__click(2)); t = await S(); ok(!t.ads, 'clic droit encore : range l\'arme (jamais tenu)', t);
   await ev(() => { PL.adsWant = true; window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyR' })); }); t = await S(); ok(!t.ads, 'recharger range la visée en bascule', t);
@@ -86,7 +87,7 @@ const ok = (c, msg, extra) => { console.log((c ? 'ok    ' : 'ÉCHEC ') + msg + (
   // --- sans tir automatique, sans double clic ---
   await ev(() => { Settings.tpAuto = false; window.__reset(); window.__click(0); }); t = await S(); ok(t.queued, 'sans tir automatique, un clic tire', t);
   await ev(() => { PL.held = false; PL.queued = false; Settings.tpAuto = true; Settings.tpDblAds = false; window.__reset(); });
-  await ev(() => window.__click(0)); await ev(() => window.__sleep(120)); await ev(() => window.__click(0)); t = await S(); ok(!t.ads, 'sans double clic, deux clics n\'épaulent pas', t);
+  await ev(() => window.__two(120)); t = await S(); ok(!t.ads, 'sans double clic, deux clics n\'épaulent pas', t);
   // --- mode off : la souris d'avant ---
   t = await ev(() => { Settings.tpMode = 'off'; Settings.tpDblAds = true; trackpadSync(); window.__reset(); window.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); return { held: PL.held, queued: PL.queued }; }); ok(t.held && t.queued, 'mode « Désactivés » : le clic tire', t);
   await ev(() => { window.dispatchEvent(new MouseEvent('mouseup', { button: 0 })); window.dispatchEvent(new MouseEvent('mousedown', { button: 2 })); }); t = await S(); ok(t.ads, 'mode « Désactivés » : clic droit tenu, on vise', t);

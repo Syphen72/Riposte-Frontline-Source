@@ -41,6 +41,11 @@ class GeoBuf {
     if (this.S) this.S[i] = s || 0;
     return this.nv++;
   }
+  /* Le sommet i dédoublé avec d'autres coordonnées de texture (couture de projection, Maker._couture) */
+  dup(i, u, v) {
+    const P = this.P, N = this.N, C = this.C, k = i * 3;
+    return this.vert(P[k], P[k + 1], P[k + 2], N[k], N[k + 1], N[k + 2], u, v, C[k], C[k + 1], C[k + 2], this.A[i], this.S ? this.S[i] : 0);
+  }
   tri(a, b, c) {
     if (this.ni + 3 > this.ic) this.reserve(0, 3);
     this.I[this.ni++] = a; this.I[this.ni++] = b; this.I[this.ni++] = c;
@@ -115,7 +120,30 @@ class Maker {
     return B.vert(wx, wy, wz, mx, my, mz, u / this.uvS + this.uvO[0], v / this.uvS + this.uvO[1], t[0], t[1], t[2], ao, sw);
   }
   tri(B, a, b, c) { if (this.flip) B.tri(a, c, b); else B.tri(a, b, c); if (this.cap) { const P = B.P, A = a * 3, Bb = b * 3, C = c * 3; this.cap.push(P[A], P[A + 1], P[A + 2], P[Bb], P[Bb + 1], P[Bb + 2], P[C], P[C + 1], P[C + 2]); } }
-  quadI(B, a, b, c, d) { this.tri(B, a, b, c); this.tri(B, a, c, d); }
+  /* Texture « monde » (uvMode 1) : un seul axe de projection par quadrilatère, celui de sa normale moyenne. Maker.v le choisit sommet par sommet :
+     sur une surface courbe, une face dont les sommets n'avaient pas choisi le même étirait la photo en éventail (rochers de Hortus, abside et
+     coupoles de Méltem). Les sommets d'une couture sont dédoublés, une fois par axe */
+  quadI(B, a, b, c, d) {
+    if (this.uvMode === 1) {
+      const N = B.N, i = a * 3, j = b * 3, k = c * 3, l = d * 3, x = N[i] + N[j] + N[k] + N[l], y = N[i + 1] + N[j + 1] + N[k + 1] + N[l + 1], z = N[i + 2] + N[j + 2] + N[k + 2] + N[l + 2];
+      const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z), e = 1e-4, ax6 = ay >= ax - e && ay >= az - e ? (y > 0 ? 2 : 3) : ax >= az - e ? (x > 0 ? 0 : 1) : z > 0 ? 4 : 5;
+      a = this._couture(B, a, ax6); b = this._couture(B, b, ax6); c = this._couture(B, c, ax6); d = this._couture(B, d, ax6);
+    }
+    this.tri(B, a, b, c); this.tri(B, a, c, d);
+  }
+  /* Sommet i vu selon l'axe k (0 et 1 : +x et -x, 2 et 3 : +y et -y, 4 et 5 : +z et -z) : lui-même s'il est déjà projeté ainsi, sinon son double.
+     Un sommet dont les coordonnées ne viennent d'aucun des six axes (données par l'appelant) reste tel quel */
+  _couture(B, i, k) {
+    const p = i * 3, x = B.P[p], y = B.P[p + 1], z = B.P[p + 2], S = this.uvS, o = this.uvO, u0 = B.U[i * 2], v0 = B.U[i * 2 + 1];
+    const U = (q) => (q === 0 ? -z : q === 1 ? z : q === 5 ? -x : x) / S + o[0], V = (q) => (q === 2 ? -z : q === 3 ? z : y) / S + o[1];
+    const u = U(k), v = V(k), e = 1e-3;
+    if (Math.abs(u - u0) < e && Math.abs(v - v0) < e) return i;
+    let q = 0; while (q < 6 && (Math.abs(U(q) - u0) >= e || Math.abs(V(q) - v0) >= e)) q++;
+    if (q === 6) return i;
+    const D = B.cout || (B.cout = new Map()), key = i * 6 + k; let j = D.get(key);
+    if (j === undefined) D.set(key, j = B.dup(i, u, v));
+    return j;
+  }
   /* Quadrilatère plan (points locaux [x,y,z]) orienté selon n ; coordonnées de texture projetées sur le plan */
   quad(mat, p0, p1, p2, p3, n, o = {}) {
     const B = this.buf(mat, (p0[0] + p2[0]) / 2, (p0[1] + p2[1]) / 2, (p0[2] + p2[2]) / 2);
@@ -289,6 +317,9 @@ class Maker {
     const ao = o.aoBottom ? (y) => lerp(o.aoBottom, 1, smoothstep(0, 0.8, y)) : () => 1;
     for (let j = 0; j < uy.length - 1; j++) {
       const y0 = uy[j], y1 = uy[j + 1]; if (y1 - y0 < 1e-4) continue;
+      // une rangée déborde d'un millimètre sur la suivante : leurs faces n'ont pas les mêmes sommets le long du bord commun, et l'arrondi du dessin
+      // y laissait passer des points de ciel qui scintillaient sur les murs vus à contre-jour
+      const yt = j < uy.length - 2 ? y1 + 0.001 : y1;
       let i = 0;
       while (i < ux.length - 1) {
         if (inHole((ux[i] + ux[i + 1]) / 2, (y0 + y1) / 2) || ux[i + 1] - ux[i] < 1e-4) { i++; continue; }
@@ -296,7 +327,7 @@ class Maker {
         while (k < ux.length - 1 && !inHole((ux[k] + ux[k + 1]) / 2, (y0 + y1) / 2)) k++;
         const x0 = ux[i], x1 = ux[k];
         const a = this.v(B, x0, y0, 0, 0, 0, 1, x0, y0, ao(y0)), b = this.v(B, x1, y0, 0, 0, 0, 1, x1, y0, ao(y0));
-        const c = this.v(B, x1, y1, 0, 0, 0, 1, x1, y1, ao(y1)), d = this.v(B, x0, y1, 0, 0, 0, 1, x0, y1, ao(y1));
+        const c = this.v(B, x1, yt, 0, 0, 0, 1, x1, yt, ao(y1)), d = this.v(B, x0, yt, 0, 0, 0, 1, x0, yt, ao(y1));
         this.quadI(B, a, b, c, d); i = k;
       }
     }
@@ -716,7 +747,7 @@ function finalizeWorld() {
       out = big.concat(small.length ? [merge(small, '+')] : []);
     }
     for (const b of out) {
-      const mat = MAT[b.mat]; if (!mat) { console.warn('matière inconnue', b.mat); continue; }
+      let mat = MAT[b.mat]; if (!mat) { console.warn('matière inconnue', b.mat); mat = MAT.timber || MAT.wood; if (!mat) continue; } // du bois plutôt qu'un trou (le bûcher de Holloway était creux)
       const mesh = new THREE.Mesh(b.g.geometry(), mat);
       mesh.name = 'map:' + b.mat + ':' + b.cls + ':' + b.ck;
       mesh.castShadow = (b.cls === 0 && !mat.userData.noShadow) || (b.cls === 3 && SCATTER_SHADOW.has(b.mat)); mesh.receiveShadow = !mat.userData.noReceive;

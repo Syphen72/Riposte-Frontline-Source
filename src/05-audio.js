@@ -16,8 +16,13 @@ function auAfford(cost, d) {
   AU.load += cost; return true;
 }
 
+/* Relance le contexte audio s'il ne tourne pas : « suspended », ou « interrupted » (Safari sur iPhone, après un appel), qu'aucun toucher ne relançait */
+function audioWake() {
+  if (!AU.ctx || AU.ctx.state === 'running' || AU.ctx.state === 'closed') return;
+  const p = AU.ctx.resume(); if (p && p.catch) p.catch(() => {});
+}
 function initAudio() {
-  if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume(); return; }
+  if (AU.ctx) { audioWake(); return; }
   const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
   // téléphone : tampon de sortie plus large (« playback ») : un fil audio en retard sur un téléphone chargé par le rendu fait craquer ou sauter le son
   let ctx; try { ctx = COARSE ? new Ctx({ latencyHint: 'playback' }) : new Ctx(); } catch (e) { ctx = new Ctx(); } AU.ctx = ctx;
@@ -99,7 +104,7 @@ function setAmbience(on) {
 function sfxGate(on) {
   const t = AU.ctx.currentTime;
   for (const p of [AU.world.gain, AU.wpnG.gain, AU.hud.gain]) { p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.linearRampToValueAtTime(on ? 1 : 0, t + 0.015); }
-  if (!on) ANN.q.length = 0; // annonces en attente
+  if (!on) { ANN.q.length = 0; ANN.held = 0; } // annonces en attente
 }
 
 /* Sortie spatialisée : renvoie un nœud d'entrée. L'air absorbe les aigus de plus en plus vite avec la distance
@@ -119,9 +124,9 @@ function auOut(pos, verb = 0.3, gain = 1, roll = 1.1, ref = 4, bus = AU.bus) {
   if (verb > 0) { const s = ctx.createGain(); s.gain.value = verb; last.connect(s); s.connect(AU.verb); }
   return g;
 }
-/* Sortie directe, sans espace ni assourdissement du mix : retours de touche, coups reçus ; aux menus, sons d'interface (jamais coupés) */
+/* Sortie directe, sans espace ni assourdissement du mix : retours de touche, coups reçus ; aux menus et dans la pause du solo, sons d'interface (jamais coupés) */
 function uiOut(gain = 1) {
-  const g = AU.ctx.createGain(); g.gain.value = gain; g.connect(MATCH.state === 'menu' ? AU.gunBus : AU.hud); return g;
+  const g = AU.ctx.createGain(); g.gain.value = gain; g.connect(MATCH.state === 'menu' || soloPaused() ? AU.gunBus : AU.hud); return g;
 }
 function nz(dest, t, dur, type, f0, f1, q, gain, attack = 0.001) {
   if (!(gain > 0.0002)) return;
@@ -431,7 +436,7 @@ function sfxUiPlay(kind) {
   if (kind === 'hover' || kind === 'tick') { if (t - (AU.hoverT || 0) < (kind === 'tick' ? 0.06 : 0.045)) return; AU.hoverT = t; } // survols et crans rapprochés
   if (sfxHas(id)) { sfxPlay(id, uiOut(g), t, id === 'ui_click' ? { e: SFX.bank.get(id)[0] } : { rate: rand(0.98, 1.02) }); return; }
   // repli synthétisé
-  const o = auOut(null, 0, 0.7), k = { tick: 'hover', tab: 'click', open: 'click', close: 'back', equip: 'click', unequip: 'back', camo: 'click', locked: 'back', confirm: 'click', notify: 'click', error: 'back', unlock: 'go' }[kind] || kind;
+  const o = uiOut(0.7), k = { tick: 'hover', tab: 'click', open: 'click', close: 'back', equip: 'click', unequip: 'back', camo: 'click', locked: 'back', confirm: 'click', notify: 'click', error: 'back', unlock: 'go' }[kind] || kind;
   if (k === 'hover') tn(o, t, 0.03, 1900, 1500, 'square', 0.025);
   else if (k === 'click') { tn(o, t, 0.05, 700, 380, 'square', 0.07); nz(o, t, 0.03, 'bandpass', 2600, 1800, 2, 0.05); }
   else if (k === 'back') tn(o, t, 0.05, 420, 260, 'square', 0.06);

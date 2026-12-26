@@ -1109,21 +1109,22 @@ function smVeilTex() {
   return t;
 }
 function smSandVeils(R, tex) {
-  const D = WIND_U.uWnD.value, dx = D.x, dz = D.y, tile = 6, pos = [], uv = [], idx = [];
+  const D = WIND_U.uWnD.value, dx = D.x, dz = D.y, tile = 6, pos = [], uv = [], idx = [], col = [];
   for (let i = 0, n = 0; i < 600 && n < 26; i++) {
     const a = R() * TAU, r = Math.sqrt(R()) * (SM_R + 24), cx = Math.cos(a) * r, cz = Math.sin(a) * r, h = smH(cx, cz);
     if (h < smH(cx - dx * 4, cz - dz * 4) + 0.35 || SM_PADS.some((p) => hyp((cx - p[0]) / (p[2] + 4), (Math.abs(cz) - p[1]) / (p[3] + 4)) < 1) || smPondQ(cx, cz) < 1.6) continue;
     const L = R.range(9, 18), off = R.range(-0.6, 0.6), base = pos.length / 3;
     for (let k = 0; k <= 12; k++) {
       const u = k / 12, x = cx + dx * (u * L - 1.5) - dz * off * u, z = cz + dz * (u * L - 1.5) + dx * off * u, y = smY(x, z) - 0.05;
-      pos.push(x, y, z, x, y + 0.75, z); uv.push((u * L) / tile, 0, (u * L) / tile, 1);
+      const a = smoothstep(0, 0.2, u) * (1 - smoothstep(0.7, 1, u)); // fondu à ses deux bouts (il s'arrêtait net, sur une arête verticale)
+      pos.push(x, y, z, x, y + 0.75, z); uv.push((u * L) / tile, 0, (u * L) / tile, 1); col.push(1, 1, 1, a, 1, 1, 1, a);
       if (k) { const b = base + (k - 1) * 2; idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
     }
     n++;
   }
   if (!pos.length) return null;
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  const m = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color().setRGB(sl(0.95), sl(0.82), sl(0.66)), transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, fog: true });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx);
+  const m = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color().setRGB(sl(0.95), sl(0.82), sl(0.66)), vertexColors: true, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, fog: true });
   const mesh = new THREE.Mesh(g, m); mesh.userData.noAO = true; mesh.userData.noPrepass = true; mesh.castShadow = false; mesh.renderOrder = 4; mesh.frustumCulled = false;
   mapAdd(mesh);
   return { k: 'veil', g: mesh, mats: [m], o: {}, tile };

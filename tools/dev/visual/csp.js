@@ -15,10 +15,12 @@ const MAPS = (process.env.MAPS || 'sable,embruns,givre').split(',');
     bad += real.length;
   };
   await report('démarrage et menus');
-  // la CSP mord : un script glissé dans la page par une faille ne s'exécute pas
+  // la CSP mord : un script glissé dans la page par une faille ne s'exécute pas (le navigateur l'écrit au journal : ces lignes-là, provoquées ici, ne comptent pas)
+  const n0 = logs.length;
   const xss = await page.evaluate(async () => { document.body.insertAdjacentHTML('beforeend', '<img id="cspX" src="data:," onerror="window.__xss=1">'); await new Promise((r) => setTimeout(r, 300)); document.getElementById('cspX').remove(); const v = window.__csp.splice(0); return { ran: !!window.__xss, blocked: v.length }; });
   console.log((xss.ran || !xss.blocked ? 'ÉCHEC  ' : 'ok     ') + ': attribut onerror injecté ' + (xss.ran ? 'exécuté' : 'bloqué'));
   if (xss.ran || !xss.blocked) bad++;
+  const n1 = logs.length;
   for (const m of MAPS) {
     await page.evaluate(async (m) => { Settings.map = m; await mapEnsure(m); if (CURMAP.def.atmo.hdri) await hdriFetch(CURMAP.def.atmo.hdri).ready; }, m);
     await page.evaluate(() => { LOCK.fallback = true; startMatch({}); PL.ent.protT = 1e9; });
@@ -26,7 +28,7 @@ const MAPS = (process.env.MAPS || 'sable,embruns,givre').split(',');
     await page.evaluate(() => { if (typeof endMatch === 'function' && MATCH.state === 'playing') endMatch(); });
     await report('carte ' + m + ' (chargement, HDRI, quelques secondes de partie)');
   }
-  const errs = logs.filter((l) => /Content Security Policy|Refused to/i.test(l) && !/_vercel/.test(l));
+  const errs = logs.filter((l, i) => (i < n0 || i >= n1) && /Content Security Policy|Refused to/i.test(l) && !/_vercel/.test(l));
   if (errs.length) { console.log('journal :', errs.slice(0, 5)); bad += errs.length; }
   console.log(bad ? `\n${bad} blocage(s) : la CSP de build.py gêne le jeu` : '\nla CSP ne bloque rien du jeu');
   await browser.close();

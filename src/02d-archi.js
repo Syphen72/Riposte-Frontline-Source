@@ -335,7 +335,22 @@ function rollShutter(M, op, d, tint, open) {
       M.cls = 0;
     }
     M.restore();
+    if (open > 0.3) scissorGate(M, op.x0 + 0.05, op.x1 - 0.05, op.y0, bottom, -0.085);
   }
+}
+/* Grille extensible tirée devant une boutique : montants plats et croisillons entre eux, rail au sol. La boutique est vue, on n'y entre pas (la
+   façade arrête : sans grille, on butait sur une ouverture vide) */
+function scissorGate(M, x0, x1, y0, y1, z) {
+  const n = Math.max(2, Math.round((x1 - x0) / 0.24)), w = (x1 - x0) / n, m = Math.max(1, Math.round((y1 - y0 - 0.1) / 0.5)), h = (y1 - y0 - 0.1) / m, t = 0.011;
+  M.save().local(1).color([0.33, 0.32, 0.3]); M.cls = 1;
+  for (let i = 0; i <= n; i++) lbox(M, 'steel', x0 + i * w - t, x0 + i * w + t, y0, y1, z - 0.012, z + 0.012);
+  // croisillons : une bande par diagonale, vue des deux côtés
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) for (const d of [0, 1]) {
+    const xa = x0 + (i + d) * w, xb = x0 + (i + 1 - d) * w, ya = y0 + 0.05 + j * h, yb = ya + h, l = hyp(w, h), ex = (h / l) * t * (d ? 1 : -1), ey = (w / l) * t, zz = z + (d ? 0.006 : -0.006);
+    for (const s of [1, -1]) M.quad('steel', [xa - ex, ya - ey, zz], [xb - ex, yb - ey, zz], [xb + ex, yb + ey, zz], [xa + ex, ya + ey, zz], [0, 0, s]);
+  }
+  lbox(M, 'steel', x0, x1, y0, y0 + 0.03, z - 0.025, z + 0.025);
+  M.restore();
 }
 /* Store banne rayé, incliné, avec lambrequin et bras en acier (repère de façade). Chaque bande est une toile simulée (Maker.toile) tenue au
    mur, à la barre de charge et à ses voisines : son milieu respire ; le lambrequin festonné pend de la barre et bat au vent */
@@ -425,7 +440,7 @@ function wallCable(M, x0, x1, y, rngF) {
 function wallLamp(M, x, y, lit) {
   lit = lit || litOn();
   M.save().color([0.2, 0.2, 0.2]); M.cls = 1;
-  M.tube('steel', 0.018, [[x, y, 0], [x, y + 0.12, 0.25], [x, y + 0.1, 0.5]], 5);
+  M.tube('steel', 0.018, [[x, y, 0], [x, y + 0.12, 0.25], [x, y + 0.1, 0.46], [x, y - 0.01, 0.5]], 5); // (le bras descend jusqu'à l'abat-jour, qui pendait 10 cm plus bas sans rien)
   M.save().move(x, y - 0.12, 0.5); M.cyl('steel', 0.14, 0.12, 10, { r1: 0.05 }); M.restore();
   M.cls = 1; M.save().move(x, y - 0.14, 0.5); M.cyl(lit ? 'lamp' : 'lampOff', 0.09, 0.03, 8); M.restore();
   if (lit) M.lamp(x, y - 0.3, 0.5, [1.0, 0.68, 0.38], 1.2, 6, 0.6);

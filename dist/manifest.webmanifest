@@ -2,7 +2,7 @@
  "id": "/",
  "name": "Breachline",
  "short_name": "Breachline",
- "description": "FPS en ligne dans le navigateur : solo contre des bots ou en ligne entre amis.",
+ "description": "Free first-person shooter in your browser. Fight bots solo, hold out against the dead or team up with friends online.",
  "start_url": "./",
  "scope": "./",
  "display": "fullscreen",

@@ -162,10 +162,16 @@ function livePatch(s) {
   leafLight(s);
 }
 /* Éclairage de feuille (matière WM_LEAF) : cartes à une seule face, la normale reste celle du sommet (inclinée vers le ciel) des deux côtés, jamais
-   retournée ; diffus mat et translucidité */
+   retournée ; diffus mat et translucidité. La lumière du ciel (iblIrradiance, déjà lue par lights_fragment_maps) se posait dans
+   RE_IndirectSpecular, que LIVE_DIRECT retire avec les reflets : à l'ombre, une plante ne gardait que l'ambiance, presque noire. Elle est rendue ici,
+   avant l'occlusion du volume cuit : une feuille à l'abri du ciel reste sombre. */
+const LEAF_SKY = `#include <lights_fragment_end>
+#if defined( WM_LEAF ) && defined( USE_ENVMAP ) && defined( RE_IndirectDiffuse )
+reflectedLight.indirectDiffuse += iblIrradiance * RECIPROCAL_PI * material.diffuseColor * 0.85;
+#endif`;
 function leafLight(s) {
   s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef WM_LEAF\nnormal = normalize( vNormal );\n#endif')
-    .replace('#include <lights_physical_pars_fragment>', LIVE_DIRECT);
+    .replace('#include <lights_physical_pars_fragment>', LIVE_DIRECT).replace('#include <lights_fragment_end>', LEAF_SKY);
 }
 /* Translucidité : un feuillage éclairé par derrière laisse passer le soleil, jaune-vert (suit les ombres : la lumière directe les contient déjà) */
 const LIVE_DIRECT = `#include <lights_physical_pars_fragment>

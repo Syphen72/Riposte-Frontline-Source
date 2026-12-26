@@ -95,7 +95,7 @@ function unitsBotsTick(dt) {
     b.yaw = Math.atan2(-dx, -dz); b.pitch = Math.atan2(dy, Math.hypot(dx, dz));
     const muzzle = b.model.gun.localToWorld(b.model.muzzleLocal.clone()), dir = coneDir(c.clone().sub(eye).normalize(), 0.02);
     w.mag--; fireRay(b, eye.clone(), dir, def, muzzle, Math.random() < 0.6, b.dmgMul || 1);
-    muzzleWorldFx(muzzle, dir, def.silent, def.feel ? def.feel.flash : 1); sfxGun(def.sound, muzzle, b); b.recoil = 0.05; b.lastShotT = MATCH.time;
+    muzzleWorldFx(muzzle, dir, def.silent, def.feel ? def.feel.flash : 1); sfxGun(def.sound, muzzle, b); b.recoil = 0.05; b.lastShotT = MATCH.time; b.shotQuiet = !!def.silent;
     b.uT = (60 / def.rpm) * (def.auto ? 2.6 : 1.4); // des rafales courtes, pas le plein débit
   }
 }

@@ -7,7 +7,8 @@
    (Triplé), chacun à partir du cinquième 80 (Carnage). La machine qui simule les morts (l'hôte, ou le solo) les compte pour chaque tueur
    (survChainKill) ; un invité reçoit les siennes par le chemin des points ('ss', survStat), une seule fois : il n'en compte jamais lui-même.
    Records : par carte, difficulté, seul ou en équipe et limite de vagues, la meilleure vague tenue et le meilleur score, gardés dans le
-   navigateur (localStorage, SVREC_KEY). L'écran de fin (survEndFill) les met à jour et montre un bandeau quand l'un d'eux tombe.
+   navigateur (localStorage, SVREC_KEY). Ils avancent à chaque vague tenue (survRecSave, 6.5.0) ; l'écran de fin (survEndFill) compare au record
+   d'avant la partie et montre un bandeau quand l'un d'eux tombe.
    Les morts abattus comptent aussi ailleurs : au tableau des scores (e.zKills, que chaque joueur publie dans son état : survPresOut), dans
    l'XP des parties sans compte (arsLocalXp : 25 par mort, la moitié d'une élimination), dans l'XP des armes (arsKill, un mort sur deux,
    arme par arme) et dans le résumé envoyé au serveur des comptes (zKills, à part : kills reste le nombre de joueurs éliminés).
@@ -15,13 +16,13 @@
 const SVREC_KEY = 'bl_surv_rec_v1';
 const SVCHAIN = { win: 1.5 };
 /* La partie en cours : morts abattus par arme (wk), un autre survivant vu (team), chez un invité les armes des morts que l'état de l'hôte
-   lui crédite (kq : survNetKillsPre), le record comparé à la fin (rec) */
-const SVSC = { wk: {}, team: false, kq: [], rec: null };
+   lui crédite (kq : survNetKillsPre), le record comparé à la fin (rec), les records d'avant la partie (base) */
+const SVSC = { wk: {}, team: false, kq: [], rec: null, base: {} };
 
 /* Début d'une partie de survie (survStart) : compteurs et chaînes à zéro */
 function survScoreStart() {
-  SVSC.wk = {}; SVSC.team = false; SVSC.kq.length = 0; SVSC.rec = null;
-  for (const e of entities) if (!e.isZombie) { e.zKills = 0; e.svScore = 0; e.svChN = 0; e.svChT = -99; }
+  SVSC.wk = {}; SVSC.team = false; SVSC.kq.length = 0; SVSC.rec = null; SVSC.base = survRecAll();
+  for (const e of entities) if (!e.isZombie) { e.zKills = 0; e.svScore = 0; e.svChN = 0; e.svChT = -99; e.svSt = null; }
 }
 /* Une dépense de la bourse : faux s'il n'y a pas assez ; le score de la partie n'y perd rien */
 function survSpend(n) {
@@ -104,32 +105,46 @@ function survMateKill(a, kind, head) {
 /* ---------- Records ---------- */
 /* Clé du record de la partie : carte, difficulté, seul ou en équipe (un autre survivant, joueur ou compagnon, à un moment de la partie),
    limite de vagues (0 : sans fin) */
-function survRecKey() { return [CURMAP.id, SV.diff | 0, SVSC.team || SV.mates > 0 ? 'team' : 'solo', SV.limit | 0].join('|'); }
+function survRecKey() { return survRecKeyOf(CURMAP.id, SV.diff, SVSC.team || SV.mates > 0, SV.limit); }
+function survRecKeyOf(map, diff, team, limit) { return [map, diff | 0, team ? 'team' : 'solo', limit | 0].join('|'); }
 function survRecAll() {
   try { const o = JSON.parse(localStorage.getItem(SVREC_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
 }
-/* Fin de la partie (survEndFill), une fois : le record de sa clé, mis à jour ; wave et score vrais pour ce qui vient de tomber (la première
-   partie d'une clé ne bat rien, elle pose le record) */
+/* Le record d'une clé dans une table : { wave, score }, ou null */
+function survRecGet(all, key) { const o = all && hasKey(all, key) ? all[key] : null; return o && typeof o === 'object' ? { wave: Math.max(0, o.wave | 0), score: Math.max(0, o.score | 0) } : null; }
+/* Écrit le record de la partie telle qu'elle est à cet instant (à chaque vague tenue, à la fin, et quand la page se cache ou se ferme) : il ne baisse
+   jamais. Rien à écrire tant qu'aucune vague n'est tenue et aucun point gagné */
+function survRecSave() {
+  const w = Math.max(0, SVSTAT.bestWave | 0), s = Math.max(0, SVSTAT.score | 0); if (!w && !s) return;
+  const all = survRecAll(), key = survRecKey(), old = survRecGet(all, key) || { wave: 0, score: 0 };
+  all[key] = { wave: Math.max(w, old.wave), score: Math.max(s, old.score) };
+  try { localStorage.setItem(SVREC_KEY, JSON.stringify(all)); } catch (e) { /* stockage refusé : la partie ne compte pas */ }
+}
+/* Fin de la partie (survEndFill, matchPay), une fois : wave et score vrais pour ce qui vient de tomber, comparé aux records d'avant la partie
+   (SVSC.base : ceux de la partie sont écrits au fil des vagues). La première partie d'une clé ne bat rien, elle pose le record ; old : celui d'avant */
 function survRecCheck() {
   if (SVSC.rec) return SVSC.rec;
-  const all = survRecAll(), key = survRecKey(), old = all[key] && typeof all[key] === 'object' ? all[key] : null;
-  const w = Math.max(0, SVSTAT.bestWave | 0), s = Math.max(0, SVSTAT.score | 0), ow = old ? Math.max(0, old.wave | 0) : 0, os = old ? Math.max(0, old.score | 0) : 0;
-  SVSC.rec = { key, wave: !!old && w > ow, score: !!old && s > os };
-  all[key] = { wave: Math.max(w, ow), score: Math.max(s, os) };
-  try { localStorage.setItem(SVREC_KEY, JSON.stringify(all)); } catch (e) { /* stockage refusé : la partie ne compte pas */ }
+  const key = survRecKey(), old = survRecGet(SVSC.base, key), w = Math.max(0, SVSTAT.bestWave | 0), s = Math.max(0, SVSTAT.score | 0);
+  SVSC.rec = { key, old, wave: !!old && w > old.wave, score: !!old && s > old.score };
+  survRecSave();
   return SVSC.rec;
 }
 /* Le bandeau de l'écran de fin quand un record tombe : une tuile sur toute la largeur de la grille, aux couleurs de l'XP (la tuile du record
    battu en prend le filet) */
 function survRecRibbon(R) {
+  survRecCss();
+  return R && (R.wave || R.score) ? `<div class="st sv-rec"><span>${esc(_t('Nouveau record'))}</span></div>` : '';
+}
+/* Les styles de ce bandeau et de la ligne « Record à battre » (survRecLine, 09ib-survie-bilan.js) */
+function survRecCss() {
   if (!document.getElementById('survRecCss')) {
     const st = document.createElement('style'); st.id = 'survRecCss';
     st.textContent = '#endStats .sv-rec{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:center;padding-top:6px;padding-bottom:6px;background:var(--acc);border-color:var(--acc)}'
       + '#endStats .sv-rec span{overflow:visible;white-space:normal;text-align:center;font-size:var(--fs-s);letter-spacing:.12em;color:var(--acc-ink)}'
-      + '#endStats .st.rec{border-color:var(--acc-line);box-shadow:inset 0 3px 0 var(--acc)}#endStats .st.rec b{color:var(--acc)}';
+      + '#endStats .st.rec{border-color:var(--acc-line);box-shadow:inset 0 3px 0 var(--acc)}#endStats .st.rec b{color:var(--acc)}'
+      + '#endStats .sv-old{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:2px 12px;padding-top:6px;padding-bottom:6px}#endStats .sv-old b{margin:0;font-size:var(--fs-m)}';
     document.head.appendChild(st);
   }
-  return R && (R.wave || R.score) ? `<div class="st sv-rec"><span>${esc(_t('Nouveau record'))}</span></div>` : '';
 }
 
 /* ---------- Tableau des scores (09-game.js) et état publié (09c-net.js) ---------- */
@@ -143,13 +158,15 @@ function survBoardTeam(t, L) { return MATCH.mode === 'zombie' ? L.reduce((s, x) 
 function survPresOut(e, p) {
   if (MATCH.mode !== 'zombie') return;
   p.zk = e.zKills | 0;
-  if (e === PL.ent) p.zs = SVSTAT.score | 0;
+  // (ses fois à terre, ses relevés et ses planches : les colonnes du tableau, 09ib-survie-bilan.js)
+  if (e === PL.ent) { p.zs = SVSTAT.score | 0; p.zx = [SVSTAT.downs, SVSTAT.revives, SVSTAT.boards]; }
   // la bourse d'un invité et la dernière réponse de l'hôte qu'il a appliquée (09ib-survie-boutiques.js)
   shopPresOut(e, p);
 }
 /* ... et reçu d'un autre joueur (netApply) : un autre survivant dans la partie la range parmi les records en équipe */
 function survPresIn(e, P) {
   e.zKills = clamp(P.zk | 0, 0, 1e6); e.svScore = clamp(P.zs | 0, 0, 1e8);
+  if (Array.isArray(P.zx)) { const S = e.svSt || (e.svSt = {}); S.downs = clamp(P.zx[0] | 0, 0, 9999); S.revives = clamp(P.zx[1] | 0, 0, 9999); S.boards = clamp(P.zx[2] | 0, 0, 9999); }
   shopPresIn(e, P);
   if (SV.on && MATCH.mode === 'zombie') SVSC.team = true;
 }

@@ -466,10 +466,17 @@ function soldierGeometry(skin, lod) {
 /* Matière d'une tenue vue par un allié (rel 0 : teinte claire, bandes vertes) ou par un ennemi (rel 1 : teinte sombre,
    bandes rouges) ; partagée, un seul programme pour toutes (seules ses valeurs changent) */
 const SOLDIER_MATS = {};
+/* Lumière propre des bandes d'un ennemi (uSkGlow, skinTagPatch), selon la carte : pleine là où une tenue se perd dans le décor (sable, basalte, neige sous la
+   tempête), légère sur les cartes claires et dégagées. Une bande de tissu qui accroche la lumière : ni halo, ni contour, et rien à travers un mur. Les alliés
+   n'en ont pas (leur nom les marque déjà), les morts de la survie n'ont pas de bandes. */
+const BAND_GLOW = { sable: 1, tephra: 1, givre: 1 }, BAND_GLOW_MID = 0.4;
+const bandGlow = () => (CURMAP.id in BAND_GLOW ? BAND_GLOW[CURMAP.id] : BAND_GLOW_MID);
+function bandGlowMap() { for (const k in SOLDIER_MATS) { const U = SOLDIER_MATS[k].userData; if (U.rel) U.skU.glow.value = bandGlow(); } } // au chargement d'une carte (mapCompile)
 function soldierMaterial(skin, rel) {
   const k = skin + rel; if (SOLDIER_MATS[k]) return SOLDIER_MATS[k];
   const m = gearMaterial(skin, 'tp');
   skinTone(skin, rel, m.color); skinRelColor(rel, m.userData.skU.tag.value);
+  m.userData.rel = rel ? 1 : 0; m.userData.skU.glow.value = rel ? bandGlow() : 0;
   return (SOLDIER_MATS[k] = csmMaterial(m)); // ombres en cascade : setupShadows reprend celles créées avant lui (soldierMatsCsm)
 }
 /* Matières créées avant les ombres en cascade et pas encore dans la scène (une tenue qu'aucun soldat ne porte au démarrage) */

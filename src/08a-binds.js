@@ -1,7 +1,7 @@
 /* ==========================================================================
    TOUCHES DU CLAVIER
    Chaque action du joueur a une touche par défaut (BIND_DEFS) ; Options, Commandes permet d'en choisir une autre (Settings.binds :
-   action => code de touche, seulement les écarts). Le reste du jeu continue de lire les touches par défaut (KEYS.KeyW, 'KeyR'...) : onKey
+   action => code de touche, seulement les écarts ; Désigner à part, bindPut). Le reste du jeu continue de lire les touches par défaut (KEYS.KeyW, 'KeyR'...) : onKey
    passe chaque touche par keyCanon, qui renvoie la touche par défaut de l'action à laquelle elle est liée (ou '' pour une touche par défaut
    libérée, qui ne commande plus rien). Les commandes tactiles et la manette, qui écrivent directement KEYS.Space, ne sont pas concernées.
    Touches réservées (non liables) : Échap, P (pause), T (discussion), Entrée (passer la killcam), touches de fonction.
@@ -13,14 +13,18 @@ const BIND_DEFS = [
   ['jump', 'Space', _t('Sauter')], ['sprint', 'ShiftLeft', _t('Sprinter, retenir son souffle en lunette')],
   ['crouch', 'ControlLeft', _t('S\u0027accroupir (maintenu), glisser en sprintant')], ['crouchT', 'KeyC', _t('S\u0027accroupir (bascule), glisser en sprintant')],
   ['reload', 'KeyR', _t('Recharger')], ['w1', 'Digit1', _t('Arme principale')], ['w2', 'Digit2', _t('Arme secondaire')], ['swap', 'KeyQ', _t('Changer d\u0027arme')],
-  ['knife', 'KeyF', _t('Couteau (maintenir pour le garder en main)')], ['nade', 'KeyG', _t('Grenade (maintenir pour la garder en main)')], ['use', 'KeyE', _t('Ramasser l\u0027arme au sol')], ['inspect', 'KeyI', _t('Inspecter l\u0027arme')],
+  ['knife', 'KeyF', _t('Couteau (maintenir pour le garder en main)')], ['nade', 'KeyG', _t('Grenade (maintenir pour la garder en main)')], ['use', 'KeyE', _t('Action (ramasser, clouer, relever, acheter)')], ['inspect', 'KeyI', _t('Inspecter l\u0027arme')],
   ['grapple', 'KeyV', _t('Grappin')], ['ks1', 'Digit4', _t('Première série')], ['ks2', 'Digit5', _t('Deuxième série')], ['ks3', 'Digit6', _t('Troisième série')], ['board', 'Tab', _t('Tableau des scores')],
+  ['ping', 'KeyX', _t('Désigner (maintenir pour donner un ordre)')], // (09mb-pings.js) en dernier : qui avait déjà mis une autre action sur X la garde (bindPing)
 ];
 const BIND_RESERVED = new Set(['Escape', 'KeyP', 'KeyT', 'Enter', 'NumpadEnter', 'MetaLeft', 'MetaRight', 'ContextMenu', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
-const BIND = { rev: new Map(), dead: new Set(), layout: null, capture: null };
-const bindDefault = (a) => BIND_DEFS.find((d) => d[0] === a)[1];
+const BIND = { rev: new Map(), dead: new Set(), layout: null, capture: null, ed: null, on: false }; // capture : l'action qui attend sa touche, dans la liste ed (bindEditor)
+const bindDefault = (a) => (BIND_DEFS.find((d) => d[0] === a) || [])[1]; // (une action inconnue, écrite par une version plus récente : rien, et elle reste rangée)
 const bindValid = (c) => typeof c === 'string' && /^[A-Za-z0-9]{1,20}$/.test(c) && !BIND_RESERVED.has(c) && !/^F\d{1,2}$/.test(c);
-function bindOf(a) { const o = Settings.binds && Settings.binds[a]; return bindValid(o) ? o : bindDefault(a); }
+function bindOf(a) { const o = a === 'ping' ? Settings.pingKey : Settings.binds && Settings.binds[a]; return bindValid(o) ? o : bindDefault(a); }
+/* Désigner (6.5.0) est rangée à part des autres : parmi elles, la 6.4.0 (site revenu en arrière) s'arrêtait sur cette action inconnue, et plus aucune touche
+   ne pouvait y être changée */
+function bindPut(a, code) { if (a === 'ping') Settings.pingKey = code === bindDefault(a) ? '' : code; else Settings.binds[a] = code; }
 function bindRebuild() {
   BIND.rev = new Map(); BIND.dead = new Set();
   for (const [a, def] of BIND_DEFS) { const c = bindOf(a); if (!BIND.rev.has(c)) BIND.rev.set(c, def); } // deux actions sur la même touche : la première l'emporte
@@ -42,14 +46,21 @@ function bindSet(a, code) {
   if (!bindValid(code)) return false;
   Settings.binds = Settings.binds || {};
   const old = bindOf(a), other = BIND_DEFS.find((d) => d[0] !== a && bindOf(d[0]) === code);
-  if (other) Settings.binds[other[0]] = old;
-  Settings.binds[a] = code;
+  if (other) bindPut(other[0], old);
+  bindPut(a, code);
   for (const k of Object.keys(Settings.binds)) if (Settings.binds[k] === bindDefault(k)) delete Settings.binds[k]; // seulement les écarts
   saveSettings(); bindRebuild(); for (const k in KEYS) KEYS[k] = false; syncKeyboardLock();
   return true;
 }
-function bindReset() { Settings.binds = {}; saveSettings(); bindRebuild(); for (const k in KEYS) KEYS[k] = false; syncKeyboardLock(); }
+function bindReset() { Settings.binds = {}; Settings.pingKey = ''; saveSettings(); bindRebuild(); for (const k in KEYS) KEYS[k] = false; syncKeyboardLock(); }
 if (navigator.keyboard && navigator.keyboard.getLayoutMap) navigator.keyboard.getLayoutMap().then((m) => { BIND.layout = m; }).catch(() => { /* disposition inconnue */ });
+/* 6.5 : la touche Désigner n'existait pas. À qui a déjà pris X pour une autre action (ou, dans la 6.4.0 revenue un temps, la touche où elle était allée),
+   elle va sur la première touche libre */
+(function bindPing() {
+  const prise = (k) => BIND_DEFS.some((d) => d[0] !== 'ping' && bindOf(d[0]) === k); if (!prise(bindOf('ping'))) return;
+  const c = ['KeyX', 'KeyB', 'KeyN', 'KeyH', 'KeyY', 'KeyU', 'KeyJ'].find((k) => !prise(k));
+  if (c) { bindPut('ping', c); saveSettings(); }
+})();
 bindRebuild();
 
 /* Raccourcis du navigateur pendant la partie (Ctrl+Maj+lettre ouvre une fenêtre, une recherche d'onglets ou fait sortir la souris du jeu) :
@@ -63,37 +74,39 @@ function bindGuard(e) {
 addEventListener('keydown', bindGuard, true);
 addEventListener('keyup', bindGuard, true);
 
-/* Éditeur des touches (Options, Commandes) : une ligne par action, un clic puis la touche voulue ; Échap annule, Retour arrière remet celle par défaut */
+/* La touche voulue, pour la ligne qui attend. L'éditeur existe deux fois (menu et pause) et se refait à chaque visite de l'onglet : une seule écoute pour tous,
+   qui répond à la liste où l'on a cliqué (avant la 6.5.0, chaque visite ajoutait la sienne, et la première, dont la liste n'était plus à l'écran, prenait la touche) */
+function bindTake(e) {
+  const a = BIND.capture, E = BIND.ed; if (!a) return;
+  if (!E.h.getClientRects().length) { BIND.capture = null; return; } // (écran quitté sans choisir : la touche garde son rôle)
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (e.type === 'keyup') return;
+  if (e.code === 'Escape') BIND.capture = null;
+  else if (bindSet(a, e.code === 'Backspace' || e.code === 'Delete' ? bindDefault(a) : e.code)) BIND.capture = null;
+  else { E.draw(true); E.note.textContent = _t('Cette touche est réservée (Échap, P, T, Entrée, flèches et touches de fonction).'); return; } // (dit aussi dans la ligne : le bas de la liste est rarement à l'écran)
+  E.draw();
+}
+/* Éditeur des touches (Options, Commandes) : une ligne par action, un clic puis la touche voulue ; Échap annule, Retour arrière remet celle par défaut.
+   Rend de quoi le redessiner quand les Options se rouvrent sur cet onglet (syncOptions, 09e-menus.js) */
 function bindEditor(root) {
-  const h = document.createElement('dl'); h.className = 'keys binds'; const note = document.createElement('p');
-  const draw = () => {
-    h.innerHTML = '';
+  const h = document.createElement('dl'), note = document.createElement('p'), E = { h, note, draw: null }; h.className = 'keys binds'; note.className = 'hint';
+  if (!BIND.on) { BIND.on = true; addEventListener('keydown', bindTake, true); addEventListener('keyup', bindTake, true); }
+  const draw = E.draw = (prise) => {
+    h.innerHTML = ''; note.textContent = _t('Clic sur une touche puis la nouvelle touche (Retour arrière : remettre celle par défaut). Hors plein écran, Ctrl+Maj avec une lettre peut déclencher un raccourci du navigateur. Préférez d\u0027autres touches ou jouez en plein écran.');
     for (const [a, , label] of BIND_DEFS) {
       const kp = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd'), b = document.createElement('button'); kp.className = 'kp'; // une paire action-touche (deux colonnes sur écran large)
+      const wait = BIND.ed === E && BIND.capture === a;
       dt.textContent = label; b.type = 'button'; b.className = 'kb' + (bindOf(a) !== bindDefault(a) ? ' changed' : '');
-      b.textContent = BIND.capture === a ? _t('Appuyez sur une touche...') : keyLabel(bindOf(a));
-      if (BIND.capture === a) b.classList.add('wait');
-      b.addEventListener('click', () => { BIND.capture = a; draw(); b.focus(); });
+      b.textContent = !wait ? keyLabel(bindOf(a)) : prise ? _t('Touche réservée') : _t('Appuyez sur une touche...');
+      if (wait) b.classList.add('wait');
+      b.addEventListener('click', () => { BIND.capture = a; BIND.ed = E; draw(); });
       dd.appendChild(b); kp.append(dt, dd); h.appendChild(kp);
     }
   };
-  const onKeyCap = (e) => {
-    if (!BIND.capture) return;
-    e.preventDefault(); e.stopImmediatePropagation();
-    if (e.type === 'keyup') return;
-    const a = BIND.capture;
-    if (e.code === 'Escape') { BIND.capture = null; draw(); return; }
-    if (e.code === 'Backspace' || e.code === 'Delete') { bindSet(a, bindDefault(a)); BIND.capture = null; draw(); return; }
-    if (!bindValid(e.code)) { note.textContent = _t('Cette touche est réservée (Échap, P, T, Entrée, flèches et touches de fonction).'); return; }
-    bindSet(a, e.code); BIND.capture = null; draw();
-  };
-  addEventListener('keydown', onKeyCap, true); addEventListener('keyup', onKeyCap, true);
   draw(); root.appendChild(h);
   const row = document.createElement('div'); row.className = 'orow';
   const r = document.createElement('button'); r.type = 'button'; r.className = 'btn'; r.textContent = _t('Rétablir les touches par défaut');
   r.addEventListener('click', () => { bindReset(); BIND.capture = null; draw(); sfxUi('click'); });
-  row.append(document.createElement('span'), r); root.appendChild(row);
-  note.className = 'hint'; note.textContent = _t('Clic sur une touche puis la nouvelle touche (Retour arrière : remettre celle par défaut). Hors plein écran, Ctrl+Maj avec une lettre peut déclencher un raccourci du navigateur. Préférez d\u0027autres touches ou jouez en plein écran.');
-  root.appendChild(note);
+  row.append(document.createElement('span'), r); root.append(row, note);
   return draw;
 }

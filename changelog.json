@@ -1,5 +1,238 @@
 [
   {
+    "version": "6.5.0",
+    "date": "2026-12-26",
+    "title": "Votre escouade vous écoute",
+    "title_en": "Your squad listens",
+    "changes": [
+      {
+        "t": "new",
+        "x": "Montrez ce que vous voyez. Un appui sur X, un clic du milieu, la croix gauche de la manette ou le bouton Désigner marque un ennemi, un point, une arme ou un endroit pour toute l'équipe. Deux appuis rapides au même endroit signalent un danger. Hors survie, un ennemi marqué puis abattu par un allié vous rapporte 25 points.",
+        "x_en": "Show what you see. Press X, click the middle mouse button, press left on the d-pad or tap the Ping button to mark an enemy, a point, a weapon or a place for your whole team. Two quick presses on the same spot mean danger. Outside survival, an enemy you marked brings you 25 points when a teammate takes them down."
+      },
+      {
+        "t": "new",
+        "x": "Donnez des ordres à votre escouade. Gardez la même commande enfoncée et choisissez sur l'anneau, me suivre, aller là, tenir ici ou reprendre leur route. Les bots alliés répondent et le font, en équipe, en Domination, en survie et en ligne.",
+        "x_en": "Give your squad orders. Hold the same control and pick one on the ring, follow me, go there, hold here or as you were. Allied bots answer and do it, in team deathmatch, Domination, survival and online."
+      },
+      {
+        "t": "new",
+        "x": "Vos compagnons de survie jouent avec vous. Ils gardent les fenêtres de la pièce où vous êtes, réparent, clouent, vous dégagent quand les morts vous tiennent et viennent vous relever si vous tombez. La partie continue tant que l'un d'eux peut vous relever.",
+        "x_en": "Your survival companions play with you. They guard the windows of the room you are in, repair, board up, shoot the dead off you and come to revive you if you go down. The run goes on as long as one of them can get you back up."
+      },
+      {
+        "t": "new",
+        "x": "Votre parcours sur la page Profil. Niveau, armes, défis et records de survie s'y lisent, même sans compte. Tout est gardé sur votre appareil.",
+        "x_en": "Your career on the Profile page. Level, weapons, challenges and survival records can all be read there, even without an account. Everything is kept on your device."
+      },
+      {
+        "t": "new",
+        "x": "De quoi apprendre en jouant. Un conseil différent s'affiche à chaque chargement, et au clavier comme à la manette, les trois premières parties d'un débutant rappellent les commandes de base pendant le compte à rebours.",
+        "x_en": "Learn while you play. A different tip appears at every loading screen, and on a keyboard or a gamepad a new player's first three matches show the basic controls during the countdown."
+      },
+      {
+        "t": "new",
+        "x": "La visée se règle plus finement. Vitesse à part dans la lunette, souris de 0,05 à 3 avec les centimètres par tour, champ de vision horizontal affiché sous le vertical, sprint en bascule au clavier, et une option qui calme les flashs et les secousses.",
+        "x_en": "Aiming has finer settings. A separate speed for the scope, mouse from 0.05 to 3 with the centimetres per turn, the horizontal field of view shown under the vertical one, a sprint toggle on the keyboard, and an option that calms flashes and shaking."
+      },
+      {
+        "t": "new",
+        "x": "Un réglage de luminosité. Dans Options, Vidéo, montez-la jusqu'à deviner le carré dans la case noire. Il agit tout de suite.",
+        "x_en": "A brightness setting. In Options, Video, raise it until you can just make out the square in the black box. It acts at once."
+      },
+      {
+        "t": "improved",
+        "x": "En survie, on voit ce que font vos compagnons. La liste de l'équipe, sous la mini-carte, montre leur santé et leur tâche du moment. Elle était cachée sur ordinateur.",
+        "x_en": "In survival you can see what your companions are doing. The team list, under the minimap, shows their health and what they are busy with. It used to be hidden on a computer."
+      },
+      {
+        "t": "improved",
+        "x": "Les bots tiennent leurs positions. Arrivés à un endroit à garder, ils y restent et le surveillent au lieu de repartir aussitôt.",
+        "x_en": "Bots hold their positions. Once they reach a place to guard, they stay and watch it instead of leaving at once."
+      },
+      {
+        "t": "improved",
+        "x": "La pause met vraiment en pause. En solo, la partie s'arrête derrière le menu, le son avec elle, au lieu de continuer sans vous. Elle se met aussi en pause toute seule quand vous quittez la fenêtre ou l'onglet. En ligne elle continue, et le menu le dit.",
+        "x_en": "Pause really pauses. In a solo game the match now stops behind the menu, sound included, instead of going on without you. It also pauses by itself when you leave the window or the tab. Online the match goes on, and the menu says so."
+      },
+      {
+        "t": "improved",
+        "x": "Quitter ne fait plus perdre la partie. Il faut deux appuis, et l'XP gagnée comme les records de survie sont gardés, même si la page se ferme en pleine partie. Une survie en solo arrêtée avant la fin montre ses résultats.",
+        "x_en": "Leaving no longer throws the match away. It takes two presses, and both the XP you earned and your survival records are kept, even if the page closes in the middle of a match. A solo survival run stopped early shows its results."
+      },
+      {
+        "t": "improved",
+        "x": "Les résultats vous attendent. En solo, l'écran de fin n'a plus de minuteur et propose la carte suivante. En ligne, il patiente un peu plus quand vous le lisez.",
+        "x_en": "Results wait for you. In a solo game the end screen has no timer any more and offers the next map. Online it waits a little longer while you are reading."
+      },
+      {
+        "t": "improved",
+        "x": "La survie a ses propres chiffres. La pause montre la vague, les morts restants, vos points, vos planches et le record à battre. Le tableau des scores et les résultats comptent les morts abattus, les fois à terre, les équipiers relevés et les planches clouées. En ligne, les invités lisent la même fin que l'hôte, ce qui n'était pas le cas après une extraction réussie.",
+        "x_en": "Survival has its own figures. The pause screen shows the wave, the dead left, your points, your planks and the record to beat. The scoreboard and the results count kills, downs, revives and planks nailed. Online, guests now read the same ending as the host, which was not the case after a successful escape."
+      },
+      {
+        "t": "improved",
+        "x": "Halcyon est bien plus légère à afficher. Les rideaux, les portes et les gros meubles sont dessinés d'un bloc, ce qui fait passer la galerie d'environ 1 460 objets à dessiner par image à 550.",
+        "x_en": "Halcyon is much lighter to draw. Shutters, doors and heavy furniture are drawn in one piece, which takes the mall from about 1,460 things to draw per frame down to 550."
+      },
+      {
+        "t": "improved",
+        "x": "À la manette, X recharge aussi en survie. Un appui bref recharge tant que le chargeur est entamé, un appui maintenu cloue, relève ou achète, et l'invite à l'écran le dit.",
+        "x_en": "On a gamepad, X also reloads in survival. A quick press reloads while the magazine is not full, holding it boards up, revives or buys, and the prompt on screen says so."
+      },
+      {
+        "t": "improved",
+        "x": "Votre prochaine série s'annonce. Quand il ne manque plus qu'une élimination, son nom s'affiche un instant.",
+        "x_en": "Your next killstreak announces itself. When you are one kill away, its name shows for a moment."
+      },
+      {
+        "t": "improved",
+        "x": "Sur téléphone, on joue tout de suite. La page d'installation ne barre plus la route, elle propose de jouer ou d'installer. Les réglages se touchent mieux, et la vie se lit d'un coup d'œil.",
+        "x_en": "On a phone you play right away. The install page no longer stands in the way, it lets you play or install. Settings are easier to touch, and your health can be read at a glance."
+      },
+      {
+        "t": "improved",
+        "x": "Solo et Survie gardent chacun leur carte. Choisir une carte de survie ne change plus vos parties en solo, chaque page ne montre que ses cartes, et celle de la survie affiche votre record.",
+        "x_en": "Solo and Survival each keep their own map. Picking a survival map no longer changes your solo matches, each page shows only its own maps, and the survival page displays your record."
+      },
+      {
+        "t": "improved",
+        "x": "Jouer avec des amis demande un geste de moins. Le salon privé s'ouvre tout de suite, et l'autre bouton rejoint une partie avec un code.",
+        "x_en": "Playing with friends takes one step less. The private lobby opens at once, and the other button joins a game with a code."
+      },
+      {
+        "t": "improved",
+        "x": "Un premier match plus accueillant. Les nouveaux joueurs affrontent des bots Réguliers au lieu de Vétérans, avec une souris moins nerveuse. Vos réglages à vous ne changent pas.",
+        "x_en": "A friendlier first match. New players face Regular bots instead of Veterans, with a calmer mouse. Your own settings do not change."
+      },
+      {
+        "t": "improved",
+        "x": "Les pages se lisent mieux. Le nom des cartes ressort sur toutes les vignettes, les détails d'une classe tiennent sur deux colonnes quand l'écran est assez large, les nouveautés se déplient version par version, et le clavier comme la manette retrouvent leur place en quittant une page.",
+        "x_en": "Pages are easier to read. Map names stand out on every thumbnail, the details of a class fit in two columns when the screen is wide enough, news unfold version by version, and both keyboard and gamepad find their place again when you leave a page."
+      },
+      {
+        "t": "improved",
+        "x": "Les anglophones sont accueillis en anglais. Le début du chargement et le titre s'affichaient d'abord en français pour tout le monde, et l'aperçu des liens partagés restait en français.",
+        "x_en": "English speakers are welcomed in English. The start of the loading screen and the title first appeared in French for everyone, and the preview of shared links stayed in French."
+      },
+      {
+        "t": "improved",
+        "x": "Une page de confidentialité plus claire. Elle est courte et ne parle plus de services que le site n'a pas.",
+        "x_en": "A clearer privacy page. It is short and no longer mentions services the site does not have."
+      },
+      {
+        "t": "improved",
+        "x": "Les adversaires se voient mieux dans la pénombre. Leurs bandes de couleur luisent un peu selon la carte, et le viseur a un contour sombre qui le détache de tout décor.",
+        "x_en": "Enemies are easier to see in the gloom. Their coloured bands glow a little depending on the map, and the crosshair has a dark outline that sets it apart from any background."
+      },
+      {
+        "t": "improved",
+        "x": "L'écran prévient mieux. L'arc de dégâts montre d'où vient une explosion, une grenade proche s'annonce, en ambre quand c'est la vôtre, et une arme vide le dit puis laisse la place à l'autre.",
+        "x_en": "The screen warns you better. The damage arc points at the blast that hit you, a grenade close by announces itself, in amber when it is your own, and an empty weapon says so and hands over to the other one."
+      },
+      {
+        "t": "improved",
+        "x": "Les points de Domination ne se perdent plus. Leur lettre reste au bord de l'écran et de la mini-carte quand ils sont hors de vue.",
+        "x_en": "Domination points no longer get lost. Their letter stays at the edge of the screen and of the minimap when they are out of sight."
+      },
+      {
+        "t": "improved",
+        "x": "Le silencieux cache vraiment le tireur. Un tir silencieux ne se voit plus sur la mini-carte au-delà de 12 m, pour un camp comme pour l'autre.",
+        "x_en": "The suppressor really hides the shooter. A quiet shot no longer shows on the minimap beyond 12 m, for either side."
+      },
+      {
+        "t": "improved",
+        "x": "La nuit reste noire, mais on y lit les corps. Un filet de lune détache les morts du décor, et la lueur des lampes s'éteint en douceur au lieu de former des marches.",
+        "x_en": "Nights stay dark, but bodies can be read. A rim of moonlight sets the dead apart from the background, and the glow of lamps fades smoothly instead of in steps."
+      },
+      {
+        "t": "fixed",
+        "x": "La survie en ligne va jusqu'au bout. Une partie entre amis s'arrêtait pour tout le monde au bout de cinq, dix ou quinze minutes, la durée réglée pour les autres modes, et une survie sans fin se terminait dès le départ.",
+        "x_en": "Online survival runs to its end. A game with friends stopped for everyone after five, ten or fifteen minutes, the match length set for the other modes, and an endless run ended as soon as it started."
+      },
+      {
+        "t": "fixed",
+        "x": "Deux pièges de la survie ont disparu. Un rideau de fer ou une porte d'acier abîmés se réparent enfin, et après une partie en ligne jouée côté Bravo, vos compagnons ne vous tirent plus dessus.",
+        "x_en": "Two survival traps are gone. A damaged shutter or steel door can be repaired at last, and after an online match on the Bravo side your companions no longer shoot at you."
+      },
+      {
+        "t": "fixed",
+        "x": "Les morts trouvent mieux leur chemin. À Halcyon, ils ne font plus demi-tour entre deux portes, et ils montent vous chercher à l'étage au lieu d'attendre sous vos pieds.",
+        "x_en": "The dead find their way better. In Halcyon they no longer turn back between two doors, and they climb up to get you instead of waiting under your feet."
+      },
+      {
+        "t": "fixed",
+        "x": "Une erreur ne fige plus le jeu. Il fallait recharger la page. Un paquet de textures ou de sons perdu en route est aussi redemandé, et le jeu prévient s'il manque encore. Sur iPhone, le son revient après un appel.",
+        "x_en": "An error no longer freezes the game. You had to reload the page. A texture or sound pack lost on the way is also asked for again, and the game tells you if it is still missing. On an iPhone the sound comes back after a call."
+      },
+      {
+        "t": "fixed",
+        "x": "Les commandes ne se coincent plus. Une touche lâchée pendant la relecture de votre mort ne vous fait plus marcher tout seul, le tableau des scores se referme, un drone perdu ne vous laisse plus accroupi à la manette, et Maj retient le souffle en lunette même quand la visée est en bascule.",
+        "x_en": "Controls no longer get stuck. A key let go during the replay of your death no longer makes you walk on your own, the scoreboard closes, losing a drone no longer leaves you crouched on a gamepad, and Shift holds your breath in the scope even when aiming is a toggle."
+      },
+      {
+        "t": "fixed",
+        "x": "Changer une touche marche à tous les coups. Dans les Options, la ligne affiche la touche choisie même quand vous revenez sur l'onglet, et une ligne quittée sans choisir ne prend plus la touche suivante.",
+        "x_en": "Changing a key works every time. In the Options, the row shows the key you picked even when you come back to the tab, and a row you leave without choosing no longer takes the next key you press."
+      },
+      {
+        "t": "fixed",
+        "x": "Deux onglets ne s'effacent plus l'un l'autre. Un lien d'invitation ouvre souvent le jeu une seconde fois, et l'onglet resté ouvert pouvait effacer l'XP, les armes, les classes et les réglages de l'autre.",
+        "x_en": "Two tabs no longer wipe each other. An invite link often opens the game a second time, and the tab left open could erase the XP, weapon progress, classes and settings of the other."
+      },
+      {
+        "t": "fixed",
+        "x": "Tephra n'est plus dans le noir. Les laboratoires, le hall et la salle de contrôle sont éclairés par leurs plafonniers, et on y voit enfin qui s'y cache.",
+        "x_en": "Tephra is no longer in the dark. The labs, the hall and the control room are now lit by their ceiling lights, so you can finally see who is hiding there."
+      },
+      {
+        "t": "fixed",
+        "x": "Le toit de la halle aux poissons de Kervénec est entier, vu de l'intérieur. On voyait le ciel à travers son lanterneau et ses pignons.",
+        "x_en": "The roof of Kervénec's fish market is whole when seen from inside. You could see the sky through its skylight and its gables."
+      },
+      {
+        "t": "fixed",
+        "x": "Holloway et Halcyon sont plus solides. À la ferme, les arbres du fond ont un vrai tronc et des branches, le tas de bûches n'est plus creux, et on ne traverse plus les arbres du bord. À la galerie, les bennes et le chariot élévateur arrêtent les balles et les joueurs.",
+        "x_en": "Holloway and Halcyon are more solid. On the farm, the trees in the distance have real trunks and branches, the woodpile is no longer hollow, and you can no longer walk through the trees at the edge. At the mall, the dumpsters and the forklift stop bullets and players."
+      },
+      {
+        "t": "fixed",
+        "x": "Les rochers de plusieurs cartes et l'église de Meltem n'ont plus de textures étirées en éventail, et l'abside de cette église n'a plus de jour sous sa voûte. Le kiosque d'Hortus tient sur ses poteaux et a un plafond, la neige des tunnels de Val-Blanc repose sur la roche, les boutiques fermées de Khamsin ont une grille, et ses étagères portent vraiment leurs caisses.",
+        "x_en": "Rocks on several maps and the church on Meltem no longer have textures smeared into fans, and the apse of that church no longer shows daylight under its vault. The Hortus gazebo sits on its posts and has a ceiling, the snow over the Val-Blanc tunnels rests on the rock, Khamsin's closed shops have a gate, and its racks really hold their crates."
+      },
+      {
+        "t": "fixed",
+        "x": "Deux à-coups en moins. Une grenade au marché aux poissons ne fait plus ramer le jeu, et changer d'arme pour la première fois ne fige plus l'image un instant.",
+        "x_en": "Two stutters gone. A grenade in the fish market no longer slows the game down, and switching to a weapon for the first time no longer freezes the picture for a moment."
+      },
+      {
+        "t": "fixed",
+        "x": "Les deux équipes se battent à armes égales. Les bots des deux camps tirent leurs armes des mêmes familles.",
+        "x_en": "Both teams fight on equal terms. Bots on both sides draw their weapons from the same families."
+      },
+      {
+        "t": "fixed",
+        "x": "La cadence de tir ne dépend plus de votre ordinateur. À 60 images par seconde, les armes rapides tiraient moins vite qu'annoncé.",
+        "x_en": "Rate of fire no longer depends on your computer. At 60 frames per second, fast weapons fired slower than advertised."
+      },
+      {
+        "t": "fixed",
+        "x": "L'image est plus stable. Grilles, câbles et rambardes ne clignotent plus d'une image à l'autre, et au loin les fenêtres, les volets et les coulées de lave de Tephra ne se zèbrent plus.",
+        "x_en": "The picture is steadier. Grids, cables and railings no longer flicker from one frame to the next, and far windows, shutters and the lava flows of Tephra no longer turn into stripes."
+      },
+      {
+        "t": "fixed",
+        "x": "Les plantes ne sont plus noires à l'ombre. Elles reçoivent la lumière du ciel, et Khamsin retrouve ses bougainvilliers en fleur.",
+        "x_en": "Plants are no longer black in the shade. They catch the light of the sky, and Khamsin has its flowering bougainvilleas back."
+      },
+      {
+        "t": "fixed",
+        "x": "On voit à travers les fenêtres de Tephra. Des panneaux blancs fermaient la salle de contrôle et l'observatoire et cachaient qui vous tirait dessus.",
+        "x_en": "You can see through the windows of Tephra. Blank white panels closed the control room and the observatory and hid whoever was shooting at you."
+      }
+    ]
+  },
+  {
     "version": "6.4.0",
     "date": "2026-12-10",
     "title": "Survie : nuits de siège",

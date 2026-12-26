@@ -54,6 +54,7 @@ function allyMarksUpdate() {
     hudStyle(m.el, 'transform', `translate3d(${px}px,${py}px,0) translate(-50%,-100%) scale(${s.toFixed(2)})`);
     hudStyle(m.el, 'opacity', a.toFixed(2));
     hudText(m.nm, o.name);
+    hudCls(m.el, 'ord', ordreMine(o)); // (6.5.0) sous mes ordres : chevron et nom jaunes (07db-ordres.js)
     hudStyle(m.nm, 'opacity', clamp((AM.nameRange - d) / 8, 0, 1).toFixed(1)); // le nom ne s'affiche que de près
   }
   for (let i = n; i < AM.els.length; i++) hudStyle(AM.els[i].el, 'opacity', '0');

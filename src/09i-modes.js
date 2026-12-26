@@ -70,7 +70,7 @@ function modeRoster() {
     soldierLook(e.model, skinOf(e), skinRel(e));
   }
 }
-function modeEnd() { domClear(); if (SV.on) survEnd(); }
+function modeEnd() { pingClear(); ordreClear(); domClear(); if (SV.on) survEnd(); } // marques, anneau, radio et ordres : rien ne reste au menu
 
 /* Mises à jour à chaque image : protection d'apparition, score du match à mort, points de la domination */
 function modeUpdate(dt) {
@@ -352,7 +352,7 @@ function domInit() {
   DOM.acc[0] = DOM.acc[1] = 0; DOM.side = [0, 1];
   DOM.pts = defs.map(([x, z], i) => {
     const id = navNode(x, gy0(x, z), z), y = id >= 0 ? NAV.ny[id] : gy0(x, z);
-    const p = { i, name: DOM.names[i], x, z, y, owner: -1, v: 0, n: [0, 0], contest: false, mmCol: null, mmFill: '', mmLine: '', mmCv: null }; // mm : mini-carte (domMinimap)
+    const p = { i, name: DOM.names[i], x, z, y, owner: -1, v: 0, n: [0, 0], contest: false, ping: false, mmCol: null, mmFill: '', mmLine: '', mmCv: null }; // mm : mini-carte (domMinimap)
     domBuild(p);
     return p;
   });
@@ -502,6 +502,24 @@ function domKillBonus(a, v) {
 }
 
 /* Image par image : couleurs et fanion des balises, repères à l'écran, barre de capture, pastilles du score */
+/* Place d'un point du monde sur l'écran, dans _dv.x et _dv.y (-1 à 1) : en place dans la vue, retenue au bord sur une ellipse, qui passe à l'écart de la
+   mini-carte, du score et des munitions, rangés dans les coins. Rend vrai si le point est hors de la vue ; _dv.z est alors l'angle de la flèche (radians, vers la
+   droite depuis le haut). Un point juste dans le dos est en bas ; il glisse vers le côté où tourner. [demi-largeur, en haut, en bas] : in, dans la vue ; out, hors
+   de la vue, sous le score ; tc, de même au doigt, entre les boutons et au-dessus de la vie (comme les marques, 09mb-pings.js). was : il l'était déjà à l'image
+   d'avant (pas de va-et-vient au bord de la vue) ; mix, de 0 à 1 : la lettre glisse de l'une à l'autre au lieu de sauter */
+const DOM_EDGE = { in: [0.9, 0.8, 0.8], out: [0.9, 0.56, 0.8], tc: [0.56, 0.54, 0.5] };
+function domEdge(x, y, z, was, mix = 0) {
+  _dv.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+  const f = 1 / Math.tan((camera.fov * Math.PI) / 360), back = _dv.z > -0.2, w = Math.max(0.2, -_dv.z);
+  // passé le plan de l'écran, la hauteur baisse avec le recul : dans le dos, la lettre fait le tour par le bas, sans saut même en regardant ses pieds.
+  // (1.2 : à 1, la flèche donnerait le cap exact, mais la lettre sauterait en haut pour un point haut placé dans le dos ; au-delà, tout se tasse en bas)
+  let px = (_dv.x * f) / camera.aspect / w, py = ((_dv.y - 1.2 * Math.max(0, _dv.z + 0.2)) * f) / w;
+  const lim = was ? 0.97 : 1, off = back || Math.abs(px) > lim || Math.abs(py) > lim, A = DOM_EDGE.in, B = TOUCH.on ? DOM_EDGE.tc : DOM_EDGE.out, j = py > 0 ? 1 : 2;
+  const k = Math.max(hyp(px / lerp(A[0], B[0], mix), py / lerp(A[j], B[j], mix)), 1e-3);
+  if (off || k > 1) { px /= k; py /= k; }
+  _dv.set(px, py, off ? Math.atan2(px * camera.aspect, py) : 0);
+  return off;
+}
 function domHud(dt) {
   if (!DOM.pts.length) return;
   const me = PL.ent, now = MATCH.time, pulse = 0.65 + 0.35 * Math.sin(now * 6);
@@ -515,14 +533,16 @@ function domHud(dt) {
     p.flagMat.color.setRGB(m[0], m[1], m[2]);
     p.flag.position.y = 0.4 + 2.0 * Math.abs(p.v);
     p.flag.rotation.y = Math.sin(now * 2.2 + p.i) * 0.25;
-    // repère à l'écran
-    _dv.set(p.x, p.y + 3.4, p.z).project(camera);
-    const el = p.el, show = _dv.z < 1 && Math.abs(_dv.x) < 1.1 && Math.abs(_dv.y) < 1.1;
-    hudStyle(el, 'opacity', show ? '1' : '0');
+    // repère à l'écran : en place dans la vue, au bord avec une flèche quand le point en sort ou passe derrière (domEdge) ; rien au bord pour le point où
+    // l'on est, ni, au doigt, sur la barre de capture (la mini-carte garde toutes les lettres), sauf s'il est désigné
+    p.em = damp(p.em || 0, p.edge ? 1 : 0, 14, dt);
+    const el = p.el, edge = p.edge = domEdge(p.x, p.y + 3.4, p.z, p.edge, p.em), show = !(edge && (here || (TOUCH.on && !p.ping && $('domCap').className && _dv.y < 0 && Math.abs(_dv.x) * VIEW.w < 5.3 * TOUCH.R)));
+    hudStyle(el, 'opacity', show ? (edge ? '0.7' : '1') : '0');
     if (show) {
+      if (edge) hudVar(el, '--a', `${Math.round(_dv.z * 57.3)}deg`);
       hudStyle(el, 'transform', `translate(${Math.round((_dv.x * 0.5 + 0.5) * VIEW.w)}px, ${Math.round((-_dv.y * 0.5 + 0.5) * VIEW.h)}px) translate(-50%, -50%)`);
       hudText(el.lastChild, `${Math.round(hyp(p.x - camera.position.x, p.z - camera.position.z))} m`);
-      const cls = 'dpm ' + (p.contest ? 'hot' : p.owner === -1 ? 'none' : p.owner === me.team ? 'ally' : 'enemy');
+      const cls = 'dpm ' + (p.contest ? 'hot' : p.owner === -1 ? 'none' : p.owner === me.team ? 'ally' : 'enemy') + (p.ping ? ' ping' : '') + (edge ? ' edge' : ''); // ping : désigné par l'équipe (09mb-pings.js)
       if (el.className !== cls) el.className = cls;
     }
     const b = $('domB' + p.i), bc = p.contest ? 'hot' : p.owner === -1 ? '' : p.owner === me.team ? 'ally' : 'enemy';
@@ -555,14 +575,17 @@ function domSpot(p, r0, r1) {
 /* Mini-carte : zone et lettre de chaque point, à la couleur de son état (le contexte est déjà tourné vers le cap du joueur). La lettre est
    dessinée une fois par couleur dans une petite toile (domLetter) : écrite à chaque image (police relue, contour et remplissage), elle
    prenait jusqu'à 2 ms par image (rapport de performances du propriétaire, domination sur Kervénec, 280 images par seconde) */
-const DOM_MM = { box: 24, k: 3 }; // toile de la lettre : côté en unités de la mini-carte, pixels par unité
+const DOM_MM = { box: 24, k: 3, edge: 13 }; // toile de la lettre : côté en unités de la mini-carte, pixels par unité ; edge : marge au bord (drawMinimap : 240 de côté, le joueur 14 sous le centre)
 function domMinimap(g, scale, yaw) {
   for (const p of DOM.pts) {
     const col = domColor(p);
     if (p.mmCol !== col) { p.mmCol = col; const c = col.map((x) => Math.round(x * 255)).join(','); p.mmFill = `rgba(${c},0.22)`; p.mmLine = `rgba(${c},0.9)`; domLetter(p, c); if (document.fonts && document.fonts.status === 'loading') p.mmCol = null; } // (police pas encore chargée : la lettre sera refaite)
     g.fillStyle = p.mmFill; g.strokeStyle = p.mmLine; g.lineWidth = 2;
     g.beginPath(); g.arc(p.x * scale, p.z * scale, DOM.rad * scale, 0, TAU); g.fill(); g.stroke();
-    g.save(); g.translate(p.x * scale, p.z * scale); g.rotate(-yaw);
+    // la lettre reste au bord de la mini-carte quand le point en sort, dans sa direction (la mini-carte ne montre qu'une trentaine de mètres)
+    const e = PL.ent.pos, dx = (p.x - e.x) * scale, dz = (p.z - e.z) * scale, c = Math.cos(yaw), s = Math.sin(yaw), sx = dx * c - dz * s, sy = dx * s + dz * c, q = DOM_MM.edge;
+    const k = Math.min(1, (120 - q) / Math.max(1e-3, Math.abs(sx)), (sy > 0 ? 106 - q : 134 - q) / Math.max(1e-3, Math.abs(sy)));
+    g.save(); g.translate(e.x * scale + dx * k, e.z * scale + dz * k); g.rotate(-yaw);
     const B = DOM_MM.box; g.drawImage(p.mmCv, -B / 2, -B / 2, B, B); g.restore();
   }
 }

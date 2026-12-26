@@ -16,7 +16,8 @@ const FIN_TEXT = { win: _t('Victoire'), loss: _t('Défaite'), draw: _t('Égalit�
 const FIN_CLS = { win: 'ally', loss: 'enemy', draw: 'draw' };
 let finTimer = 0;
 
-/* Résultat du match tel qu'il est à cet instant : result (win, loss ou draw), winner (équipe, -1 sans vainqueur d'équipe), sub (phrase de score) */
+/* Résultat du match tel qu'il est à cet instant : result (win, loss ou draw), winner (équipe, -1 sans vainqueur d'équipe), sub (phrase de score) ;
+   la survie y joint parfois word (ses mots à la place de Victoire ou Défaite), look (leur couleur) et stop (partie arrêtée par le joueur) */
 function matchOutcome() {
   if (MATCH.mode === 'zombie') return survOutcome(); // (09ia-survie.js)
   const me = PL.ent, [a, b] = MATCH.score;
@@ -29,6 +30,7 @@ function matchOutcome() {
 }
 /* Ce qui a mis fin à la partie : la limite du mode, sinon le temps */
 function finByLimit() {
+  if (MATCH.mode === 'zombie') return false; // (la survie finit d'elle-même)
   const ffaDone = MATCH.mode === 'ffa' && ffaList().some((e) => e.kills >= MATCH.limit);
   return ffaDone || (MATCH.mode !== 'ffa' && (MATCH.score[0] >= MATCH.limit || MATCH.score[1] >= MATCH.limit));
 }
@@ -53,20 +55,21 @@ function matchFinish() {
   const L = MATCH.lastKill;
   if (MATCH.online && !MATCH.finalPending && MATCH.mode !== 'dom' && L && MATCH.time - L.t < 4 && finByLimit()) MATCH.finalPending = L;
   const out = matchOutcome();
-  MATCH.fin = { t: 0, t0: performance.now(), out, faded: false }; // t suit l'horloge réelle, comme les animations CSS de l'annonce
+  MATCH.fin = { t: 0, t0: performance.now(), out, faded: false, rank: MATCH.mode === 'ffa' ? ffaRank() : 0 }; // t suit l'horloge réelle, comme les animations CSS de l'annonce
   MATCH.over = true;
-  if (MATCH.online && NET.role === 'host') netBroadcast({ t: 'end' }); // les autres joueurs annoncent le résultat en même temps que l'hôte
+  if (!MATCH.online) pauseHold(false); // (partie finie depuis la pause du solo : « Terminer la survie »)
+  if (MATCH.online && NET.role === 'host') netBroadcast({ t: 'end', sr: survEndOut() }); // les autres joueurs annoncent le résultat en même temps que l'hôte
   showLockPrompt(false); chatClose(); ksAbort(); hideDeathScreen(); showScoreboard(false); laneSuspend();
   $('pause').classList.remove('show');
   for (const k in KEYS) KEYS[k] = false; PL.held = false; PL.adsWant = false; LOCK.escArmed = false;
   MATCH.state = 'finish';
   const el = $('fin');
   $('finKick').textContent = finKicker();
-  $('finWord').textContent = FIN_TEXT[out.result];
+  $('finWord').textContent = out.word || FIN_TEXT[out.result]; $('finWord').classList.toggle('long', !!out.word);
   $('finSub').textContent = out.sub;
-  clearTimeout(finTimer); el.className = 'fin show ' + out.result; // l'animation repart de zéro
+  clearTimeout(finTimer); el.className = 'fin show ' + (out.look || out.result); // l'animation repart de zéro
   $('hud').classList.add('finish');
-  sfxMatchEnd(out.result); sfxFinMuffle(true);
+  sfxMatchEnd(out.look || out.result); sfxFinMuffle(true);
 }
 /* Image par image pendant l'annonce : renvoie la vitesse du jeu (1 normal, FIN_SLOW au ralenti). Le temps de l'annonce est le temps réel :
    une machine qui rame n'étire pas l'annonce par rapport à ses animations. */
@@ -81,7 +84,7 @@ function finDone() {
   const F = MATCH.finalPending;
   finClear(true);
   MATCH.state = 'playing';
-  if (F && !F.nocam && startKillcam({ killer: F.killer, victim: F.victim, tEnd: F.t, final: true, info: F.info })) return; // une chute dans le vide ne se rejoue pas
+  if (F && !F.nocam && Settings.killcam !== 'none' && startKillcam({ killer: F.killer, victim: F.victim, tEnd: F.t, final: true, info: F.info })) return; // une chute dans le vide ne se rejoue pas
   endMatch();
 }
 /* Retire l'annonce. fade : un dernier fondu depuis le noir révèle la suite (killcam ou résultats), sinon coupure nette */
@@ -90,7 +93,7 @@ function finClear(fade) {
   $('hud').classList.remove('finish'); sfxFinMuffle(false);
   clearTimeout(finTimer);
   if (fade && el.classList.contains('show')) {
-    el.className = 'fin show from ' + (MATCH.fin ? MATCH.fin.out.result : 'win');
+    el.className = 'fin show from ' + (MATCH.fin ? MATCH.fin.out.look || MATCH.fin.out.result : 'win');
     finTimer = setTimeout(() => { el.className = 'fin'; }, 520);
   } else el.className = 'fin';
 }

@@ -5,10 +5,11 @@
    Échap revient en arrière, les flèches déplacent le focus, Entrée valide.
    Le salon en ligne garde ses éléments et sa logique dans 09c-net.js (netRender).
    ========================================================================== */
-const UI = { screen: 'main', stack: [], busy: false, flow: null, timer: 0, pm: 'home', lobbyBack: false };
+const UI = { screen: 'main', stack: [], busy: false, flow: null, timer: 0, pm: 'home', lobbyBack: false, last: {}, surv: null, amis: '' }; // last : par écran, l'élément d'où l'on est parti (uiFocusKey)
 /* Un changement de classe est appliqué tout de suite si le joueur vient d'apparaître (secondes) ; sinon à la réapparition */
 const CLASS_GRACE = 5;
 const DEPLOY_AUTO = 30; // en ligne, déploiement automatique au bout de ce délai (secondes)
+const SURV_HINT = [_t('Moins de morts, plus lents et plus fragiles.'), _t('Le niveau prévu, pour qui barricade et garde ses munitions.'), _t('Plus de morts, plus rapides et plus résistants. Leurs coups font plus mal.')]; // SVDIFF, 09ia-survie.js
 const DIFF_HINT = [_t('Réactions lentes et tirs imprécis, pour prendre ses marques.'), _t('Un adversaire honnête, qui vise et réagit comme un joueur moyen.'), _t('Réactions vives et tirs précis. Ils sautent, glissent et contournent comme de vrais joueurs.')];
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const uiWait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -21,14 +22,34 @@ function uiOpen(name = 'main', stack = []) {
   uiGo(name, false, true);
 }
 function uiHide() { $('ui').classList.add('hidden'); }
+/* L'élément qui a le focus dans un écran, retrouvé par son attribut (l'écran est souvent refait entre-temps) : Retour, Échap et B y reviennent */
+function uiFocusKey(root) {
+  const a = document.activeElement; if (!root || !a || !root.contains(a)) return '';
+  for (const k of ['data-go', 'data-play', 'data-cr', 'data-skin']) if (a.hasAttribute(k)) return `[${k}="${a.getAttribute(k)}"]`;
+  return a.id ? '#' + a.id : '';
+}
+/* Le Solo et la Survie ouvrent la même page, mais gardent chacun leur carte (soloMap, survMap) et le Solo son mode (soloMode) : passer de l'un à l'autre
+   ne perd aucun choix. soloKeep range le choix que le joueur fait sur cette page, soloFamily le ressort quand il y entre ou qu'il y revient d'un salon.
+   Ce qu'il règle pour un salon n'y entre pas : Settings.map et Settings.mode restent seulement ce que l'on va jouer. surv : la page où l'on entre */
+const survMapOk = (id) => modeMapOk('zombie', id);
+function soloKeep() { const S = Settings; if (survMapOk(S.map)) S.survMap = S.map; else { S.soloMap = S.map; if (S.mode !== 'zombie') S.soloMode = S.mode; } }
+function soloFamily(surv) {
+  const S = Settings; UI.surv = surv;
+  if (surv) { S.map = survMapOk(S.survMap) ? S.survMap : 'ferme'; S.mode = 'zombie'; }
+  else {
+    const m = mapById(S.soloMap); S.map = survMapOk(m.id) ? 'sable' : m.id;
+    S.mode = S.soloMode && modeMapOk(S.soloMode, S.map) ? S.soloMode : 'tdm';
+  }
+  saveSettings();
+}
 function uiGo(name, push = true, fresh = push) {
-  // (une carte de survie déjà choisie, la galerie : on la garde ; sinon la ferme)
-  if (name === 'survie') { if (!(MAP_DEFS[Settings.map] && MAP_DEFS[Settings.map].zombie)) Settings.map = 'ferme'; Settings.mode = 'zombie'; saveSettings(); name = netInLobby() ? 'multi' : 'solo'; } // (Breachline : la survie, 09ia-survie.js ; en salon, l'hôte choisit la carte)
+  if (name === 'survie') { if (netInLobby()) name = 'multi'; else { soloFamily(true); name = 'solo'; } } // (en salon, l'hôte choisit la carte)
   const toLobby = name === 'play' && netInLobby(); if (toLobby) name = 'multi'; // déjà dans un salon : Jouer y ramène
   // un salon ouvert sans passer par la liste des salons (Jouer, Entre amis, le groupe qui suit son chef) : le quitter ramène à l'écran d'avant
   if (name === 'multi' && UI.screen !== 'multi') UI.lobbyBack = toLobby;
+  if (name === 'solo' && UI.screen === 'multi' && UI.surv !== null) soloFamily(UI.surv); // de retour d'un salon : la page retrouve sa carte et son mode
   if (UI.screen === 'arsenal' && name !== 'arsenal') arsLeave(); // modèles des classes construits d'avance, essais libérés
-  if (push && UI.screen !== name) UI.stack.push(UI.screen);
+  if (push && UI.screen !== name) { UI.last[UI.screen] = uiFocusKey($('scr-' + UI.screen)); UI.stack.push(UI.screen); }
   UI.screen = name; $('ui').dataset.screen = name; gpuLog('screen ' + name);
   for (const s of $$('.scr')) s.classList.toggle('on', s.id === 'scr-' + name);
   uiRefresh(name, fresh);
@@ -37,7 +58,7 @@ function uiGo(name, push = true, fresh = push) {
   // (la première flèche ou le premier appui de manette le posent alors : padNav retrouve l'élément choisi ou le premier élément)
   if (TOUCH.on && !PAD.drive) { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); return; }
   if (LM.scr[name]) return; // liste de menu : elle pose elle-même le focus (la rangée où l'on était)
-  const first = root.querySelector('.mbtn') || root.querySelector('[data-focus]') || root.querySelector('.deploy:not(:disabled)') || root.querySelector('button:not(.back):not(:disabled)');
+  const first = (!push && !fresh && UI.last[name] && root.querySelector(UI.last[name])) || root.querySelector('.mbtn') || root.querySelector('[data-focus]') || root.querySelector('.deploy:not(:disabled)') || root.querySelector('button:not(.back):not(:disabled)');
   if (first) requestAnimationFrame(() => first.focus({ preventScroll: true }));
 }
 function uiBack() {
@@ -70,7 +91,7 @@ function uiRefresh(name, fresh) {
 function menuMainRefresh() {
   deckCard(); // Steam Deck (09ra-deck.js)
   // Jouer : où l'on en est (salon ouvert), sinon les façons de jouer
-  $('mmPlay').textContent = SRV.on ? (SRV.st && SRV.st.ps ? srvTitle() : _t('Salon public, {0}', srvTitle())) : NET.role !== 'off' ? _t('Salon {0}', NET.code) : _t('Seul, entre amis ou en ligne');
+  $('mmPlay').textContent = SRV.on ? (SRV.st && SRV.st.ps ? srvTitle() : _t('Salon public, {0}', srvTitle())) : NET.role !== 'off' ? _t('Salon {0}', NET.code) : netViaServer() ? _t('Seul, entre amis ou en ligne') : _t('Seul ou avec vos amis');
   newsBadge();
 }
 /* Appelé par netRender : le sous-titre du menu principal suit l'état du salon */
@@ -169,7 +190,7 @@ function classDetailHtml(P, v) {
     const n = c.slot, need = CUSTOM_UNLOCK[n];
     if (lvl < need) {
       const prev = n ? CUSTOM_UNLOCK[n - 1] : 1, pct = clamp((lvl - 1) / (need - 1), 0, 1);
-      return `<div class="cp-lock"><p class="wtype">${_t('Emplacement personnalisé {0}', n + 1)}</p><b>${_t('Niveau {0} requis', need)}</b><p class="cdesc">${_t('Montez de niveau en jouant pour débloquer cet emplacement. Vous y composerez votre propre classe (armes, accessoires, camouflages) et vous pourrez la renommer.')}</p><div class="bar"><i style="width:${(pct * 100).toFixed(0)}%"></i></div><p class="hint">${_t('Votre niveau : {0}{1}', lvl, ACCT.user ? '' : ' ' + _t('(sur cet appareil, connectez-vous pour suivre le niveau de votre compte)'))}</p></div>`;
+      return `<div class="cp-lock"><p class="wtype">${_t('Emplacement personnalisé {0}', n + 1)}</p><b>${_t('Niveau {0} requis', need)}</b><p class="cdesc">${_t('Montez de niveau en jouant pour débloquer cet emplacement. Vous y composerez votre propre classe (armes, accessoires, camouflages) et vous pourrez la renommer.')}</p><div class="bar"><i style="width:${(pct * 100).toFixed(0)}%"></i></div><p class="hint">${_t('Votre niveau : {0}{1}', lvl, ACCT.state !== 'ready' || ACCT.user ? '' : ' ' + _t('(sur cet appareil, connectez-vous pour suivre le niveau de votre compte)'))}</p></div>`;
     }
     return `<div class="cp-lock"><p class="wtype">${_t('Emplacement personnalisé {0}', n + 1)}</p><b>${_t('Emplacement libre')}</b><p class="cdesc">${_t('Composez votre classe. Arme principale, pistolet, accessoires posés sur un visuel 3D de l\u0027arme, camouflages. Vous pourrez la renommer.')}</p>${P.mode === 'pause' ? '' : _t('<div class="cp-btns"><button type="button" class="btn cp-edit" data-act="create">Créer cette classe</button></div>')}</div>`;
   }
@@ -195,7 +216,7 @@ function classDetailHtml(P, v) {
     ${chips(p, true)}
     </div><div class="cp-b">
     ${STAT_NAMES.map(([k, n]) => statBar(n, p.base.stats[k], p.stats[k])).join('')}
-    <dl class="kit"><div><dt>${_t('Secondaire')}</dt><dd>${s.name}<span class="lvtag">${_t('niveau {0}', wLevel(s.id))}</span>${chips(s)}</dd></div><div><dt>${_t('Équipement')}</dt><dd>${nadeCount(c.nade, c.nades)}</dd></div><div><dt>${_t('Chargeur')}</dt><dd>${_t('{0} coups', p.mag)}</dd></div><div><dt>${_t('Séries')}</dt><dd>${classKs(v).map((id) => `${esc(KSDEF[id].short)} <span class="lvtag">${KSDEF[id].n}</span>`).join(' ')}</dd></div></dl>
+    <dl class="kit"><div><dt>${_t('Secondaire')}</dt><dd>${s.name}<span class="lvtag">${_t('niveau {0}', wLevel(s.id))}</span>${chips(s)}</dd></div><div><dt>${_t('Équipement')}</dt><dd>${nadeCount(c.nade, c.nades)}</dd></div><div><dt>${_t('Chargeur')}</dt><dd>${_t('{0} coups', p.mag)}</dd></div><div><dt>${_t('Séries')}</dt><dd>${classKs(v).map((id) => `<span class="kss">${esc(KSDEF[id].short)}<span class="lvtag">${KSDEF[id].n}</span></span>`).join('')}</dd></div></dl>
     </div></div>`;
 }
 
@@ -237,6 +258,15 @@ function langApply() {
   if (netInLobby() && !confirm(_t('Changer de langue recharge le jeu. Vous quittez le salon. Continuer ?'))) { Settings.lang = LANG_PREF; saveSettings(); syncOptions(true); return; }
   location.reload();
 }
+/* Luminosité (Settings.bright, 0,7 à 1,6) : la courbe est dans la passe finale (uBright, 01-core.js). La mire de la rangée porte la même, sur un gris
+   presque noir et un signe à peine plus clair : bien réglée, on devine le signe. */
+function brightOf() { const b = +Settings.bright; return b > 0 ? clamp(b, 0.7, 1.6) : 1; }
+function brightPatch() {
+  const e = document.createElement('i'); e.className = 'mire'; e.setAttribute('aria-hidden', 'true'); e.innerHTML = '<b></b>';
+  const g = (v) => { const c = Math.round(255 * Math.pow(v, 1 / brightOf())); return `rgb(${c},${c},${c})`; };
+  e._sync = () => { e.style.background = g(0.03); e.firstChild.style.background = g(0.075); };
+  return e;
+}
 /* Mode graphique économique : lu au chargement, la page se recharge (comme la langue) ; hors partie seulement */
 function gfxApply() {
   if (netInLobby() && !confirm(_t('Changer de mode graphique recharge le jeu. Vous quittez le salon. Continuer ?'))) { Settings.gfxSafe = GFX_SAFE; saveSettings(); syncOptions(true); return; }
@@ -267,16 +297,20 @@ const OPT_TABS = [
     ['select', 'tpMode', _t('Contrôles au pavé tactile (tir automatique, visée au double clic)'), [['auto', _t('Automatique')], ['on', _t('Activés')], ['off', _t('Désactivés')]], () => trackpadSync(), 'desk'],
     ['check', 'tpAuto', _t('Tir automatique (quand le réticule est sur un ennemi, le clic ne tire plus)'), null, null, 'trackpad'],
     ['check', 'tpDblAds', _t('Visée au double clic ou au toucher à deux doigts (un autre range l\u0027arme)'), null, null, 'trackpad'],
-    ['range', 'tpSens', _t('Sensibilité du pavé tactile'), 0.2, 3, 0.05, (v) => v.toFixed(2), null, 'trackpad'], // indépendante de la souris (Settings.sens) : voir 08-player.js
+    ['range', 'tpSens', _t('Sensibilité du pavé tactile'), 0.2, 3, 0.05, (v) => fmtNum(v, 2), null, 'trackpad'], // indépendante de la souris (Settings.sens) : voir 08-player.js
     ['head', _t('Visée')],
-    ['range', 'sens', _t('Sensibilité'), 0.2, 3, 0.05, (v) => v.toFixed(2)],
+    // à la souris : au centième, avec la distance que fait la main pour un tour complet (celle que donnent les autres jeux, pour y reprendre la sienne)
+    ['range', 'sens', _t('Sensibilité (et la distance d\u0027un tour complet, pour une souris à 800 points par pouce)'), 0.05, 3, 0.01, (v) => [fmtNum(v, 2), `${fmtNum(360 / (0.0021 * v * 180 / Math.PI) / 800 * 2.54, v < 0.2 ? 0 : 1)} cm`], null, 'desk'],
+    ['range', 'sens', _t('Sensibilité'), 0.2, 3, 0.05, (v) => fmtNum(v, 2), null, 'touch'],
     ['range', 'adsMul', _t('Visée au zoom (vitesse par rapport à la hanche)'), 0.2, 1.5, 0.05, (v) => Math.round(v * 100) + PCT],
-    ['range', 'fov', _t('Champ de vision'), 50, 80, 1, (v) => Math.round(v) + '°', () => { if (MATCH.state === 'menu') { camera.fov = Settings.fov; camera.updateProjectionMatrix(); } }],
+    ['range', 'scopeMul', _t('Visée en lunette (fusils de précision, en plus du réglage au zoom)'), 0.2, 1.5, 0.05, (v) => Math.round(v * 100) + PCT],
+    ['range', 'fov', _t('Champ de vision (vertical, et l\u0027horizontal dessous)'), 50, 80, 1, (v) => [Math.round(v) + '°', `${Math.round((2 * Math.atan(Math.tan((v * Math.PI) / 360) * VIEW.w / VIEW.h) * 180) / Math.PI)}°`], () => { if (MATCH.state === 'menu') { camera.fov = Settings.fov; camera.updateProjectionMatrix(); } }],
     ['check', 'invertY', _t('Inverser l\u0027axe vertical')],
     ['check', 'adsToggle', _t('Visée en bascule à la souris (un clic droit épaule, un autre range l\u0027arme)'), () => trackpadSync(), null, 'desk'],
+    ['select', 'kbRun', _t('Course au clavier'), [['hold', _t('Touche maintenue')], ['toggle', _t('Un appui la lance')]], null, 'desk'],
     ['select', 'aimAssist', _t('Assistance à la visée (au doigt, à la manette, au pavé tactile)'), [['normal', _t('Normale')], ['off', _t('Désactivée')]], null, 'assist'],
     ['head', _t('Manette')],
-    ['range', 'padSens', _t('Sensibilité de la manette'), 0.3, 2.5, 0.05, (v) => v.toFixed(2)],
+    ['range', 'padSens', _t('Sensibilité de la manette'), 0.3, 2.5, 0.05, (v) => fmtNum(v, 2)],
     ['range', 'padAdsMul', _t('Visée au zoom (manette, vitesse par rapport à la hanche)'), 0.2, 1.5, 0.05, (v) => Math.round(v * 100) + PCT],
     ['range', 'padDead', _t('Zone morte des bâtons'), 0.05, 0.4, 0.01, (v) => Math.round(v * 100) + PCT],
     ['select', 'padCurve', _t('Réponse de la visée (manette)'), [['reactive', _t('Réactive')], ['classic', _t('Progressive')], ['linear', _t('Linéaire')]]],
@@ -287,7 +321,10 @@ const OPT_TABS = [
     ['head', _t('Interface')],
     ['select', 'lang', _t('Langue'), [['auto', _t('Automatique')], ['en', 'English'], ['fr', 'Français']], langApply, 'menu'],
     ['check', 'allyMarks', _t('Marqueurs d\u0027alliés (au-dessus de leur tête)')],
+    ['check', 'pingShow', _t('Marques de l\u0027équipe (désignations et ordres)')], // celles des autres (09mb-pings.js) ; les siennes se voient toujours
     ['check', 'nadeArc', _t('Trajectoire des grenades (en tenant une grenade)')],
+    ['select', 'killcam', _t('Killcam (l\u0027action revue par les yeux du tueur)'), [['all', _t('À chaque mort')], ['final', _t('Fin de partie')], ['none', _t('Jamais')]]],
+    ['check', 'softFlash', _t('Éclairs adoucis (éblouissement gris au lieu de blanc, caméra plus calme)')],
     ['select', 'hudScale', _t('Taille de l\u0027interface en jeu'), [['0.85', '85' + PCT], ['1', '100' + PCT], ['1.15', '115' + PCT], ['1.3', '130' + PCT]], null, 'desk'], // --hud-k (updateHud) ; au doigt, le HUD suit la hauteur de l'écran
     ['check', 'fsGame', _t('Plein écran en partie (au lancement d\u0027une partie, Échap reprend sans clic)')],
   ]],
@@ -298,6 +335,7 @@ const OPT_TABS = [
   ]],
   [_t('Vidéo'), [
     ['head', _t('Image')],
+    ['range', 'bright', _t('Luminosité (montez-la jusqu\u0027à deviner le carré dans la case noire)'), 0.7, 1.6, 0.05, (v) => Math.round(v * 100) + PCT],
     // économie d'énergie : réglage maître, les rangées d'image dessous sont grisées et montrent ce que le jeu impose (ECO_GFX, CAP, 01-core.js)
     ['check', 'eco', _t('Économie d\u0027énergie (30 images par seconde, le jeu règle l\u0027image selon l\u0027appareil pour que la batterie dure plus longtemps)'), () => ecoApply()],
     ['select', 'quality', _t('Qualité'), [['auto', _t('Automatique')], ['high', _t('Haute')], ['medium', _t('Moyenne')], ['low', _t('Basse')], ['ultra', _t('Minimale')]], () => { qualityReset(); qualityBootCheck(); }, null, ecoLock('quality')],
@@ -316,7 +354,7 @@ const OPT_TABS = [
   [_t('Commandes'), null],
 ];
 const KEYS_HELP = [ // ce qui ne se change pas : les touches des actions sont dans l'éditeur (08a-binds.js)
-  [_t('Souris'), _t('Viser, clic gauche pour tirer, clic droit pour épauler')], [_t('Molette'), _t('Changer d\u0027arme')], [_t('Échap'), _t('Menu pause : classe, options, quitter')],
+  [_t('Souris'), _t('Viser, clic gauche pour tirer, clic droit pour épauler')], [_t('Molette'), _t('Changer d\u0027arme')], [_t('Clic du milieu'), _t('Désigner, maintenu pour donner un ordre')], [_t('Échap'), _t('Menu pause : classe, options, quitter')],
 ];
 const TRACKPAD_HELP = [ // pavé tactile (09qe-pavetactile.js) : la souris, sans molette ni clic qui tire
   [_t('Pavé tactile'), _t('Glisser pour viser, double clic ou toucher à deux doigts pour épauler. Le tir part tout seul quand le réticule est sur un ennemi')], [_t('Échap'), _t('Menu pause : classe, options, quitter')],
@@ -325,7 +363,7 @@ const TOUCH_HELP = [
   [_t('Joystick (à gauche)'), _t('Se déplacer. Poussé au-delà du cercle, il fait sprinter (réglable avec le bouton Courir)')], [_t('Glisser (à droite)'), _t('Regarder autour de soi')],
   [_t('Boutons de tir'), _t('Tirer. Le doigt peut glisser pour regarder')], [_t('Viser'), _t('Un appui épaule, un autre range. Un appui long vise tant que le doigt reste posé')],
   [_t('Sauter, s\u0027accroupir'), _t('S\u0027accroupir en sprintant fait une glissade')], [_t('Recharger, changer d\u0027arme'), _t('Boutons à droite de l\u0027écran')],
-  [_t('Grenade'), _t('Appuyer dégoupille, relâcher lance')], [_t('Couteau'), _t('Un appui donne un coup. Maintenu, il sort le couteau pour courir plus vite. Changer d\u0027arme le range')], [_t('Ramasser'), _t('Le bouton de ramassage apparaît près d\u0027une arme au sol')],
+  [_t('Grenade'), _t('Appuyer dégoupille, relâcher lance')], [_t('Désigner'), _t('Un appui marque ce que vous regardez. Maintenu puis glissé, il donne un ordre à votre équipe')], [_t('Couteau'), _t('Un appui donne un coup. Maintenu, il sort le couteau pour courir plus vite. Changer d\u0027arme le range')], [_t('Ramasser'), _t('Le bouton de ramassage apparaît près d\u0027une arme au sol')],
   [_t('Séries d\u0027éliminations'), _t('Boutons jaunes à gauche, quand elles sont prêtes')], [_t('Pause, scores, discussion'), _t('Boutons en haut à droite')], [_t('Disposition'), _t('Options, Jeu : déplacer, agrandir ou retirer chaque bouton')],
 ];
 /* Aide de la manette (Options, Commandes) : les noms de boutons deviennent les glyphes des invites (09x-invites.js) */
@@ -365,7 +403,7 @@ function mountOptions(root) {
     [...tabs.children].forEach((b, i) => b.setAttribute('aria-selected', String(i === t)));
     const rows = OPT_TABS[t][1];
     if (!rows) {
-      if (!TOUCH.on) { const hb = document.createElement('h4'); hb.className = 'keys-h'; hb.textContent = _t('Touches du clavier'); body.appendChild(hb); bindEditor(body); } // touches du clavier modifiables (08a-binds.js)
+      if (!TOUCH.on) { const hb = document.createElement('h4'); hb.className = 'keys-h'; hb.textContent = _t('Touches du clavier'); body.appendChild(hb); O.syncs.push(bindEditor(body)); } // touches du clavier modifiables (08a-binds.js), relues à chaque ouverture des Options
       const hk = document.createElement('h4'); hk.className = 'keys-h'; hk.textContent = TOUCH.on ? _t('Écran tactile') : _t('Souris et touches fixes'); body.appendChild(hk);
       const dl = document.createElement('dl'); dl.className = 'keys'; dl.innerHTML = (TOUCH.on ? TOUCH_HELP : trackpadOn() ? TRACKPAD_HELP : KEYS_HELP).map(([k, d]) => `<dt>${k}</dt><dd>${d}</dd>`).join(''); body.appendChild(dl);
       if (!PAD.seen && !PAD.drive) return; // la manette n'apparaît qu'une fois qu'une manette s'est manifestée (09qc-manette.js)
@@ -394,8 +432,10 @@ function mountOptions(root) {
         const inp = document.createElement('input'); inp.type = 'range'; inp.min = min; inp.max = max; inp.step = step;
         const out = document.createElement('output');
         const fill = () => inp.style.setProperty('--p', ((Settings[key] - min) / (max - min)) * 100 + '%'); // part remplie de la piste (shell.html, .orow input[type=range])
-        const sync = () => { inp.value = Settings[key]; out.textContent = fmt(Settings[key]); fill(); };
-        inp.addEventListener('input', () => { Settings[key] = parseFloat(inp.value); out.textContent = fmt(Settings[key]); fill(); saveSettings(); if (cb) cb(); syncOptions(); sfxUi('tick'); });
+        const mire = key === 'bright' ? brightPatch() : null; if (mire) name.prepend(mire); // la case de réglage, à gauche du libellé
+        const say = () => { const t = [].concat(fmt(Settings[key])); out.textContent = t[0]; if (t[1]) out.appendChild(Object.assign(document.createElement('small'), { textContent: t[1] })); }; // [valeur, précision] : la précision en petit dessous
+        const sync = () => { inp.value = Settings[key]; say(); fill(); if (mire) mire._sync(); };
+        inp.addEventListener('input', () => { Settings[key] = parseFloat(inp.value); say(); fill(); if (mire) mire._sync(); saveSettings(); if (cb) cb(); syncOptions(); sfxUi('tick'); });
         row.append(inp, out); O.syncs.push(sync); sync();
         const dec = Math.max(0, (String(step).split('.')[1] || '').length);
         optNav(row, (d) => { // un cran (quatre en tenant la direction)
@@ -449,15 +489,17 @@ function matchRows(o) {
     : o.bots ? _t('6 contre 6, complétés par des bots') : _t('Deux équipes, joueurs humains seulement');
   const rows = [];
   if (dis) rows.push({ k: 'note', text: o.note || _t('Réglés par l\u0027hôte') });
+  const surv = o.mode === 'zombie', modes = MODE_IDS.filter((id) => modeMapOk(id, o.map));
   rows.push(
-    { k: 'seg', full: true, wide: true, key: 'mode', label: _t('Mode'), items: MODE_IDS.filter((id) => modeMapOk(id, o.map)).map((id) => [id, MODES[id].btn]), get: () => o.mode, set: set('mode'), disabled: dis },
+    modes.length > 1 ? { k: 'seg', full: true, wide: true, key: 'mode', label: _t('Mode'), items: modes.map((id) => [id, MODES[id].btn]), get: () => o.mode, set: set('mode'), disabled: dis }
+      : { k: 'info', label: _t('Mode'), value: MD.btn }, // (une carte de survie n'a que ce mode)
     { k: 'note', cls: 'hint', text: MD.hint },
     { k: 'info', label: _t('Joueurs'), value: teams },
-    { k: 'seg', full: true, wide: o.online, key: 'bots', label: o.mode === 'zombie' ? _t('Difficulté') : o.online ? _t('Bots') : _t('Difficulté des bots'), items: o.online ? [['off', _t('Aucun')], ...diffs] : diffs, get: () => (o.online && !o.bots ? 'off' : o.diff), set: set('bots'), disabled: dis });
-  if (!o.online || o.bots) rows.push({ k: 'note', cls: 'hint', text: DIFF_HINT[o.diff] });
+    { k: 'seg', full: true, wide: o.online, key: 'bots', label: surv ? _t('Difficulté') : o.online ? _t('Bots') : _t('Difficulté des bots'), items: o.online && !surv ? [['off', _t('Aucun')], ...diffs] : diffs, get: () => (o.online && !surv && !o.bots ? 'off' : o.diff), set: set('bots'), disabled: dis });
+  if (!o.online || o.bots || surv) rows.push({ k: 'note', cls: 'hint', text: (surv ? SURV_HINT : DIFF_HINT)[o.diff] });
   rows.push(
     { k: 'seg', full: true, key: 'limit', label: MD.lim, items: MD.limits.map((v) => [v, v ? String(v) : _t('Sans fin')]), get: () => o.limit, set: set('limit'), disabled: dis });
-  if (o.mode === 'zombie') { // survie (09ia-survie.js) : pas de durée ; en solo, des compagnons ; le filtre noir et blanc
+  if (surv) { // survie (09ia-survie.js) : pas de durée ; en solo, des compagnons ; le filtre noir et blanc
     if (!o.online) rows.push({ k: 'seg', full: true, key: 'mates', label: _t('Compagnons'), items: [0, 1, 2, 3].map((v) => [v, String(v)]), get: () => Settings.survMates, set: set('mates'), disabled: dis });
     rows.push({ k: 'seg', full: true, key: 'noir', label: _t('Image'), items: [[0, _t('Couleur')], [1, _t('Noir et blanc')]], get: () => (Settings.survNoir ? 1 : 0), set: (v) => { Settings.survNoir = !!v; saveSettings(); } });
   } else rows.push({ k: 'seg', full: true, key: 'time', label: _t('Durée maximale'), items: [5, 10, 15].map((v) => [v, v + ' min']), get: () => o.time, set: set('time'), disabled: dis });
@@ -466,30 +508,38 @@ function matchRows(o) {
 }
 /* Taille d'une carte : combat rapproché, moyenne à trois couloirs, grande et ouverte (README, « Règles de conception d'une carte ») */
 const mapSize = (m) => (m.ok && MAP_DEFS[m.id] ? { close: _t('Petite'), mid: _t('Moyenne'), open: _t('Grande') }[MAP_DEFS[m.id].type] || '' : '');
-/* Cartes à choisir (sous-menu Carte) : vignettes illustrées, la légende et la taille ; pick nul : affichage seul (invité d'un salon) */
-function mapCards(selId, pick) {
-  return MAPS.map((m) => ({
+/* Cartes à choisir (sous-menu Carte) : vignettes illustrées, la légende et la taille ; pick nul : affichage seul (invité d'un salon). surv : celles de la
+   Survie (vrai) ou du Solo (faux) ; absent (un salon) : toutes, celles de la Survie marquées */
+function mapCards(selId, pick, surv) {
+  return MAPS.filter((m) => surv === undefined || survMapOk(m.id) === surv).map((m) => ({
     k: 'card', key: m.id, label: m.name, tag: [m.tag, mapSize(m)].filter(Boolean).join(' · '), art: (m.ok && MAP_ART[m.id]) || '', on: m.id === selId, lock: !m.ok,
-    badge: !m.ok ? _t('Bientôt') : m.id === selId ? _t('Sélectionnée') : '', disabled: !m.ok || !pick, pick: () => pick(m.id),
+    badge: !m.ok ? _t('Bientôt') : m.id === selId ? _t('Sélectionnée') : surv === undefined && survMapOk(m.id) ? _t('Survie') : '', disabled: !m.ok || !pick, pick: () => pick(m.id),
   }));
 }
-/* L'encart de la carte, sous le menu (comme les anciens Call of Duty) : son illustration, son nom, le mode, la limite et la durée de la partie.
-   o : les paramètres de la partie (matchRows) */
+/* L'encart de la carte, sous le menu (comme les anciens Call of Duty) : son illustration, son nom, le mode, la limite et la durée de la partie (aucune durée en
+   survie), le niveau des bots ou des morts. o : les paramètres de la partie (matchRows) */
 function mapPreview(m, o) {
-  const MD = MODES[o.mode] || MODES.tdm, art = m.ok && MAP_ART[m.id], mode = o.mode === 'ffa' ? MD.btn : MD.name;
+  const MD = MODES[o.mode] || MODES.tdm, art = m.ok && MAP_ART[m.id], mode = o.mode === 'ffa' ? MD.btn : MD.name, lv = DIFF[o.diff] ? DIFF[o.diff].name : '';
+  const info = o.mode === 'zombie' ? [o.limit ? o.limit + ' ' + MD.unit : _t('Sans fin'), lv] : [o.limit + ' ' + MD.unit, o.time + ' min', (!o.online || o.bots) && lv ? _t('bots de niveau {0}', lv) : ''];
   return (art ? `<img class="mapart" alt="" decoding="async" src="${art}">` : '<span class="mapart none"></span>')
-    + `<div class="pv-t"><b>${esc(m.name)}</b><span class="pv-m">${esc(mode)}</span><span class="pv-i">${esc(o.limit + ' ' + MD.unit + ' · ' + o.time + ' min')}</span></div>`;
+    + `<div class="pv-t"><b>${esc(m.name)}</b><span class="pv-m">${esc(mode)}</span><span class="pv-i">${esc(info.filter(Boolean).join(' · '))}</span></div>`;
 }
 /* Le joueur, en tête de son équipe : son nom (celui du compte) et son niveau */
 function lobbyMe(tags) {
   const n = ACCT.user ? ACCT.user.displayName : NET.nick;
   return { k: 'player', key: 'me', label: n || _t('Vous'), lv: playerLevel(), tags: n ? [_t('vous'), ...tags] : tags, me: true };
 }
+/* Ce qu'il y a à battre avec ces réglages de survie (carte, difficulté, seul ou avec des compagnons, limite : survRecKeyOf, 09ib-survie-score.js) */
+function soloRecord() {
+  const r = survRecGet(survRecAll(), survRecKeyOf(Settings.map, Settings.difficulty, Settings.survMates > 0, Settings.limitZombie)), d = document.createElement('p');
+  d.className = 'lb-rec'; d.innerHTML = r && (r.wave || r.score) ? `<span>${esc(_t('Record à battre avec ces réglages'))}</span><b>${esc(survRecText(r))}</b>` : `<span>${esc(_t('Aucun record encore avec ces réglages'))}</span>`;
+  return d;
+}
 /* Scène du Solo : les deux équipes, vous et les bots, avec les noms qu'ils porteront (BOT_NAMES) ; chacun pour soi, les sept bots en jeu (modeRoster) */
 function soloStage() {
   const ffa = Settings.mode === 'ffa', MD = MODES[Settings.mode] || MODES.tdm;
   const me = lobbyMe([]), bot = (n, i) => ({ k: 'player', key: 'b' + i, label: n, bot: true }); // (leur niveau est dans le résumé des paramètres)
-  if (Settings.mode === 'zombie') return { head: `<b>${esc(_t('Survivants'))}</b><span>${esc(MD.teams)}</span>`, cols: [{ cls: 'ally', head: esc(_t('Survivants')), rows: [me, ...BOT_NAMES[0].slice(0, clamp(Settings.survMates | 0, 0, 3)).map(bot)] }] };
+  if (Settings.mode === 'zombie') return { head: `<b>${esc(_t('Survivants'))}</b><span>${esc(MD.teams)}</span>`, note: soloRecord(), cols: [{ cls: 'ally', head: esc(_t('Survivants')), rows: [me, ...BOT_NAMES[0].slice(0, clamp(Settings.survMates | 0, 0, 3)).map(bot)] }] };
   if (ffa) {
     const all = [...BOT_NAMES[0], ...BOT_NAMES[1]], idx = all.map((n, i) => i), cut = all.length - FFA_BOTS;
     const off = new Set(idx.filter((i) => i % 3 === 1).concat(idx.slice().reverse()).filter((e, i, a) => a.indexOf(e) === i).slice(0, cut));
@@ -501,24 +551,25 @@ function soloStage() {
   ] };
 }
 function soloSet(k, v) {
-  if (k === 'mode') Settings.mode = v; else if (k === 'bots') Settings.difficulty = v; else if (k === 'limit') Settings[MODES[Settings.mode].key] = v; else if (k === 'mates') Settings.survMates = v; else Settings.minutes = v;
+  if (k === 'mode') { Settings.mode = v; soloKeep(); } else if (k === 'bots') Settings.difficulty = v; else if (k === 'limit') Settings[MODES[Settings.mode].key] = v; else if (k === 'mates') Settings.survMates = v; else Settings.minutes = v;
   saveSettings();
 }
 function soloCfg() { const MD = MODES[Settings.mode] || MODES.tdm; return { map: Settings.map, mode: Settings.mode, diff: Settings.difficulty, limit: Settings[MD.key], time: Settings.minutes, online: false, edit: true, set: soloSet }; }
 const SOLO_PAGES = {
   solo: () => {
-    const m = mapById(Settings.map);
-    if (!MODES[Settings.mode] || !modeMapOk(Settings.mode, m.id)) Settings.mode = MAP_DEFS[m.id] && MAP_DEFS[m.id].zombie ? 'zombie' : 'tdm';
+    const m = mapById(Settings.map), surv = survMapOk(m.id);
+    if (!MODES[Settings.mode] || !modeMapOk(Settings.mode, m.id)) Settings.mode = surv ? 'zombie' : 'tdm';
     const MD = MODES[Settings.mode];
     const rows = [ // la carte et les paramètres sont dans l'encart, sous le menu
       { k: 'link', key: 'map', label: _t('Carte'), page: 'map' },
       { k: 'link', key: 'setup', label: _t('Paramètres de partie'), page: 'setup' },
       { k: 'link', key: 'class', label: _t('Modifier la classe'), open: () => uiGo('classes') },
     ];
+    if (!netInLobby() && !netViaServer() && netCan()) rows.push({ k: 'link', key: 'amis', label: _t('Jouer entre amis'), value: UI.amis || '', open: () => playPick('prive') }); // un salon privé avec cette carte et ces réglages (09ta-amis.js)
     if (netInLobby()) rows.push({ k: 'note', text: SRV.on ? _t('Vous êtes dans un salon public. Lancer une partie ici le quitte.') : _t('Vous êtes dans le salon {0}. Lancer une partie ici le quitte.', NET.code) });
-    return { title: _t('Solo'), sub: MD.sub, rows, stage: soloStage, preview: mapPreview(m, soloCfg()) };
+    return { title: surv ? MD.name : _t('Solo'), sub: surv ? _t('Seul, avec des compagnons ou entre amis') : MD.sub, rows, stage: soloStage, preview: mapPreview(m, soloCfg()) };
   },
-  map: () => ({ head: _t('Carte'), grid: true, rows: mapCards(Settings.map, (id) => { Settings.map = id; saveSettings(); sfxUi('click'); lmPop(LM.scr.solo); }) }),
+  map: () => ({ head: _t('Carte'), grid: true, rows: mapCards(Settings.map, (id) => { Settings.map = id; soloKeep(); saveSettings(); sfxUi('click'); lmPop(LM.scr.solo); }, survMapOk(Settings.map)) }),
   setup: () => ({ head: _t('Paramètres de partie'), rows: matchRows(soloCfg()) }),
 };
 function renderSolo() { lmRender(LM.scr.solo); $('soloGo').title = netInLobby() ? _t('Lancer une partie solo vous fait quitter le salon') : ''; }
@@ -534,7 +585,7 @@ function menuLaunch(F) {
     if (!ok || UI.flow !== F) return;
     UI.busy = false;
     $('matchload').classList.add('hidden'); $('ui').classList.remove('hidden');
-    $('depSub').textContent = `${mapById(F.map || Settings.map).name} · ${F.online ? _t('Match en ligne') : _t('Solo')}`;
+    $('depSub').textContent = `${mapById(F.map || Settings.map).name} · ${F.online ? _t('Match en ligne') : Settings.mode === 'zombie' ? _t('Survie') : _t('Solo')}`;
     $('depBack').classList.toggle('hidden', !!F.online);
     UI.timer = F.online ? DEPLOY_AUTO : 0;
     uiGo('deploy');
@@ -551,7 +602,7 @@ async function menuLoading(F) {
   bar.style.transition = 'none'; bar.style.transform = 'scaleX(0)'; msg.textContent = _t('Chargement de la carte');
   if (MAPL.id === m.id) show(MAPL.p, MAPL.msg, m.id); // carte déjà chargée, ou en cours (salon)
   void bar.offsetWidth; bar.style.transition = '';
-  $('matchload').classList.remove('hidden');
+  $('matchload').classList.remove('hidden'); tipLoading(F); // un conseil, puis un autre (09zp-conseils.js)
   const t0 = performance.now();
   MAPL.subs.add(show);
   // la construction de la carte occupe le fil principal plusieurs secondes : on laisse d'abord peindre l'écran de chargement (sinon le clic « bloque » l'interface)
@@ -620,13 +671,14 @@ function pmView(name) {
   if (name === 'options') syncOptions();
 }
 /* Accueil de la pause : la carte (son illustration), le mode et la limite, puis des tuiles : score des deux camps (mon camp d'abord, barres vers
-   la limite), temps restant, mes éliminations et mes morts, ma classe ; la partie continue derrière, les chiffres suivent (pmSummaryTick) */
+   la limite), temps restant, mes éliminations et mes morts, ma classe ; en ligne, la partie continue derrière, les chiffres suivent (pmSummaryTick).
+   La survie a ses propres tuiles (survPauseHtml, 09ib-survie-bilan.js) */
 function pmSummary() {
   const m = mapById(MATCH.online ? NET.cfg.map : Settings.map), ffa = MATCH.mode === 'ffa', art = m.ok && MAP_ART[m.id];
   const lim = MATCH.mode === 'dom' ? _t('{0} · premier à {1} points', modeDef().name, `<b>${MATCH.limit}</b>`) : _t('{0} · premier à {1}', modeDef().name, `<b>${MATCH.limit}</b>`);
   const side = (k, name, you) => `<div class="ps-t ${k}"><span><span>${name}</span>${you ? ` <em>${_t('Vous')}</em>` : ''}</span><b data-ps="s${k}"></b><i class="ps-bar"><i data-ps="b${k}"></i></i></div>`;
   const mine = ffa ? 0 : PL.ent.team;
-  $('pmSummary').innerHTML = `<div class="ps-map">${art ? `<img class="mapart" alt="" decoding="async" src="${art}">` : ''}<div class="ps-mt"><b>${esc(m.name)}</b><span>${lim}</span><span>${MATCH.online ? _t('Match en ligne') : _t('Solo')}</span></div></div>
+  if (survOn()) $('pmSummary').innerHTML = survPauseHtml(m, art); else $('pmSummary').innerHTML = `<div class="ps-map">${art ? `<img class="mapart" alt="" decoding="async" src="${art}">` : ''}<div class="ps-mt"><b>${esc(m.name)}</b><span>${lim}</span><span>${MATCH.online ? _t('Match en ligne') : _t('Solo')}</span></div></div>
     <div class="ps-card ps-score"><p class="lbl">${_t('Score')}</p><div class="ps-teams">${ffa ? side('a', _t('Vous'), false) + side('b', _t('Meilleur adversaire'), false) : side('a', TEAM_NAMES[mine], true) + side('b', TEAM_NAMES[1 - mine], false)}</div>${ffa ? `<p class="ps-rank" data-ps="rank"></p>` : ''}</div>
     <div class="ps-card ps-time"><p class="lbl">${_t('Temps restant')}</p><b class="ps-big" data-ps="time"></b></div>
     <div class="ps-card ps-me"><p class="lbl">${_t('Votre partie')}</p><div class="ps-kd"><div><b data-ps="k"></b><span>${_t('Éliminations')}</span></div><div><b data-ps="d"></b><span>${_t('Morts')}</span></div><div><b data-ps="sc"></b><span>${_t('Score')}</span></div></div></div>
@@ -637,9 +689,10 @@ function pmSummary() {
   $('pmSub').textContent = MATCH.online ? _t('La partie continue pendant la pause') : _t('Partie en pause');
 }
 const PMSUM = { el: {} };
-/* Chiffres de l'accueil de la pause (quatre fois par seconde : la partie continue) ; écrits seulement s'ils changent */
+/* Chiffres de l'accueil de la pause (quatre fois par seconde : en ligne la partie continue) ; écrits seulement s'ils changent */
 function pmSummaryTick() {
-  const E = PMSUM.el; if (!E.time) return;
+  const E = PMSUM.el; if (survOn()) { survPauseTick(E); return; }
+  if (!E.time) return;
   const ffa = MATCH.mode === 'ffa', me = PL.ent, mine = ffa ? 0 : me.team, a = MATCH.score[mine], b = MATCH.score[1 - mine];
   hudText(E.sa, a); hudText(E.sb, b);
   hudStyle(E.ba, 'transform', `scaleX(${clamp(a / MATCH.limit, 0, 1)})`); hudStyle(E.bb, 'transform', `scaleX(${clamp(b / MATCH.limit, 0, 1)})`);
@@ -660,6 +713,8 @@ addEventListener('keydown', (e) => {
   // sans capture de la souris, Échap ne déclenche pas la pause de lui-même
   // plein écran avec verrou du clavier : Échap arrive à la page, qui rend elle-même la capture (reprise sans clic)
   if (st === 'playing' && e.code === 'Escape' && LOCK.kbLock && document.pointerLockElement && !e.repeat) { e.preventDefault(); pauseGame(); LOCK.scriptExit = true; document.exitPointerLock(); return; }
+  // pendant la relecture d'une mort, en solo : la pause s'ouvrira à son terme (endKillcam)
+  if (st === 'killcam' && e.code === 'Escape' && !MATCH.online && !e.repeat) { PARC.away = 'esc'; if (LOCK.kbLock && document.pointerLockElement) { e.preventDefault(); LOCK.scriptExit = true; document.exitPointerLock(); } return; }
   // (pas sur une répétition de touche, ni juste après une reprise : le même appui ne doit pas rouvrir la pause)
   if (st === 'playing' && e.code === 'Escape' && (LOCK.fallback || LOCK.quiet || $('lockPrompt').classList.contains('show'))) { if (!e.repeat && performance.now() - LOCK.resumeT > 600) pauseGame(); return; }
   if (e.code === 'Escape' && e.repeat && (st === 'paused' || st === 'playing')) return;
@@ -695,14 +750,15 @@ addEventListener('pointerdown', () => document.body.classList.remove('kbnav'), t
 // sons : le contexte audio ne peut démarrer que sur un geste de l'utilisateur
 /* Le contexte audio se crée ou se relance au premier geste ; Safari sur iPhone ne le débloque qu'à la fin du toucher (touchend, clic), d'où les écouteurs en plus
    et la relance tant qu'il n'est pas en marche */
-const uiAudio = () => { if ((!AU.ctx || AU.ctx.state !== 'running') && (MATCH.state === 'menu' || MATCH.state === 'paused')) initAudio(); };
+// (en pleine partie aussi une fois le contexte créé : coupé par un appel ou par le système, le son ne revenait qu'en passant par la pause)
+const uiAudio = () => { if (AU.ctx ? AU.ctx.state !== 'running' : MATCH.state === 'menu' || MATCH.state === 'paused') initAudio(); };
 for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, uiAudio, true);
 /* Un son au clic seulement, jamais au survol (demande du propriétaire). Tout ce qui se clique dans les menus sonne : boutons, icônes (classement,
    notifications), onglets, cartes, lignes du classement ; quand le bouton joue son propre son (retour, onglet, validation), sfxUi ne garde que le plus
    important des sons d'un même geste. La manette garde son petit cran au déplacement du focus (09qc-manette.js). */
 const UI_CLICK = 'button, [role="button"], a[href], [data-go], [data-open], .mbtn, .cls, .lcard, .btn, .back, .link, .ars-card, .hp-opt';
 document.addEventListener('click', (e) => {
-  const h = e.target.closest && e.target.closest(UI_CLICK); if (h && !h.disabled && (MATCH.state === 'menu' || MATCH.state === 'paused')) sfxUi('click');
+  const h = e.target.closest && e.target.closest(UI_CLICK); if (h && !h.disabled && (MATCH.state === 'menu' || MATCH.state === 'paused' || MATCH.state === 'ended')) sfxUi('click');
 });
 
 /* Fond des menus : visible tant qu'on est dans les menus (la boucle de jeu l'appelle à chaque image) */
@@ -713,6 +769,7 @@ function menuBgShow(on) { if (on !== menuBgOn) { menuBgOn = on; $('menuBg').styl
 function menuInit() {
   // navigation par data-go / data-back
   for (const b of $$('[data-go]')) b.addEventListener('click', () => uiGo(b.dataset.go));
+  if (!Settings.soloMap && !Settings.survMap) soloKeep(); // (première ouverture : la carte et le mode que le joueur avait)
   playInit(); // écran Jouer (09ta-groupe.js)
   for (const b of $$('.back[data-back]')) b.addEventListener('click', () => uiBack());
   $('depBack').addEventListener('click', () => { if (UI.flow && !UI.flow.online) menuCancelFlow(); });
@@ -730,14 +787,14 @@ function menuInit() {
   arsInit(); skinScreenInit(); skinRefresh();
   // pause
   $('resumeBtn').addEventListener('click', resumeGame);
-  $('quitBtn').addEventListener('click', () => toMenu());
+  $('quitBtn').addEventListener('click', quitPress); // deux appuis (09la-parcours.js)
   for (const b of $$('[data-pm]')) b.addEventListener('click', () => pmView(b.dataset.pm));
   $('pmClassOk').addEventListener('click', commitClass);
   // fin de partie
   $('againBtn').addEventListener('click', () => {
-    if (MATCH.online) { toMenu(); return; }
-    toMenu('solo'); menuLaunch({ online: false, map: Settings.map, deploy: () => startMatch() });
+    if (MATCH.online) toMenu(); else endReplay();
   });
+  $('nextBtn').addEventListener('click', () => endReplay($('nextBtn').dataset.map));
   $('menuBtn').addEventListener('click', () => toMenu());
   $('perf').classList.toggle('hidden', !Settings.perf);
   newsInit();

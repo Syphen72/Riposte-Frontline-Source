@@ -34,12 +34,18 @@ const TPR = { rng: null };
 /* ---------- Outils ---------- */
 /* Mur de la station, percé (ops en coordonnées du monde le long de l'axe), parements de panneaux teintés */
 function tpWall(axis, fixed, a0, a1, h, ops, tint, key = 'panel') { wallOpen(key, axis, fixed, TPH.T, a0, a1, 0, h, ops, { tint, frames: false, m: 'concrete' }); }
-/* Vitrage d'une baie (sans collision pour les tirs, mais les soldats ne passent pas : glassWall) */
-function tpGlass(axis, fixed, a0, a1, y0, y1, n, lit) {
-  const M = DECOR; M.save().color([0.6, 0.68, 0.72]); M.cls = 1;
-  const k = lit ? 'glassLit' : 'glass';
-  if (axis === 'x') M.quad(k, [a0, y0, fixed], [a1, y0, fixed], [a1, y1, fixed], [a0, y1, fixed], [0, 0, n]);
-  else M.quad(k, [fixed, y0, a0], [fixed, y0, a1], [fixed, y1, a1], [fixed, y1, a0], [n, 0, 0]);
+/* Vitrage d'une baie : un cadre d'acier à meneaux dans l'épaisseur du mur (n : côté du dehors) et un verre clair, qu'on traverse du regard des deux
+   côtés. Sans collision pour les tirs ni pour le regard des bots, mais les soldats ne passent pas (glassWall). Jusqu'à la 6.4.0, un panneau
+   opaque et lumineux dessiné du dehors seulement : un rectangle blanc d'où un bot tirait sans être vu, et rien du tout depuis la salle. */
+function tpGlass(axis, fixed, a0, a1, y0, y1, n) {
+  const M = DECOR, p = fixed - n * 0.1, f = 0.05, np = Math.max(1, Math.round((a1 - a0) / 1.4));
+  const bar = (a, b, c, d, e) => { if (axis === 'x') M.boxB('steel', a, b, c, d, p - e, p + e); else M.boxB('steel', p - e, p + e, c, d, a, b); };
+  M.save().local(1).color([0.34, 0.36, 0.38]); M.cls = 1;
+  bar(a0, a1, y0, y0 + f, 0.045); bar(a0, a1, y1 - f, y1, 0.045);
+  for (let i = 0; i <= np; i++) { const c = a0 + f / 2 + ((a1 - a0 - f) * i) / np; bar(c - f / 2, c + f / 2, y0 + f, y1 - f, 0.04); }
+  M.restore(); M.save().color([0.2, 0.24, 0.25]); M.cls = 1;
+  if (axis === 'x') M.quad('glassTp', [a0, y0, p], [a1, y0, p], [a1, y1, p], [a0, y1, p], [0, 0, n]);
+  else M.quad('glassTp', [p, y0, a0], [p, y0, a1], [p, y1, a1], [p, y1, a0], [n, 0, 0]);
   M.restore();
   if (axis === 'x') glassWall(a0, a1, y0, y1, fixed - 0.06, fixed + 0.06); else glassWall(fixed - 0.06, fixed + 0.06, y0, y1, a0, a1);
 }
@@ -77,6 +83,9 @@ function tpCeiling(x0, x1, z0, z1, y, k = 'ceil') {
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     const cx = x0 + ((x1 - x0) * (i + 0.5)) / nx, cz = z0 + ((z1 - z0) * (j + 0.5)) / nz, ly = y - (k === 'ceil' ? 0.008 : 0.06);
     M.quad('lampTp', [cx - lw, ly, cz - ll], [cx + lw, ly, cz - ll], [cx + lw, ly, cz + ll], [cx - lw, ly, cz + ll], [0, -1, 0]);
+    // un luminaire sur deux éclaire (lumière cuite dans le volume, 02e-light.js : sans coût en jeu, en Basse et au téléphone aussi) : sous des rangées
+    // de tubes allumés, la salle de contrôle, le laboratoire et la halle des groupes étaient presque noirs
+    if ((i + j) % 2 === 0 || nx * nz === 1) M.lamp(cx, y - 0.35, cz, [1.0, 0.93, 0.8], y > 4.2 ? 1.8 : 0.9, Math.max(6, y * 1.6), 0.75);
     if (k !== 'ceil') { M.color([0.55, 0.56, 0.57]); M.boxB('steel', cx - lw - 0.03, cx + lw + 0.03, ly + 0.002, y, cz - ll - 0.05, cz + ll + 0.05); M.color([1, 1, 1]); }
   }
   M.restore();
@@ -161,14 +170,14 @@ function tpShed(x0, x1, z0, z1, h, ac, door) {
 function tpBackRoom(x0, x1, s, ac, kind) {
   const Z = (z) => z * s, zr = (a, b) => [Z(a), Z(b)].sort((p, q) => p - q), [zA, zB] = zr(55.5, TPH.end), H = 4.2, T = TPH.T, tint = TP.white, w = x1 - x0;
   const d1 = x0 + w * 0.22, d2 = x0 + w * 0.72;
-  tpWall('x', Z(55.5) + s * T / 2, x0, x1, H, [{ a0: d1 - 1, a1: d1 + 1, b0: 0, b1: 2.3 }, { a0: d2 - 1, a1: d2 + 1, b0: 0, b1: 2.3 }, { a0: x0 + w * 0.42, a1: x0 + w * 0.56, b0: 1.4, b1: 2.3 }], tint);
-  tpGlass('x', Z(55.5), x0 + w * 0.42, x0 + w * 0.56, 1.4, 2.3, -s);
+  tpWall('x', Z(55.5) + s * T / 2, x0, x1, H, [{ a0: d1 - 1, a1: d1 + 1, b0: 0, b1: 2.3 }, { a0: d2 - 1, a1: d2 + 1, b0: 0, b1: 2.3 }, { a0: x0 + w * 0.495, a1: x0 + w * 0.625, b0: 1.4, b1: 2.3 }], tint); // (la fenêtre tout entière d'un côté de la cloison)
+  tpGlass('x', Z(55.5), x0 + w * 0.495, x0 + w * 0.625, 1.4, 2.3, -s);
   for (const x of [x0, x1]) tpWall('z', x + (x === x0 ? T / 2 : -T / 2), zA, zB, H, [], tint);
   tpFloor(x0 + T, x1 - T, zA + (s > 0 ? T : 0), zB - (s > 0 ? 0 : T), kind === 'gen' ? 'concrete' : 'vinyl', kind === 'gen' ? [0.55, 0.56, 0.55] : [0.66, 0.64, 0.6]); // s'arrête au parement du mur de la cour, comme le plafond (sous le seuil des portes, il se battait avec lui)
   tpSlab(x0, x1, zA, zB, H); tpRoofCap(x0, x1, zA, zB, H, ac);
   tpCeiling(x0 + T, x1 - T, zA + (s > 0 ? T : 0), zB - (s > 0 ? 0 : T), H - 0.32, kind === 'gen' ? 'ceilc' : 'ceil');
   // cloison percée au milieu
-  const xm = x0 + w * 0.47; { const [a, b] = zr(55.5, 59.0); box('panel', xm - 0.06, xm + 0.06, 0, H - 0.3, a, b, { tint: [0.84, 0.85, 0.84] }); }
+  const xm = x0 + w * 0.47; { const [a, b] = zr(55.5 + T, 59.0); box('panel', xm - 0.06, xm + 0.06, 0, H - 0.3, a, b, { tint: [0.84, 0.85, 0.84] }); }
   if (kind === 'gen') {
     // un groupe électrogène au milieu de chaque moitié, sur son socle : on en fait le tour (pas de recoin entre un groupe et les murs)
     for (const c of [(x0 + T + xm) / 2, (xm + x1 - T) / 2]) { const [a, b] = zr(58.2, 59.6); box('paint', c - 1.5, c + 1.5, 0, 1.6, a, b, { tint: [0.86, 0.62, 0.12], m: 'metal' }); }
@@ -318,9 +327,9 @@ function tephraControl(s) {
   // nord : seulement de x 7 à 14 (au-delà, le mur sud de la salle des turbines, percé de la porte entre les deux)
   tpWall('x', Z(12) + s * T / 2, X0 + T, 14, H, [{ a0: 8.5, a1: 12.5, b0: 0.9, b1: 2.6 }], tint);
   tpWall('x', Z(26) - s * T / 2, X0 + T, X1 - T, H, [{ a0: 9, a1: 18, b0: 0.9, b1: 2.6 }], tint);
-  for (const [a, b] of [zr(13, 17.5), zr(21.5, 25)]) tpGlass('z', X0, a, b, 0.9, 2.6, -1, true);
-  tpGlass('z', X1, ...zr(18, 24), 0.9, 2.6, 1, true);
-  tpGlass('x', Z(12), 8.5, 12.5, 0.9, 2.6, -s, true); tpGlass('x', Z(26), 9, 18, 0.9, 2.6, s, true);
+  for (const [a, b] of [zr(13, 17.5), zr(21.5, 25)]) tpGlass('z', X0, a, b, 0.9, 2.6, -1);
+  tpGlass('z', X1, ...zr(18, 24), 0.9, 2.6, 1);
+  tpGlass('x', Z(12), 8.5, 12.5, 0.9, 2.6, -s); tpGlass('x', Z(26), 9, 18, 0.9, 2.6, s);
   tpFloor(X0 + T, X1 - T, zA + T, zB - T, 'vinyl', [0.5, 0.52, 0.56]);
   tpSlab(X0, X1, zA, zB, H); tpCeiling(X0 + T, X1 - T, zA + T, zB - T, H - 0.32);
   tpRoofCap(X0, X1, zA, zB, H, tpAccent(Z(1)));
@@ -441,7 +450,7 @@ function tephraObservatory() {
   tpWall('z', X0 + T / 2, Z0, Z1, H, [{ a0: -5.5, a1: -2.5, b0: 1.0, b1: 2.4 }, { a0: -1.5, a1: 1.5, b0: 0, b1: 2.6 }, { a0: 2.5, a1: 5.5, b0: 1.0, b1: 2.4 }], tint);
   tpWall('z', X1 - T / 2, Z0, Z1, H, [{ a0: -5.5, a1: -2.5, b0: 1.0, b1: 2.4 }, { a0: -1.5, a1: 1.5, b0: 0, b1: 2.6 }, { a0: 2.5, a1: 5.5, b0: 1.0, b1: 2.4 }], tint);
   for (const z of [Z0, Z1]) tpWall('x', z + (z < 0 ? T / 2 : -T / 2), X0 + T, X1 - T, H, [{ a0: -1.5, a1: 1.5, b0: 0, b1: 2.6 }], tint);
-  for (const [a, b] of [[-5.5, -2.5], [2.5, 5.5]]) { tpGlass('z', X0, a, b, 1.0, 2.4, -1, true); tpGlass('z', X1, a, b, 1.0, 2.4, 1, true); }
+  for (const [a, b] of [[-5.5, -2.5], [2.5, 5.5]]) { tpGlass('z', X0, a, b, 1.0, 2.4, -1); tpGlass('z', X1, a, b, 1.0, 2.4, 1); }
   tpFloor(X0 + T, X1 - T, Z0 + T, Z1 - T, 'vinyl', [0.76, 0.75, 0.72]);
   tpSlab(X0, X1, Z0, Z1, H); tpCeiling(X0 + T, X1 - T, Z0 + T, Z1 - T, H - 0.32);
   tpRoofCap(X0, X1, Z0, Z1, H, [0.55, 0.56, 0.57]);
@@ -474,10 +483,10 @@ function tephraGallery() {
 /* ---------- Salle des turbines (est, au centre) : deux groupes turbo-alternateurs, mezzanine le long du mur ouest ---------- */
 function tephraHall() {
   const X0 = 14, X1 = TPH.east, Z0 = -12, Z1 = 12, H = TPH.hallH, T = TPH.T, tint = [0.82, 0.84, 0.84], Y = TPH.mezY;
-  tpWall('z', X0 + T / 2, Z0, Z1, H, [{ a0: -1.5, a1: 1.5, b0: 0, b1: 2.6 }, { a0: -10, a1: -4, b0: 5.4, b1: 7.4 }, { a0: 4, a1: 10, b0: 5.4, b1: 7.4 }], tint);
+  tpWall('z', X0 + T / 2, Z0, Z1, H, [{ a0: -1.5, a1: 1.5, b0: 0, b1: 2.6 }, { a0: -9, a1: -4, b0: 5.4, b1: 7.4 }, { a0: 4, a1: 9, b0: 5.4, b1: 7.4 }], tint); // (les conduites de vapeur entrent dans le mur, à côté des baies)
   tpWall('z', X1 - T / 2, Z0, Z1, H, [{ a0: -10, a1: -2, b0: 5.4, b1: 7.4 }, { a0: 2, a1: 10, b0: 5.4, b1: 7.4 }], tint);
   for (const z of [Z0, Z1]) tpWall('x', z + (z < 0 ? T / 2 : -T / 2), X0 + T, X1 - T, H, [{ a0: 14.6, a1: 16.6, b0: 0, b1: 2.4 }, { a0: 23.5, a1: 29.5, b0: 0, b1: 5.2 }], tint);
-  for (const [a, b] of [[-10, -4], [4, 10]]) tpGlass('z', X0, a, b, 5.4, 7.4, -1);
+  for (const [a, b] of [[-9, -4], [4, 9]]) tpGlass('z', X0, a, b, 5.4, 7.4, -1);
   for (const [a, b] of [[-10, -2], [2, 10]]) tpGlass('z', X1, a, b, 5.4, 7.4, 1);
   tpFloor(X0 + T, X1 - T, Z0 + T, Z1 - T, 'concrete', [0.6, 0.62, 0.62]);
   box('corrugated', X0 + 0.02, X1 - 0.02, H - 0.25, H + 0.01, Z0 + 0.02, Z1 - 0.02, { tint: [0.7, 0.72, 0.72] }); tpCeiling(X0 + T, X1 - T, Z0 + T, Z1 - T, H - 0.27, 'ceilc');

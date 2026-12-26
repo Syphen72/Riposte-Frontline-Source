@@ -69,6 +69,7 @@ function aimAutoFire(T) {
     _aimO.copy(camera.position); _aimD.set(-Math.sin(PL.yaw) * cp, Math.sin(PL.pitch), -Math.cos(PL.yaw) * cp);
     const h = kn || (w.mag > 0 && (!w.def.scope || VM.ads > 0.85)) ? rayEntities(_aimO, _aimD, range, PL.ent) : null;
     ok = !!h && !rayWorld(_aimO.x, _aimO.y, _aimO.z, _aimD.x, _aimD.y, _aimD.z, h.t - 0.05);
+    if (!kn && w.mag <= 0 && w.reserve <= 0 && T.ang < T.rad && !busy()) drySwap(); // (sans bouton de tir, pas de détente à presser à vide : devant l'ennemi, l'autre arme vient d'elle-même)
   }
   if (!ok) AIM.onT = -1; else if (AIM.onT < 0) AIM.onT = MATCH.time;
   // Dragunov (def.autoTir) : retour du propriétaire, au doigt il tirait coup sur coup dès que le réticule touchait, deux balles au buste en 0,35 s, bien plus

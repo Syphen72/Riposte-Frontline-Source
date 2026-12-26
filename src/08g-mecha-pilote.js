@@ -37,7 +37,7 @@ function mechaBoard(me) {
   const e = PL.ent;
   me.pilot = e; MECHA_P.me = me; mechaSeat(e, me);
   me.tgt = null; me.spinWant = 0; me.want.set(0, 0, 0); me.vy = 0; me.air = false;
-  PL.held = PL.queued = PL.adsWant = false; PL.reload = null; VM.action = null;
+  PL.held = PL.queued = PL.adsWant = false; PL.reload = null; VM.action = null; VM.ads = 0; // (la visée restait à mi-chemin tout le trajet, et avec elle la vitesse du regard en lunette)
   PL.yaw = me.yaw + (me.turret || 0); PL.pitch = 0; me.aimYaw = PL.yaw;
   me.m.root.visible = false; VM.root.visible = false;
   const C = mechaCockpit(); C.root.visible = true;

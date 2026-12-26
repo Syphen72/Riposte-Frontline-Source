@@ -679,7 +679,7 @@ const RETOUR = () => {
       const r1 = rec(); out.premiere = { cles: Object.keys(r1), record: r1[key], ecran: screen() };
       if (!r1[key] || r1[key].wave !== 1 || r1[key].score !== sc || !(sc > 0)) fail('la partie finie n’écrit pas son record sous ' + key + ' : ' + JSON.stringify(r1));
       if (out.premiere.ecran.ruban) fail('la première partie de la clé montre le bandeau du record');
-      if (out.premiere.ecran.score !== String(sc)) fail('l’écran de fin ne montre pas le score de la partie : ' + out.premiere.ecran.score + ' au lieu de ' + sc);
+      if (out.premiere.ecran.score.replace(/\s/g, '') !== String(sc)) fail('l’écran de fin ne montre pas le score de la partie : ' + out.premiere.ecran.score + ' au lieu de ' + sc);
       // 2. une meilleure partie, puis 3. une moins bonne (finies comme la vraie : survOver, l'annonce, l'écran de fin)
       const end = (w, s) => { H.fresh(); SV.wave = w + 1; SVSTAT.bestWave = w; SVSTAT.score = s; survOver('loss'); ending(); return screen(); };
       const b = end(3, sc + 500), r2 = rec();

@@ -4,6 +4,8 @@
    À COMPLÉTER PAR L'ÉDITEUR avant la mise en production : LEGAL.name, LEGAL.address, LEGAL.email (build.py le signale tant que les
    crochets restent). Ces textes décrivent ce que fait le code (api/, README « Comptes et progression ») : à relire si l'un change.
    LEGAL.version doit rester égale à TERMS_VERSION de api/_lib/handlers.js (version acceptée à l'inscription, stockée avec le compte).
+   Deux versions (6.5.0) : la longue décrit un site avec comptes, base de données et serveur de jeu ; la courte (legalShort) un site sans rien de tout cela, où l'on
+   joue de navigateur à navigateur, et l'hébergeur LEGAL.host. Une valeur encore entre crochets ne s'affiche jamais dans la courte.
    Ce n'est pas un avis juridique : faire relire le texte par un juriste si le jeu devient un vrai service.
    ========================================================================== */
 const LEGAL = {
@@ -13,16 +15,42 @@ const LEGAL = {
   email: '[Adresse e-mail de contact]',
   dbRegion: '[région de la base Neon : Francfort recommandée]',
   tab: 'privacy',
+  short: '2026-12-25', // date de la version courte
+  host: 'Render Services, Inc. (render.com)', // hébergeur du site sans comptes (SITE, build.py)
 };
+/* Pas de serveur de jeu, pas de comptes (ou pas de réponse de leur serveur) : la version courte */
+const legalShort = () => !netrUrl() && (ACCT.none || ACCT.state !== 'ready');
+const legalSet = (v) => (/^\[/.test(v) ? '' : esc(v));
+/* Les parties en pair à pair, telles qu'elles sont (09c-net.js, PeerJS) */
+const legalP2p = () => _t('Les parties se jouent directement d\u0027un navigateur à l\u0027autre, sans serveur de jeu. Les appareils de l\u0027hôte et de ses invités échangent donc leurs adresses IP, et un joueur qui sait s\u0027y prendre peut lire celle des autres. Votre pseudo, vos actions de jeu et vos messages de discussion vont à ces joueurs. N\u0027entrez que dans les salons de personnes en qui vous avez confiance.')
+  + '</p><p>' + _t('Pour se trouver, les navigateurs passent par le service de mise en relation de PeerJS et par un serveur public de Google qui indique à chacun son adresse. Quand la connexion directe est impossible, les échanges chiffrés passent par un relais public de PeerJS. Ces services voient votre adresse IP.');
+function legalShortHtml() {
+  const name = legalSet(LEGAL.name), address = legalSet(LEGAL.address), email = legalSet(LEGAL.email), h = (t) => `<h4>${t}</h4>`, p = (t) => `<p>${t}</p>`;
+  const contact = email ? h(_t('Contact')) + p(email) : '';
+  if (LEGAL.tab === 'terms') return h(_t('Objet')) + p(_t('Breachline est un jeu de tir gratuit, joué dans le navigateur, seul ou entre amis, sans compte.'))
+    + h(_t('Comportement')) + p(_t('Entre amis aussi, restez corrects. Pas de triche, pas d\u0027insultes, pas de harcèlement, pas de pseudo injurieux. Dans un salon, chacun peut masquer un joueur et l\u0027hôte peut l\u0027exclure.'))
+    + h(_t('Progression')) + p(_t('Les niveaux, l\u0027expérience et les statistiques sont des éléments de jeu, sans valeur monétaire ni droit acquis. Ils peuvent être ajustés (équilibrage du jeu) ou corrigés (triche, erreur).'))
+    + h(_t('Disponibilité et responsabilité')) + p(_t('Le jeu est fourni "en l\u0027état", gratuitement, sans garantie de disponibilité continue. Il peut être interrompu, modifié ou arrêté, et la progression gardée dans votre navigateur peut être perdue. Dans la mesure permise par la loi, l\u0027éditeur n\u0027est pas responsable des dommages indirects liés à l\u0027usage du jeu.'))
+    + h(_t('Propriété')) + p(_t('Le jeu, son code et ses contenus restent à leur éditeur. Les textures et éclairages employés sont sous licence CC0 (voir les crédits du menu principal).')) + contact;
+  if (LEGAL.tab === 'notice') return (name ? h(_t('Éditeur')) + p([name, address, email].filter(Boolean).join('<br>')) : '')
+    + h(_t('Hébergement')) + p(_t('{0}, aux États-Unis. Les parties en ligne n\u0027ont pas de serveur, elles se jouent d\u0027un navigateur à l\u0027autre.', esc(LEGAL.host))) + legalSounds();
+  return h(_t('En bref')) + p(_t('Le jeu se joue sans compte. Il ne demande ni nom réel, ni adresse e-mail, et ne dépose aucun cookie. Pas de publicité, pas de revente de données.'))
+    + h(_t('Ce qui reste sur votre appareil')) + p(_t('Vos réglages, votre pseudo, vos classes, votre progression et vos records sont gardés dans ce navigateur. Rien n\u0027en est envoyé, sauf ce que les joueurs d\u0027un même salon voient de vous (votre pseudo, votre niveau, votre tenue). Effacer les données du site efface tout.'))
+    + h(_t('Quand vous jouez en ligne')) + p(legalP2p())
+    + h(_t('Qui d\u0027autre voit votre adresse IP')) + p(_t('Comme pour tout site, l\u0027hébergeur qui envoie la page ({0}). La page charge aussi ses polices de caractères chez Google Fonts et sa bibliothèque de connexion chez jsDelivr, qui la voient également.', esc(LEGAL.host))) + contact;
+}
 /* Sources sonores dont la licence demande de citer l'auteur (CC BY, MIT) : tirées de assets/sfx/credits.json par build.py, montrées dans les mentions légales */
 const SND_CREDITS = /*__SND_CREDITS__*/ [];
+const sndCredit = (c, k) => esc((LANG === 'en' && c[k + '_en']) || c[k]);
+const legalSounds = () => `<h4>${_t('Crédits sonores')}</h4><p>${_t('Les sons et voix ci-dessous demandent que leur auteur soit cité ; tous les autres sons du jeu sont sous licence CC0.')}</p><ul>${SND_CREDITS.map((c) => `<li>${sndCredit(c, 'nom')}, ${sndCredit(c, 'auteur')} (${sndCredit(c, 'licence')})${c.url ? `${LANG === 'en' ? ':' : ' :'} <a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.url.replace(/^https?:\/\//, ''))}</a>` : ''}</li>`).join('')}</ul>`;
 function legalGo(tab) { LEGAL.tab = tab; uiGo('legal'); }
 function legalRender() {
   const body = $('lgBody'); if (!body) return;
   seg($('lgTabs'), [['privacy', _t('Confidentialité')], ['terms', _t('Conditions d\u0027utilisation')], ['notice', _t('Mentions légales')]], () => LEGAL.tab, (v) => { LEGAL.tab = v; legalRender(); sfxUi('click'); });
-  $('lgSub').textContent = _t('Version du {0}', newsDate(LEGAL.version));
+  const short = legalShort(); $('lgSub').textContent = _t('Version du {0}', newsDate(short ? LEGAL.short : LEGAL.version));
   const L = { name: esc(LEGAL.name), address: esc(LEGAL.address), email: esc(LEGAL.email), db: esc(LEGAL.dbRegion) };
   body.scrollTop = 0; $('scr-legal').scrollTop = 0; // c'est l'écran qui défile : chaque onglet (et chaque ouverture) reprend le texte en haut
+  if (short) { body.innerHTML = legalShortHtml(); return; }
   if (LEGAL.tab === 'terms') {
     body.innerHTML = `<h4>${_t('1. Objet')}</h4><p>${_t('Breachline est un jeu de tir en ligne gratuit, joué dans le navigateur. Ces conditions encadrent l\u0027usage du jeu et du compte joueur. Jouer en Solo ne demande pas de compte ; le multijoueur et la progression, si.')}</p>
 <h4>${_t('2. Compte')}</h4><p>${_t('Le compte est réservé aux personnes de 15 ans au moins. Aucune adresse e-mail n\u0027est demandée : vous gardez secrets votre mot de passe et votre code de secours (le seul moyen de retrouver le compte si vous oubliez le mot de passe) et vous êtes responsable de ce qui se fait avec votre compte. Un compte, une personne.')}</p>
@@ -37,7 +65,7 @@ function legalRender() {
   if (LEGAL.tab === 'notice') {
     body.innerHTML = `<h4>${_t('Éditeur')}</h4><p>${L.name}<br>${L.address}<br>${_t('Contact : {0}', L.email)}</p>
 <h4>${_t('Hébergement')}</h4><p>${_t('Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, États-Unis (jeu et fonctions en ligne, exécutées en Europe). Base de données : Neon ({0}). Serveur de jeu (salons en ligne) : Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen, Allemagne (serveur en Allemagne).', L.db)}</p>
-<h4>${_t('Crédits sonores')}</h4><p>${_t('Les sons et voix ci-dessous demandent que leur auteur soit cité ; tous les autres sons du jeu sont sous licence CC0.')}</p><ul>${SND_CREDITS.map((c) => `<li>${esc(c.nom)}, ${esc(c.auteur)} (${esc(c.licence)})${c.url ? ` : <a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.url.replace(/^https?:\/\//, ''))}</a>` : ''}</li>`).join('')}</ul>`;
+${legalSounds()}`;
     return;
   }
   body.innerHTML = `<h4>${_t('1. Qui est responsable de vos données ?')}</h4><p>${_t('{0}, {1}. Contact pour toute question ou demande : {2}.', L.name, L.address, L.email)}</p>

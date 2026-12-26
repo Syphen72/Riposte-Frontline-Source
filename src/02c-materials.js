@@ -33,6 +33,8 @@ const WMU = {
   // contraste intérieur/extérieur (atmo.interior) : pente de la courbe du ciel visible, part du plancher gardée, ciel vu à la caméra (après la courbe),
   // part du soleil renvoyé gardée à l'abri
   uSkyC: { value: new THREE.Vector4(1, 1, 1, 1) },
+  // clair de lune sur le contour des soldats et des morts (atmo.body d'une carte de nuit, skNightPatch dans 06e-gear.js ; 0 : éteint)
+  uBody: { value: new THREE.Color(0, 0, 0) },
   // hauteur du sol d'une carte en relief (reliefGroundTex, 02-relief.js) : la crasse et la poussière du pied des murs se comptent depuis le sable ;
   // bornes de la grille (x0, z0, 1 / largeur, 1 / profondeur), 0 sans relief
   tGround: { value: null }, uGroundB: { value: new THREE.Vector4(0, 0, 0, 0) },
@@ -647,8 +649,10 @@ function freeMaterials() {
 }
 
 /* ---------- Atlas dessinés (feuillages, enseignes) ---------- */
-/* Feuillages (1024², alpha) : [0, 0.5]x[0, 1] palmes (verte à gauche du rachis, sèche à droite, voir foliagePalms) ; [0.5, 1]x[0.5, 1] buisson ; [0.5, 1]x[0, 0.5] herbes et fleurs */
-const FOL = { palm: [0, 0, 0.5, 1], bush: [0.5, 0.5, 0.5, 0.5], grass: [0.5, 0, 0.25, 0.5], flower: [0.75, 0, 0.25, 0.5] };
+/* Feuillages (1024², alpha), v compté depuis le haut de la toile (flipY est faux) : [0, 0.5]x[0, 1] palmes (verte à gauche du rachis, sèche à droite,
+   voir foliagePalms) ; [0.5, 1]x[0, 0.5] buisson ; [0.5, 1]x[0.5, 1] herbes et fleurs (jusqu'à la 6.4.0, les deux moitiés étaient inversées : le
+   bougainvillier de Khamsin montrait un demi-buisson, les buissons des touffes d'herbe) */
+const FOL = { palm: [0, 0, 0.5, 1], bush: [0.5, 0, 0.5, 0.5], grass: [0.5, 0.5, 0.25, 0.5], flower: [0.75, 0.5, 0.25, 0.5] };
 /* Sprites de palme du feuillage (région FOL.palm : moitié gauche de l'atlas, deux demi-palmes de 256 x 1024 qui se rejoignent sur le rachis) :
    à gauche la palme verte (folioles vers la gauche), à droite la palme sèche (vers la droite). Base en bas, bout en haut ; les folioles
    partent du rachis vers le bout, serrées au pied (masse pleine qui garde la palme à distance, quand la découpe alpha s'efface),

@@ -496,6 +496,10 @@ PF.rack = (L) => prefab('rack' + L.toFixed(2), (M) => {
   }
   M.color([0.9, 0.5, 0.12]);
   for (const y of levels.slice(1)) for (const x of [-D / 2, D / 2]) M.boxB('paint', x - 0.03, x + 0.03, y - 0.12, y, -L / 2, L / 2);
+  // platelages : planches aux deux étages, palettes au sol (les charges tenaient en l'air entre les lisses)
+  M.color([0.66, 0.54, 0.38]);
+  for (const y of levels.slice(1)) M.boxB('crate', -D / 2 + 0.03, D / 2 - 0.03, y - 0.03, y, -L / 2, L / 2);
+  for (let i = 0; i < nb; i++) { const a = -L / 2 + i * bay + 0.08, b = a + bay - 0.16; M.boxB('crate', -D / 2 + 0.05, D / 2 - 0.05, 0.07, 0.1, a, b); for (const x of [-0.4, 0, 0.4]) M.boxB('crate', x - 0.05, x + 0.05, 0, 0.07, a, b); }
   // charges : caisses, cartons, sacs sur palettes (des corps physiques, qui reposent sur les lisses)
   for (const y of levels) M.pcol(-D / 2, D / 2, y - 0.03, y, -L / 2, L / 2);
   for (const y of levels) for (let z = -L / 2 + 0.15; z < L / 2 - 0.7; z += 0.75 + R() * 0.25) {

@@ -754,10 +754,13 @@ function galOutside() {
   for (const s of [1, -1]) gSign(-44, 3.2, 28.5 + s * 0.045, 0.7, 0.7, 0, s, GSN.parking, 'galSign', [0.375, 0.625]);
   // la cour de livraison (au nord) : le camion du quai (objectif : le réparer, puis fuir), bennes, palettes, chariot élévateur
   vehicle(PF.truck('box', {}), -3.5, 0, Z0 - 5.6, 0, { tint: [0.82, 0.82, 0.8], fixed: true }); survObjective('truck', -1.5, Z0 - 7.4, { y: 0 }); // (le camion du quai : on le répare côté cabine)
-  for (const [x, z, t] of [[-14, Z0 - 2.4, [0.16, 0.32, 0.22]], [-17, Z0 - 2.4, [0.18, 0.24, 0.4]], [14, Z0 - 2.4, [0.16, 0.32, 0.22]]]) DECOR.place(PF.dumpster(), x, 0, z, 0, { tint: t });
+  for (const [x, z, t] of [[-14, Z0 - 2.4, [0.16, 0.32, 0.22]], [-17, Z0 - 2.4, [0.18, 0.24, 0.4]], [14, Z0 - 2.4, [0.16, 0.32, 0.22]], [23.5, Z0 - 2.4, [0.18, 0.24, 0.4]]]) {
+    DECOR.place(PF.dumpster(), x, 0, z, 0, { tint: t }); DECOR.col(x - 1.04, x + 1.04, 0, 1.4, z - 0.66, z + 0.64, 'metal'); // (collision posée ici : le prefab n'en a pas, les ports et Khamsin posent la leur)
+  }
   for (const x of [-3.5, 3.5]) { box('steel', x - 0.25, x + 0.25, 4.7, 4.85, Z0 - 0.4, Z0, { tint: GPAL.trim, collide: false }); box('lamp', x - 0.2, x + 0.2, 4.68, 4.7, Z0 - 0.35, Z0 - 0.05, { collide: false }); DECOR.lamp(x, 4.4, Z0 - 0.8, [1.0, 0.8, 0.55], 1.6, 9, 0.7); }
   for (const [x, z] of [[9, Z0 - 3], [9.2, Z0 - 4.3], [11, Z0 - 3.2]]) DECOR.place(PF.pallet(), x, 0, z, R() * 0.3);
   DECOR.place(PF.forklift(), 6.5, 0, Z0 - 7, 2.2);
+  M.save().move(6.5, 0, Z0 - 7).rotY(2.2); M.col(-0.62, 0.62, 0, 2.16, -1.36, 1.07, 'metal'); M.col(-0.58, 0.58, 0, 1.02, -2.2, -1.36, 'wood'); M.restore(); // la machine, puis la caisse sur ses fourches
   for (const x of [-5.5, -1.5, 1.5, 5.5]) box('rubber', x - 0.2, x + 0.2, 0.6, 1.2, Z0 - 0.15, Z0, { tint: [0.08, 0.08, 0.08], collide: false }); // butoirs du quai
   for (const [x, z] of [[-26, Z0 - 2], [22, Z0 - 2.5], [-9, Z0 - 1.5]]) DECOR.dyn('trashBag', x, 0, z, R(), {});
   // traces de l'évacuation ratée : barrières renversées, sacs de courses, une voiture de police en travers, flaques sombres
@@ -768,8 +771,8 @@ function galOutside() {
   for (let i = 0; i < 7; i++) { const x = -3.5 + R() * 7, z = 23.2 + R() * 4.5; gqBag(x, 0, z, R() * 3, [[0.85, 0.2, 0.2], [0.95, 0.95, 0.9], [0.2, 0.3, 0.6], [0.92, 0.78, 0.4]][i % 4]); }
   // trottoirs, bordures ; arbres et haie aux limites ; la ville, éteinte, au loin
   const kinds = ['linden', 'maple', 'oak'];
-  for (let x = -52; x <= 52; x += 7) for (const z of [47, -45.2]) M.place(PF.tree(kinds[Math.floor(R() * 3)], R.range(7, 10), R.range(2.4, 3.4), 1 + Math.floor(R() * 5)), x + R() * 2, 0, z + R(), R() * TAU, { nocol: true });
-  for (let z = -40; z <= 44; z += 7) for (const x of [-55, 55]) M.place(PF.tree(kinds[Math.floor(R() * 3)], R.range(7, 10), R.range(2.4, 3.4), 1 + Math.floor(R() * 5)), x + R(), 0, z + R() * 2, R() * TAU, { nocol: true });
+  for (let x = -52; x <= 52; x += 7) for (const z of [47, -45.2]) M.place(PF.tree(kinds[Math.floor(R() * 3)], R.range(7, 10), R.range(2.4, 3.4), 1 + Math.floor(R() * 5)), x + R() * 2, 0, z + R(), R() * TAU);
+  for (let z = -40; z <= 44; z += 7) for (const x of [-55, 55]) M.place(PF.tree(kinds[Math.floor(R() * 3)], R.range(7, 10), R.range(2.4, 3.4), 1 + Math.floor(R() * 5)), x + R(), 0, z + R() * 2, R() * TAU);
   // la lisière : une haie taillée tout autour, juste au-delà des limites, ouverte là où les morts arrivent ; une bordure au bout du parking
   const hgap = (a0, a1, holes, fn) => { let a = a0; for (const h of holes) { if (h - 1.7 > a + 0.3) fn(a, h - 1.7); a = h + 1.7; } if (a1 > a + 0.3) fn(a, a1); };
   hgap(-57.1, 57.1, [-44, -22, 0, 22, 44], (a, b) => hedge(a, b, 50.3, 51.2, 1.7));
@@ -785,7 +788,6 @@ function galOutside() {
   container(27, 0, -33.5, 'x', { paint: [0.2, 0.32, 0.42] });
   for (const [x, z] of [[12, -28], [12.3, -29.4], [13.6, -28.4]]) DECOR.place(PF.pallet(), x, 0, z, R() * 0.4);
   box('paint', 30.5, 34.5, 0, 2.1, -24.4, -22.2, { tint: [0.22, 0.34, 0.26], m: 'metal' }); box('steel', 31.2, 33.8, 2.1, 2.5, -23.6, -22.2, { tint: [0.3, 0.32, 0.33] }); // le compacteur à cartons
-  DECOR.place(PF.dumpster(), 23.5, 0, GL.Z0 - 2.4, 0, { tint: [0.18, 0.24, 0.4] });
   // sur le toit : des groupes de climatisation (vus de la caméra de fin de partie)
   for (const [x, z] of [[-30, -12], [-18, 13], [-6, -14], [18, -12], [30, 13], [8, 14]]) {
     box('steel', x - 1.1, x + 1.1, GL.RF + 0.7, GL.RF + 1.9, z - 0.7, z + 0.7, { tint: [0.56, 0.57, 0.58], collide: false }); box('steel', x - 1.6, x - 1.1, GL.RF + 0.7, GL.RF + 1.3, z - 0.25, z + 0.25, { tint: [0.5, 0.51, 0.52], collide: false });
@@ -890,6 +892,7 @@ const ATMO_GALERIE = Object.assign({}, ATMO_DEFAULT, {
   bounce: [0.62, 0.58, 0.52], dust: [0.32, 0.32, 0.36], motes: [0.5, 0.5, 0.6],
   grade: { lo: [0.94, 0.97, 1.05], hi: [1.04, 0.99, 0.92], exp: 1.35, sat: 0.8, con: 1.08, lift: 0.07 }, rays: [0.3, 0.32, 0.4],
   impact: [0.35, 0.33, 0.3], wind: [380, 0.03],
+  body: [0.044, 0.048, 0.058], // contour des corps dans la pénombre (skNightPatch, 06e-gear.js)
   bloom: [0.7, 0.6, 0.7], aoFloor: 0.2, raysThr: 9, raysCap: 1, satExp: 1.6, interior: [2.9, 0.3, 0.4], // (sous le toit, moins de ciel bleu : mêlé aux lampes chaudes, il teintait les murs de lilas)
 });
 

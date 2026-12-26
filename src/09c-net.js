@@ -244,9 +244,15 @@ function netTxFail(kind, msg) {
   if (NET.tx[kind === 'p2p' ? 'relay' : 'p2p'] === 'wait') return;
   netFail(msg);
 }
+/* La page Rejoindre, refaite pour montrer le message ; back : le champ reprend le focus, avec ce qu'on y a tapé (une liste ne se refait pas pendant la saisie) */
+function netJoinSay(back) {
+  const L = LM.scr.multi, top = L && L.stack[L.stack.length - 1], el = $('netCodeIn'); if (UI.screen !== 'multi' || !top || top.id !== 'join') return;
+  if (document.activeElement === el) el.blur();
+  netRender({ focus: true }); if (back) el.focus({ preventScroll: true });
+}
 function netJoinLobby(raw) {
   const code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-  if (code.length !== 5) { netStatus(_t('Le code d\u0027un salon compte 5 caractères.')); return; }
+  if (code.length !== 5) { netStatus(_t('Le code d\u0027un salon compte 5 caractères.')); netJoinSay(true); return; }
   if (NET.role !== 'off' || !netCan() || !acctGate(code)) return;
   netNick();
   const direct = netLib() && !netRelayOnly();
@@ -256,7 +262,7 @@ function netJoinLobby(raw) {
   netStatus(_t('Connexion au salon {0}...', code));
   if (direct) netJoinP2p(code);
   if (netrUrl()) NET.relayTimer = setTimeout(() => netJoinRelay(code), direct ? NETR.after : 0); // le relais ne sert qu'après un court délai : le pair à pair reste le chemin préféré
-  netRender();
+  netRender(); netJoinSay();
 }
 /* Voie 1, pair à pair */
 function netJoinP2p(code) {
@@ -636,7 +642,7 @@ function netMatchEnded() {
   if (NET.role !== 'host' || NET.phase === 'lobby') return;
   if (NET.srv) srvRoomEnded(); // salon public : décompte de la partie suivante
   NET.phase = 'lobby';
-  netBroadcast({ t: 'end' });
+  netBroadcast({ t: 'end', sr: survEndOut() }); // (survie : son résultat, vide quand l'hôte arrête la partie ; 09ia-survie.js)
   for (const pl of NET.players.values()) { pl.ig = false; pl.late = false; }
   netLobbyChanged();
 }
@@ -706,7 +712,7 @@ function netMigSoon() {
 function netMigShow(sub, title) {
   $('hmSub').textContent = sub; $('hmTitle').textContent = title || _t('Migration de l\u0027hôte');
   if (MIG.on) return;
-  MIG.on = true; MIG.t0 = performance.now();
+  MIG.on = true; MIG.t0 = performance.now(); ordreClear(); // (les ordres se perdent avec l'hôte)
   for (const k in KEYS) KEYS[k] = false; PL.held = false; PL.adsWant = false; // (une touche tenue ne reprend pas toute seule)
   const el = $('hostMig'); el.classList.remove('hidden', 'out');
   clearInterval(MIG.tick); MIG.tick = setInterval(netMigBar, 100); netMigBar();
@@ -779,6 +785,7 @@ function netClientMsg(m) {
     case 'gone': if (typeof m.id === 'string') netRemoveById(m.id); break;
     case 'away': if (typeof m.id === 'string') netRemoteAway(m.id); break;
     case 'end':
+      survEndIn(m.sr); // (survie : le résultat voyage avec l'annonce, 09ia-survie.js)
       if (NET.on && (MATCH.state === 'playing' || MATCH.state === 'paused')) matchFinish();
       else if (UI.flow && UI.flow.online && !NET.on) { NET.phase = 'lobby'; uiOpen('multi', ['main']); netStatus(_t('L\u0027hôte a annulé la partie.')); }
       break;
@@ -798,6 +805,8 @@ function netCfg(c) {
 /* ---------- Entrée et sortie de partie ---------- */
 /* Ordre de départ (hôte ou invité) : chargement de la carte, choix de la classe, puis netStartOnlineNow (voir 09e-menus.js) */
 function netStartOnline(m) {
+  // encore sur ses résultats (il lit, endStay) : il les quitte d'abord. Leur minuteur, à zéro, le faisait sortir de la partie qui se lançait
+  if (MATCH.state !== 'menu') { netLeaveMatch(true); toMenu('multi'); }
   NET.cfg = netCfg(m.cfg); NET.team = m.team === 1 ? 1 : 0; NET.quickJoin = false;
   menuLaunch({ online: true, map: NET.cfg.map, deploy: () => netStartOnlineNow(m) });
 }
@@ -808,7 +817,8 @@ function netStartOnlineNow(m) {
   NET.on = true; NET.shots = 0; NET.lastPub = 0; PL.ent.netQ = { seq: 0, list: [] }; NET.goneK = [0, 0];
   if (MATCH.state === 'paused') $('pause').classList.remove('show');
   startMatch({ online: true });
-  if (typeof m.tl === 'number' && isFinite(m.tl)) MATCH.timeLeft = m.tl;
+  // (la survie n'a pas de durée : celle des autres modes, qui voyage avec le départ, l'arrêtait pour tous au bout de dix minutes)
+  if (MATCH.mode !== 'zombie' && typeof m.tl === 'number' && isFinite(m.tl)) MATCH.timeLeft = m.tl;
   if (NET.role === 'host') netRebalanceBots();
   netRender();
 }
@@ -936,7 +946,7 @@ function netApply(id, P) {
   // tirs : effets visuels et sonores seulement (les touches arrivent comme événements)
   const f = P.f | 0;
   if (f > e.net.shots && e.alive) {
-    e.net.shots = f; e.lastShotT = MATCH.time;
+    e.net.shots = f; e.lastShotT = MATCH.time; e.shotQuiet = !!e.weapon.silent;
     const muzzle = e.model.gun.localToWorld(e.model.muzzleLocal.clone());
     const cp = Math.cos(e.net.pitch), dir = new V3(-Math.sin(e.net.yaw) * cp, Math.sin(e.net.pitch), -Math.cos(e.net.yaw) * cp);
     muzzleWorldFx(muzzle, dir, e.weapon.silent, e.weapon.feel ? e.weapon.feel.flash : 1); if (!e.weapon.silent) flashLight(muzzle, 2.5, 7, 0.05); sfxGun(e.weapon.sound, muzzle, e);
@@ -961,6 +971,10 @@ function netApply(id, P) {
 function netEventIn(e, ev) {
   if (!ev || typeof ev !== 'object') return;
   if (MATCH.mode === 'zombie' && survNetEvent(e, ev)) return; // (survie, 09ia-survie.js)
+  // (6.5.0) désignations et ordres d'équipe (09mb-pings.js, 07db-ordres.js) ; une page plus ancienne les ignore
+  if (ev.k === 'pg') { pingIn(e, ev); return; }
+  if (ev.k === 'or') { ordreIn(e, ev); return; }
+  if (ev.k === 'oa') { ordreAckIn(e, ev); return; }
   const dir = new V3(clamp(numOr(ev.x), -1e3, 1e3), 0, clamp(numOr(ev.z), -1e3, 1e3));
   if (ev.k === 'hit') {
     const tgt = netLocal(ev.to);
@@ -1222,7 +1236,9 @@ function netUpdate(dt) {
     if (NET.role === 'host' && live && ffaList().some((e) => e.kills >= MATCH.limit)) matchFinishSoon();
     return;
   }
-  if (MATCH.mode === 'dom') return; // domination : points tenus par l'hôte (domUpdate, domNetApply), qui annonce la fin
+  // domination : points tenus par l'hôte (domUpdate, domNetApply), qui annonce la fin. Survie : elle finit d'elle-même (survOver), et sa limite est
+  // de 0 quand elle est sans fin : « atteinte » dès la première image, elle arrêtait la partie avant la fin du décompte
+  if (MATCH.mode === 'dom' || MATCH.mode === 'zombie') return;
   // score d'équipe : somme des éliminations déclarées par chacun
   const sc = [0, 0];
   for (const e of entities) if (e === PL.ent || e.isRemote || e.netBot) sc[e.team] += e.kills;
@@ -1329,8 +1345,9 @@ function netTeamSwap(id) {
 }
 const NET_PAGES = {
   home: () => {
-    const rows = [], via = netViaServer(), can = netCan(), title = _t('Multijoueur'), sub = _t('Parties en ligne, publiques ou entre amis, jusqu\u0027à 8 joueurs');
-    if (NET.status && NET.status !== netHello()) rows.push({ k: 'node', node: $('netStatus') }); // un message (connexion, salon introuvable...), pas l'invite d'accueil
+    const rows = [], via = netViaServer(), can = netCan(), title = _t('Multijoueur'), sub = via ? _t('Parties en ligne, publiques ou entre amis, jusqu\u0027à 8 joueurs') : _t('Avec vos amis, jusqu\u0027à 8 joueurs');
+    const L = LM.scr.multi, join = !!L && L.stack.length > 1 && L.stack[L.stack.length - 1].id === 'join'; // (la page Rejoindre le montre elle-même)
+    if (!join && NET.status && NET.status !== netHello()) rows.push({ k: 'node', node: $('netStatus') }); // un message (connexion, salon introuvable...), pas l'invite d'accueil
     if (!acctOnlineOk()) { // le multijoueur demande un compte
       rows.push({ k: 'note', text: _t('Le multijoueur demande un compte. Votre nom et votre progression vous suivent d\u0027une partie à l\u0027autre. Le mode Solo reste ouvert à tous.') });
       rows.push({ k: 'btn', key: 'login', label: _t('Se connecter ou créer un compte'), run: () => { ACCT.note = _t('Connectez-vous pour jouer en ligne.'); uiGo('profile'); } });
@@ -1349,6 +1366,8 @@ const NET_PAGES = {
   },
   join: (o) => {
     const rows = [
+      // un message (code trop court, connexion, salon introuvable) : c'est ici qu'on l'attend, pas sur la page d'avant
+      ...(NET.status && NET.status !== netHello() ? [{ k: 'node', node: $('netStatus') }] : []),
       { k: 'note', text: o && o.prive ? _t('Ce salon est privé. Entrez le code que vous a donné son chef.') : _t('Entrez le code de 5 caractères donné par l\u0027hôte, ou ouvrez son lien d\u0027invitation.') },
       { k: 'text', key: 'code', label: _t('Code du salon'), input: $('netCodeIn'), bare: true }, // le champ seul : son texte d'attente dit déjà « Code »
       { k: 'btn', key: 'go', label: _t('Rejoindre'), primary: true, run: () => netJoinCode($('netCodeIn').value), disabled: !netCan() },
@@ -1382,7 +1401,7 @@ const NET_PAGES = {
     if (!ffa && lobbyOk && (!other || host)) rows.push({ k: 'btn', key: 'swap', label: _t('Changer d\u0027équipe'), sub: _t('Déplacer ce joueur dans l\u0027autre équipe'), run: () => { netTeamSwap(id); lmPop(LM.scr.multi); }, disabled: !NET.joined || !!p.ig || NET.on });
     if (other) { // masquer ses messages (chez soi seulement) ; l'hôte peut l'exclure, en deux temps
       const muted = NET.muted.has(id);
-      rows.push({ k: 'btn', key: 'mute', label: muted ? _t('Afficher') : _t('Masquer'), sub: muted ? _t('Afficher de nouveau les messages de ce joueur') : _t('Ne plus voir les messages de ce joueur'), run: () => { if (muted) NET.muted.delete(id); else NET.muted.add(id); sfxUi('click'); chatRender(); netRender(); } });
+      rows.push({ k: 'btn', key: 'mute', label: muted ? _t('Afficher') : _t('Masquer'), sub: muted ? _t('Afficher de nouveau les messages et les marques de ce joueur') : _t('Ne plus voir les messages ni les marques de ce joueur'), run: () => { if (muted) NET.muted.delete(id); else NET.muted.add(id); sfxUi('click'); chatRender(); netRender(); } });
       if (host) {
         const ask = NET.kickAsk === id;
         rows.push({ k: 'btn', key: 'kick', danger: true, label: ask ? _t('Confirmer l\u0027exclusion') : _t('Exclure'), sub: _t('Retirer ce joueur du salon (il ne peut pas revenir)'), run: () => { if (NET.kickAsk === id) { netKick(id); lmPop(LM.scr.multi); } else { NET.kickAsk = id; setTimeout(() => { if (NET.kickAsk === id) { NET.kickAsk = ''; netRender(); } }, 4000); } sfxUi('click'); netRender(); } });

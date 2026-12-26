@@ -1,8 +1,8 @@
 /* ==========================================================================
    NOUVEAUTÉS : journal des mises à jour.
    Les données viennent de changelog.json (validé et intégré par build.py, du plus récent au plus ancien).
-   - menu Nouveautés : historique des NEWS_MAX dernières mises à jour (numéro de version et liste des changements, sans titre), pastille
-     « Nouveau » tant que la dernière n'a pas été vue ;
+   - menu Nouveautés : historique des NEWS_MAX dernières mises à jour, la dernière ouverte, les autres repliées ; la première phrase d'un changement est
+     son titre. Pastille « Nouveau » tant que la dernière n'a pas été vue. Haut et bas font défiler le texte ([data-lire], padLire, 09qc-manette.js) ;
    - fenêtre « Quoi de neuf » en plein écran : seulement pour une grande version (X.0.0, la seule qui porte un titre), une seule fois
      au lancement qui suit sa publication (mémorisée dans le navigateur). Les autres mises à jour ne sont pas annoncées à l'arrivée.
    Une nouvelle publication = une nouvelle entrée en tête de changelog.json (voir README).
@@ -25,14 +25,20 @@ const newsText = (c) => (LANG === 'en' && c.x_en) || c.x;
 const newsSeenGet = () => { try { return localStorage.getItem('cod_seen_version'); } catch (e) { return null; } };
 function newsMarkSeen() { try { localStorage.setItem('cod_seen_version', GAME_VERSION); } catch (e) { /* stockage indisponible */ } newsBadge(); }
 const newsUnseen = () => newsSeenGet() !== GAME_VERSION;
-const newsChanges = (list) => list.map((c) => `<li><span class="tg ${c.t}">${NEWS_TAG[c.t]}</span><span>${esc(newsText(c))}</span></li>`).join('');
+/* « Titre court. Le reste. » : le titre en gras sur sa ligne ; une seule phrase reste telle quelle */
+function newsLine(c) {
+  const t = newsText(c), m = /^(.{3,90}?[^.\s])\.\s+(\S[\s\S]*)$/.exec(t);
+  return m ? `<b>${esc(m[1])}</b><span class="cx">${esc(m[2])}</span>` : esc(t);
+}
+const newsChanges = (list) => list.map((c) => `<li><span class="tg ${c.t}">${NEWS_TAG[c.t]}</span><div>${newsLine(c)}</div></li>`).join('');
 
 function renderNews() {
   const list = CHANGELOG.slice(0, NEWS_MAX);
   $('newsSub').textContent = list.length > 1 ? _t('Version actuelle : {0}. Les {1} dernières mises à jour.', GAME_VERSION, list.length) : _t('Version actuelle : {0}. Dernières nouveautés.', GAME_VERSION);
-  $('newsList').innerHTML = list.map((r, i) => `<article class="rel${i === 0 ? ' latest' : ''}">
-    <div class="rel-head"><b>${esc(r.version)}</b>${newsTitle(r) ? `<em>${esc(newsTitle(r))}</em>` : ''}${i === 0 ? `<i>${_t('Dernière')}</i>` : ''}<span>${newsDate(r.date)}</span></div>
-    <ul class="chg">${newsChanges(r.changes)}</ul></article>`).join('');
+  const head = (r, last) => `<b>${esc(r.version)}</b>${newsTitle(r) ? `<em>${esc(newsTitle(r))}</em>` : ''}${last ? `<i>${_t('Dernière')}</i>` : ''}<span>${newsDate(r.date)}</span>`;
+  $('newsList').innerHTML = list.map((r, i) => (i ? `<details class="rel" data-lire><summary class="rel-head">${head(r)}</summary><ul class="chg">${newsChanges(r.changes)}</ul></details>`
+    : `<article class="rel latest" tabindex="0" data-focus data-lire><div class="rel-head">${head(r, true)}</div><ul class="chg">${newsChanges(r.changes)}</ul></article>`)).join('');
+  $('scr-news').scrollTop = 0;
   newsMarkSeen();
 }
 /* Pastille « Nouveau » du menu principal et numéro de version */
@@ -53,8 +59,7 @@ function newsPopup() {
 }
 function newsInit() {
   // premier lancement d'un nouveau joueur : rien à annoncer, la version courante est simplement mémorisée
-  let existing = false; try { existing = localStorage.getItem('dc_settings') !== null; } catch (e) { /* ignoré */ }
-  if (newsSeenGet() === null && !existing) newsMarkSeen();
+  if (newsSeenGet() === null && FIRST_RUN) newsMarkSeen();
   $('wnOk').addEventListener('click', () => { newsClose(); sfxUi('click'); });
   $('wnMore').addEventListener('click', () => { newsClose(); uiGo('news'); });
   // la fenêtre garde le clavier : Échap la ferme, les flèches ne déplacent pas le menu en dessous

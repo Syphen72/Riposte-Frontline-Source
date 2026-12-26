@@ -177,30 +177,43 @@ function amisFriendsRender() {
 /* ---------- Écran Jouer ----------
    Trois façons de jouer, en cartes à icône (retour du propriétaire : pas d'illustration de carte) : Solo (contre des bots, sans connexion),
    Entre amis (un salon privé du serveur de jeu, contre des bots : on y invite ses amis connectés) et Parties publiques (le navigateur des
-   salons publics que des joueurs ont lancés, et la création d'un salon). */
+   salons publics que des joueurs ont lancés, et la création d'un salon).
+   Sans serveur de jeu (6.5.0, le site actuel : on joue de navigateur à navigateur), il n'y a ni amis connectés ni salons publics, et les deux
+   dernières cartes menaient à la même page en les promettant : Entre amis ouvre le salon tout de suite, et la troisième carte demande le code
+   d'un ami. */
 const PLAY_ICON = {
+  code: 'M13 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6v-2.5h5.5v-13H13V3ZM9.6 6.7 15 12l-5.4 5.3-1.8-1.8 2.2-2.2H3v-2.6h7L7.8 8.5l1.8-1.8Z',
   solo: 'M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5Z',
   prive: 'M9 11.5a3.75 3.75 0 1 0 0-7.5 3.75 3.75 0 0 0 0 7.5Zm7.5 0a3.25 3.25 0 1 0 0-6.5 3.25 3.25 0 0 0 0 6.5ZM1.5 20c0-3.6 3.4-6.5 7.5-6.5s7.5 2.9 7.5 6.5v.5h-15V20Zm16.4.5c.07-.33.1-.66.1-1 0-2.2-1-4.2-2.6-5.5.5-.1 1-.2 1.6-.2 3.3 0 6 2.4 6 5.5v1.2h-5.1Z',
   public: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm6.9 6h-3a15.6 15.6 0 0 0-1.4-3.6A8 8 0 0 1 18.9 8ZM12 4c.8 1.1 1.5 2.5 1.9 4h-3.8c.4-1.5 1.1-2.9 1.9-4ZM4.3 14a8 8 0 0 1 0-4h3.4a16.5 16.5 0 0 0 0 4H4.3Zm.8 2h3a15.6 15.6 0 0 0 1.4 3.6A8 8 0 0 1 5.1 16Zm3-8h-3a8 8 0 0 1 4.4-3.6A15.6 15.6 0 0 0 8.1 8ZM12 20c-.8-1.1-1.5-2.5-1.9-4h3.8c-.4 1.5-1.1 2.9-1.9 4Zm2.3-6H9.7a14.7 14.7 0 0 1 0-4h4.6a14.7 14.7 0 0 1 0 4Zm.2 5.6c.6-1.1 1.1-2.3 1.4-3.6h3a8 8 0 0 1-4.4 3.6Zm1.8-5.6a16.5 16.5 0 0 0 0-4h3.4a8 8 0 0 1 0 4h-3.4Z',
 };
 function playRender() {
   const el = $('playGrid'); if (!el) return;
-  const cards = [
+  const via = netViaServer(), cards = [
     ['solo', _t('Solo'), _t('Vous contre des bots, sans connexion. Pour s\u0027entraîner.')],
-    ['prive', _t('Entre amis'), _t('Un salon privé contre des bots. Invitez vos amis connectés depuis le salon.')],
-    ['public', _t('Parties publiques'), _t('Les salons publics lancés par des joueurs. Vous pouvez aussi y créer votre salon.')],
+    ['prive', _t('Entre amis'), via ? _t('Un salon privé contre des bots. Invitez vos amis connectés depuis le salon.') : _t('Votre salon s\u0027ouvre, avec un lien à envoyer. Jusqu\u0027à 8 joueurs, des bots complètent les équipes.')],
+    via ? ['public', _t('Parties publiques'), _t('Les salons publics lancés par des joueurs. Vous pouvez aussi y créer votre salon.')]
+      : ['code', _t('Rejoindre'), _t('Un ami a ouvert son salon. Entrez le code de 5 caractères qu\u0027il vous a donné, ou ouvrez son lien.')],
   ];
+  $('scr-play').querySelector('.shead p').textContent = via ? _t('Seul contre des bots, entre amis ou en ligne') : _t('Seul contre des bots, ou avec vos amis');
+  $('playNote').textContent = '';
   el.innerHTML = cards.map(([k, b, s]) => `<button class="play-card" type="button" data-play="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${PLAY_ICON[k]}"/></svg><b>${b}</b><span>${s}</span></button>`).join('');
 }
 /* Entre amis : le salon privé se crée et s'ouvre (Inviter des amis y est à portée, sans s'ouvrir tout seul, retour du propriétaire) ; en le
    quittant, on revient ici (UI.lobbyBack, netLeaveClose) */
 function playPick(k) {
   sfxUi('click');
-  if (k === 'solo') { uiGo('solo'); return; }
+  if (k === 'solo') { soloFamily(false); uiGo('solo'); return; } // sa carte et son mode, pas ceux de la Survie (09e-menus.js)
+  // on ne sait pas encore si ce site demande un compte (première visite, serveur qui se réveille) : la carte touchée s'ouvre dès sa réponse
+  if (ACCT.state === 'init') {
+    const from = UI.screen, say = (t) => { $('playNote').textContent = UI.amis = t; if (UI.screen === 'solo') renderSolo(); }; // (« Jouer entre amis », sur les pages Solo et Survie)
+    say(_t('Connexion en cours...')); acctWhenReady(() => { say(''); if (UI.screen === from) playPick(k); }); return;
+  }
   if (!acctGate()) return;
   if (netInLobby()) { uiGo('multi'); UI.lobbyBack = true; return; }
-  if (k === 'prive') { srvCreate(false); uiGo('multi'); UI.lobbyBack = true; return; }
+  if (k === 'prive') { if (netViaServer()) srvCreate(false); else netHost({ pub: 0 }); uiGo('multi'); UI.lobbyBack = true; return; }
   uiGo('multi');
+  if (k === 'code') { lmPush(LM.scr.multi, 'join'); if (lmWantFocus()) $('netCodeIn').focus({ preventScroll: true }); }
 }
 function playInit() {
   const el = $('playGrid'); if (!el || el._play) return;

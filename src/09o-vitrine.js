@@ -241,7 +241,7 @@ function vwLabels() {
     const L = VW.labelOf(slot), h = VW.hot[slot];
     h.el.className = 'hot' + (L.on ? ' on' : '') + (L.open ? ' open' : '') + (L.full && !L.on ? ' full' : '');
     h.el.innerHTML = `<i>${L.on ? '' : '+'}</i><span>${esc(L.text)}</span>`;
-    h.el.setAttribute('aria-label', `${L.slotName} : ${L.on ? L.text : _t('ajouter un accessoire')}`);
+    h.el.setAttribute('aria-label', _t('{0} : {1}', L.slotName, L.on ? L.text : _t('ajouter un accessoire')));
   }
 }
 /* Dimensions du canevas d'après son cadre (une fois le cadre visible) ; refit : la distance de départ suit l'arme et le cadre */

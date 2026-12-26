@@ -15,7 +15,7 @@
    ========================================================================== */
 const PHYS = {
   bodies: [], defs: new Map(), variants: new Map(), pcols: [], phash: new Map(), balls: [], awake: [], slept: [], stackers: [], moving: new Set(),
-  live: false, ready: false, g: 15, maxAwake: 150, nextId: 0, pv: 0, acc: 0, // pv : numéro des listes awake et slept (paires candidates, 04b-physprops.js) ; acc : temps pas encore simulé (PH.hMin)
+  live: false, ready: false, g: 15, maxAwake: 150, maxFret: 90, nextId: 0, pv: 0, acc: 0, // pv : numéro des listes awake et slept (paires candidates, 04b-physprops.js) ; acc : temps pas encore simulé (PH.hMin)
 };
 const PROPT = {}; // types : id -> définition, ou usine (a) => définition
 function propType(id, def) { PROPT[id] = def; return def; }

@@ -375,7 +375,7 @@ function gearMaterial(skin, mode) {
   if (mode === 'pv') { m.userData.patch = (s) => { skAoPatch(s); skinTagPatch(s, U); gearSheenPatch(s); }; m.onBeforeCompile = m.userData.patch; return m; }
   volumeLit(m);
   const vl = m.userData.patch;
-  m.userData.patch = (s) => { skAoPatch(s); vl(s); skinTagPatch(s, U); gearSheenPatch(s); };
+  m.userData.patch = (s) => { skNightPatch(s); skAoPatch(s); vl(s); skinTagPatch(s, U); gearSheenPatch(s); };
   m.onBeforeCompile = m.userData.patch;
   return m;
 }
@@ -398,6 +398,16 @@ function skAoPatch(s) {
 #ifdef USE_SHEEN
   sheenSpecular *= skAo;
 #endif
+}`);
+}
+/* Cartes de nuit (WMU.uBody, champ body de leur ambiance ; noir le jour : rien ne change) : un filet de clair de lune accroche le contour des corps,
+   surtout les faces tournées vers le ciel, et éclaire à peine le reste. Un mort à 6 ou 9 m avait la même valeur que l'herbe derrière lui. Un peu
+   moins fort à l'abri du ciel. Posé en premier : son code s'exécute après l'occlusion et le volume cuit (voir skAoPatch), qui l'éteindraient. */
+function skNightPatch(s) {
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uBody;').replace('#include <aomap_fragment>', `#include <aomap_fragment>
+{
+  float nRim = pow( 1.0 - saturate( dot( geometry.normal, geometry.viewDir ) ), 2.5 ) * ( 0.65 + 0.35 * normalize( vVlNor ).y );
+  totalEmissiveRadiance += uBody * ( 0.12 + nRim ) * ( 1.0 - vSkAo * 0.6 );
 }`);
 }
 const GEAR_SHEEN = { color: { value: new THREE.Color(0.45, 0.45, 0.45) }, rough: { value: 0.55 } };

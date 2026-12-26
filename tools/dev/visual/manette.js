@@ -1,6 +1,6 @@
 /* Contrôle de la manette : node tools/dev/visual/manette.js [dossier de captures]
    Simule une manette Xbox (navigator.getGamepads) dans le jeu : navigation des menus (croix, A, B, onglets), lancement d'une partie, puis déplacement, sprint (L3),
-   regard (courbes de réponse, accélération), tir (RT, qui arrête le sprint), visée (LT), saut, accroupi, recharge (X bref) et ramassage d'une arme au sol (X maintenu), changement d'arme, grenade, pause (Menu), disposition gaucher ; la barre d'invites (#padHints) de la pause
+   regard (courbes de réponse, accélération), tir (RT, qui arrête le sprint), visée (LT), saut, accroupi, recharge (X bref) et ramassage d'une arme au sol (X maintenu), changement d'arme, grenade, désigner et anneau des ordres (croix gauche, trois dispositions), pause (Menu), disposition gaucher ; la barre d'invites (#padHints) de la pause
    et des résultats (glyphes, rien de recouvert, focus sur « Rejouer »). Sort avec un code d'erreur au premier échec. */
 const { openGame } = require('./common');
 const out = process.argv[2];
@@ -25,9 +25,9 @@ const until = (page, cond, ms) => page.waitForFunction(cond, null, { timeout: ms
   // menus : A sur le premier bouton, croix bas, B
   await tap(13); await frames(2);
   ok(await page.evaluate(() => PAD.drive && document.body.classList.contains('padnav')), 'la manette a la main dans les menus');
-  await tap(13); await frames(2);
-  const f1 = await page.evaluate(() => document.activeElement && document.activeElement.className);
-  ok(!!f1 && f1.includes('mbtn'), 'croix bas : le focus avance dans le menu principal (' + f1 + ')');
+  // (quelques images par seconde ici : un appui de quatre images dépasse le délai de répétition, le focus peut avancer de plusieurs cases)
+  const place = () => page.evaluate(() => [...document.querySelectorAll('#scr-main button')].filter((b) => b.offsetWidth).indexOf(document.activeElement)); const f0 = await place(); await tap(13); await frames(2); const f1 = await place();
+  ok(f0 >= 0 && f1 > f0, 'croix bas : le focus avance dans le menu principal ' + JSON.stringify([f0, f1]));
   // Options (onglets, une rangée par réglage) : la rangée est l'unité ; haut et bas passent d'une rangée à l'autre, gauche et droite règlent, A bascule, LB et RB changent d'onglet
   await page.evaluate(() => { UI.stack = ['main']; uiGo('options', true); });
   await page.waitForTimeout(300);
@@ -240,6 +240,30 @@ const until = (page, cond, ms) => page.waitForFunction(cond, null, { timeout: ms
   ok(await page.evaluate(() => HUD.board), 'Retour : tableau des scores'); await set(null, { 8: 0 }); await frames(4);
   ok(await page.evaluate(() => !HUD.board), 'Retour relâché : tableau fermé');
   if (out) await page.screenshot({ path: out + '/manette-jeu.png' });
+  // désigner, anneau des ordres (6.5.0, src/09mb-pings.js), dans les trois dispositions : croix gauche brève, une marque ; tenue, l'anneau, où le bâton du regard
+  // choisit sans tourner la vue ; B l'annule sans agir (quelques images par seconde ici : l'ouverture est repoussée le temps de l'appui bref)
+  await page.evaluate(() => { Settings.ordTip = 9; PL.crouchToggle = false; PL.ent.protT = 1e9; window.__insp = 0; const f = inspectWeapon; inspectWeapon = () => { window.__insp++; f(); }; });
+  for (const [lay, nom] of [['default', 'par défaut'], ['southpaw', 'gaucher'], ['bumper', 'bumper jumper']]) {
+    const stick = (x, y) => (lay === 'southpaw' ? [x, y, 0, 0] : [0, 0, x, y]);
+    await page.evaluate((l) => {
+      Settings.padLay = l; PING.hold = 1e9; pingClear(); ordreClear(); const E = PL.ent, o = entHead(E, new V3()), d = new V3();
+      for (let k = 0; k < 16; k++) { const y = PL.yaw + k * Math.PI / 8, a = pingResolve(E, o, d.set(-Math.sin(y) * Math.cos(0.3), -Math.sin(0.3), -Math.cos(y) * Math.cos(0.3))); if (a && a.k === 'lieu' && a.ref) { PL.yaw = E.yaw = y; PL.pitch = -0.3; break; } }
+    }, lay); await frames(3);
+    await tap(14); ok(await until(page, 'PING.list.length === 1 && !PING.wheel', 20000), `croix gauche brève (${nom}) : une marque, sans inspecter l'arme`);
+    await page.evaluate(() => { PING.hold = 220; pingClear(); }); await until(page, 'entities.some((e) => !e.isPlayer && !e.off && e.alive && allied(e, PL.ent))', 30000); const yp = await page.evaluate(() => PL.yaw);
+    await set(null, { 14: 1 }); const w1 = await until(page, 'PING.wheel', 20000); await set(stick(1, 0), {}); const w2 = await until(page, 'PING.sec === 1', 20000); await frames(4); await set([0, 0, 0, 0], {}); await frames(3);
+    ok(w1 && w2 && await page.evaluate((y) => PING.sec === 1 && Math.abs(PL.yaw - y) < 1e-6, yp), `croix gauche tenue (${nom}) : l'anneau s'ouvre, le bâton du regard choisit, le choix reste quand il revient, la vue ne tourne pas`);
+    await set(null, { 14: 0 }); ok(await until(page, "!PING.wheel && entities.some((e) => e.ord && e.ord.by === PL.ent && e.ord.k === 'attack')", 20000), `croix lâchée (${nom}) : l'ordre « Allez là » est donné`);
+    await page.evaluate(() => { pingClear(); ordreClear(); window.__grap = PL.ent.grap && PL.ent.grap.st; }); await set(null, { 14: 1 }); await until(page, 'PING.wheel', 20000); await set(stick(0, -1), {}); await until(page, 'PING.sec === 0', 20000); await set(null, { 1: 1 }); const b1 = await until(page, '!PING.wheel && !PING.btn', 20000); await set([0, 0, 0, 0], { 1: 0, 14: 0 }); await frames(5);
+    ok(b1 && await page.evaluate(() => !PL.crouchToggle && (PL.ent.grap && PL.ent.grap.st) === window.__grap && !PING.list.length && !entities.some((e) => e.ord)), `B (${nom}) : l'anneau se ferme, sans ordre, sans s'accroupir ni lancer le grappin`);
+  }
+  ok(await page.evaluate(() => { const m = MATCH.mode, n = window.__insp; MATCH.mode = 'ffa'; padAction('ping', true); padAction('ping', false); MATCH.mode = m; return n === 0 && window.__insp === 1 && !PING.btn; }), 'match à mort : la croix gauche inspecte l\'arme, comme avant');
+  await page.evaluate(() => { PL.ent.protT = 0; pingClear(); ordreClear(); }); await until(page, '!VM.action', 30000);
+  // drone kamikaze, B tenu (descendre) quand il éclate, lâché ensuite : le soldat est debout. A tenu à la mort, lâché ensuite : plus rien de tenu au retour
+  await page.evaluate(() => { Settings.padLay = 'default'; PL.crouchToggle = false; PL.ks.drone = true; fpvLaunch(PL.ent); }); await set(null, { 1: 1 }); const desc = await until(page, '!!PILOT.d && KEYS.ControlLeft', 30000); await page.evaluate(() => { fpvEnd(PILOT.d, false); }); await set(null, { 1: 0 }); await frames(6);
+  ok(desc && await page.evaluate(() => !PILOT.d && !KEYS.ControlLeft && !PL.ent.crouch && PL.ent.alive), 'drone perdu, B encore tenu : le soldat se retrouve debout');
+  await set(null, { 0: 1 }); const saut = await until(page, 'KEYS.Space && PAD.jumpOn', 30000); await page.evaluate(() => { window.__kc = Settings.killcam; Settings.killcam = false; PL.ent.protT = 0; killEnt(PL.ent, PL.ent, 'M4A1', false, new V3(0, 0, 1)); }); await frames(4); await set(null, { 0: 0 }); await frames(4);
+  ok(saut && await page.evaluate(() => !KEYS.Space && !PAD.jumpOn), 'A tenu à la mort, lâché ensuite : il ne reste pas tenu'); await until(page, 'PL.deathT > 0.5 || PL.ent.alive', 60000); await tap(0); ok(await until(page, 'PL.ent.alive', 60000), 'A : réapparition'); await page.evaluate(() => { Settings.killcam = window.__kc; PL.ent.protT = 0; });
   // gaucher : les bâtons sont échangés
   await page.evaluate(() => { Settings.padLay = 'southpaw'; });
   const q0 = await page.evaluate(() => PL.ent.pos.toArray());
@@ -263,6 +287,10 @@ const until = (page, cond, ms) => page.waitForFunction(cond, null, { timeout: ms
   const eh = await page.evaluate(() => { const h = document.getElementById('padHints'), r = h.getBoundingClientRect(), hit = [...document.querySelectorAll('#end button')].filter((b) => { const q = b.getBoundingClientRect(); return q.width && r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top; }).map((b) => b.id); return { t: h.textContent, g: h.querySelectorAll('kbd.key.pad').length, f: document.activeElement && document.activeElement.id, hit }; });
   ok(eh.t.includes('Rejouer') && eh.g >= 2 && eh.f === 'againBtn' && !eh.hit.length, `fin de partie : invites et focus sur « Rejouer » ${JSON.stringify(eh)}`);
   if (out) await page.screenshot({ path: out + '/manette-fin.png' });
+  // résultats en ligne : la croix ou le bâton droit donnent le temps de lire, comme un clic ou une touche
+  const lire = async (axes, btn) => { await page.evaluate(() => { MATCH.online = true; PARC.endMax = 45; END.t = 5; }); if (btn) await tap(btn); else { await set(axes, {}); await frames(3); await set([0, 0, 0, 0], {}); } return page.evaluate(() => { const t = END.t; MATCH.online = false; return +t.toFixed(1); }); };
+  const lus = [await lire(null, 13), await lire([0, 0, 0, 0.9], 0)]; await page.evaluate(() => { MATCH.online = true; PARC.endMax = 45; END.t = 1e3; }); await frames(3); const seul = await page.evaluate(() => { const t = END.t; MATCH.online = false; return t; });
+  ok(lus.every((t) => t > 9) && seul < 1e3, `résultats en ligne : lire à la manette redonne du temps ${JSON.stringify(lus)}`);
   const errs = g.logs.filter((l) => l.includes('pageerror'));
   ok(!errs.length, 'aucune erreur de page' + (errs.length ? ' : ' + errs[0] : ''));
   await g.browser.close();

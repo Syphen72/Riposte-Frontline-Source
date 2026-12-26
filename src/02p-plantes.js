@@ -45,15 +45,17 @@ PF.tree = (kind, h = 9, r = 3.4, seed = 1, o = {}) => prefab(`tree_${kind}_${h}_
   const lean = o.lean !== undefined ? o.lean : R.range(0.1, 0.5), ld = R() * TAU, lx = Math.cos(ld) * lean, lz = Math.sin(ld) * lean;
   const tr = 0.14 + h * 0.017, cx = lx, cy = th + ry, cz = lz;
   // tronc : patte élargie, légère courbe, fourche
-  const lod = o.lod || 0, seg = lod ? 5 : 12, path = []; for (let i = 0; i <= seg; i++) { const t = i / seg; path.push([lx * t * t + Math.sin(t * 5 + seed) * 0.06, t * th, lz * t * t + Math.cos(t * 4 + seed) * 0.06]); }
+  // arbre d'arrière-plan (lod) : le tronc monte jusque dans la couronne et s'y effile (coupé net à th, il laissait voir le ciel entre lui et les feuilles)
+  const lod = o.lod || 0, seg = lod ? 7 : 12, up = lod ? (th + ry * 0.9) / th : 1, path = []; for (let i = 0; i <= seg; i++) { const t = (i / seg) * up, q = Math.min(1, t); path.push([lx * q * q + Math.sin(q * 5 + seed) * 0.06, t * th, lz * q * q + Math.cos(q * 4 + seed) * 0.06]); }
   M.save().color(o.barkTint || [0.82, 0.76, 0.7]).local(1); M.aoFn = (x, y) => lerp(0.62, 1, smoothstep(0, 1.6, y));
-  M.sweep('bark', circleShape(1, lod ? 6 : 9), path, { scale: (t) => tr * (1 + 1.1 * Math.pow(1 - t, 7)) * (1 - 0.4 * t), uAround: 0.7 });
+  M.sweep('bark', circleShape(1, lod ? 6 : 9), path, { scale: (t) => tr * (1 + 1.1 * Math.pow(Math.max(0, 1 - t * up), 7)) * (1 - (lod ? 0.82 : 0.4) * t), uAround: 0.7 });
   M.aoFn = null;
-  // charpente : branches maîtresses vers la périphérie de la couronne (arbre d'arrière-plan, lod : sans)
-  const nb = lod ? 0 : 4 + Math.floor(R() * 3);
+  // charpente : branches maîtresses vers la périphérie de la couronne (arbre d'arrière-plan, lod : trois, à trois pans, tirées à part pour que
+  // sa couronne garde ses tirages)
+  const RB = lod ? rngOf(seed * 31 + 5) : R, nb = lod ? 3 : 4 + Math.floor(R() * 3);
   for (let i = 0; i < nb; i++) {
-    const a = (i / nb) * TAU + R() * 0.7, d = rr * R.range(0.45, 0.8), y1 = th + ry * R.range(0.55, 1.15), y0 = th * R.range(0.78, 0.98);
-    M.tube('bark', tr * 0.42, [[lx * 0.9, y0, lz * 0.9], [lx + Math.cos(a) * d * 0.5, (y0 + y1) / 2 + 0.3, lz + Math.sin(a) * d * 0.5], [lx + Math.cos(a) * d, y1, lz + Math.sin(a) * d]], 5, { scale: (t) => 1 - t * 0.75 });
+    const a = (i / nb) * TAU + RB() * 0.7, d = rr * RB.range(0.45, 0.8), y1 = th + ry * RB.range(0.55, 1.15), y0 = th * RB.range(0.78, 0.98);
+    M.tube('bark', tr * 0.42, [[lx * 0.9, y0, lz * 0.9], [lx + Math.cos(a) * d * 0.5, (y0 + y1) / 2 + 0.3, lz + Math.sin(a) * d * 0.5], [lx + Math.cos(a) * d, y1, lz + Math.sin(a) * d]], lod ? 3 : 5, { scale: (t) => 1 - t * 0.75 });
   }
   M.restore();
   // couronne : rameaux feuillus qui rayonnent du cœur vers la coque de l'ellipsoïde (normales rayonnantes, cœur sombre)

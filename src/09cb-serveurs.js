@@ -369,7 +369,7 @@ const SRV_PAGES = {
     if (st.ps && st.o !== 'ffa' && lobby && (!other || chief)) rows.push({ k: 'btn', key: 'swap', label: _t('Changer d\u0027équipe'), sub: _t('Déplacer ce joueur dans l\u0027autre équipe'), run: () => { srvSend(other ? { t: 'equipe', id } : { t: 'equipe' }); sfxUi('click'); lmPop(LM.scr.multi); } });
     if (other) {
       const muted = NET.muted.has(id);
-      rows.push({ k: 'btn', key: 'mute', label: muted ? _t('Afficher') : _t('Masquer'), sub: muted ? _t('Afficher de nouveau les messages de ce joueur') : _t('Ne plus voir les messages de ce joueur'), run: () => { if (muted) NET.muted.delete(id); else NET.muted.add(id); sfxUi('click'); chatRender(); netRender(); } });
+      rows.push({ k: 'btn', key: 'mute', label: muted ? _t('Afficher') : _t('Masquer'), sub: muted ? _t('Afficher de nouveau les messages et les marques de ce joueur') : _t('Ne plus voir les messages ni les marques de ce joueur'), run: () => { if (muted) NET.muted.delete(id); else NET.muted.add(id); sfxUi('click'); chatRender(); netRender(); } });
       if (st.ps && chief && lobby) {
         const ask = SRV.kickAsk === id;
         rows.push({ k: 'btn', key: 'kick', danger: true, label: ask ? _t('Confirmer l\u0027exclusion') : _t('Exclure'), sub: _t('Retirer ce joueur du salon (il ne peut pas revenir)'), run: () => {

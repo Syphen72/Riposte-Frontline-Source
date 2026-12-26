@@ -153,7 +153,7 @@ function startKillcam(opts) {
   KC.tEnd = opts.tEnd; KC.t0 = Math.max(KC.times[kcSlot(0)], KC.tEnd - 4.2); KC.t = KC.t0; KC.post = 0; KC.phase = 'replay';
   KC.tLast = KC.times[kcSlot(KC.count - 1)];
   KC.evIdx = 0; while (KC.evIdx < KC.events.length && KC.events[KC.evIdx].t < KC.t0) KC.evIdx++;
-  KC.active = true; if (!KC.live) MATCH.state = 'killcam';
+  KC.active = true; PARC.away = false; if (!KC.live) MATCH.state = 'killcam';
   if (KC.body.gunKey !== curW().def.key) setSoldierGun(KC.body, curW().def.key);
   KC.body.root.visible = false; KC.body.rag = null;
   if (PL.ent.model) PL.ent.model.root.visible = false;
@@ -195,6 +195,8 @@ function endKillcam() {
   respawnPlayer();
   VM.root.visible = true;
   lanePump(); // une annonce retenue pendant la relecture passe maintenant
+  // Échap, ou la fenêtre quittée, pendant la relecture : la pause s'ouvre maintenant (sans elle, le soldat réapparaissait seul face aux bots)
+  if (PARC.away) { if (!MATCH.online && (PARC.away === 'esc' || !document.hasFocus() || !pointerActive())) pauseGame(); PARC.away = false; }
 }
 /* La partie est décidée pendant une relecture (en ligne) : on la coupe sans réapparaître, l'annonce du résultat prend la suite */
 function kcAbort() {

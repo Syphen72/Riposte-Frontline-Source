@@ -3,23 +3,22 @@
    écran, sans barre d'adresse (manifeste généré par build.py, service worker assets/pwa/sw.js copié dans dist/).
    - le service worker ne garde en cache que les fichiers à empreinte (/tex, /maps, /icons) : la page, l'API et version.json restent
      toujours frais, la mise à jour automatique du jeu (09h-update.js) ne change pas ;
-   - dans le navigateur d'un écran tactile, le jeu ne démarre pas : la fenêtre d'installation s'affiche d'abord, tout de suite (en portrait
-     comme en paysage : « Tournez votre appareil » ne passe pas devant), et le jeu n'est lancé (99-start.js) qu'une fois l'application
-     ouverte depuis son icône, ou si le joueur déroge (« Impossible d'installer ? », puis « Jouer dans le navigateur quand même », une
-     semaine) :
-       Android (Chrome, Edge, Samsung Internet) : le navigateur annonce l'installation (« beforeinstallprompt »), un bouton la lance ;
-       iPhone et iPad : Apple n'offre aucune invite, la fenêtre montre le geste (Partager, « Sur l'écran d'accueil ») ;
+   - à la première visite dans le navigateur d'un écran tactile, une fenêtre s'affiche avant le jeu, tout de suite (en portrait comme en paysage :
+     « Tournez votre appareil » ne passe pas devant), avec deux boutons de même taille : jouer maintenant, ou installer. Jusqu'à la 6.4.0 elle
+     demandait d'installer le jeu pour y jouer, l'entrée se cachait derrière « Impossible d'installer ? » et la question revenait chaque semaine :
+     trois appuis avant le menu, sur un site qui promet un jeu sans rien à télécharger. Le choix de jouer vaut désormais pour toujours (la carte du
+     menu et les options gardent l'installation à portée). Installer, selon l'appareil :
+       Android (Chrome, Edge, Samsung Internet) : le navigateur annonce l'installation (« beforeinstallprompt »), le bouton la lance ;
+       iPhone et iPad : Apple n'offre aucune invite, le bouton montre le geste (Partager, « Sur l'écran d'accueil ») ;
        autre navigateur sans annonce : le geste dans le menu du navigateur ;
-   - la dérogation existe parce que l'installation est parfois impossible (navigateur intégré à une application, navigateur sans
-     installation) : sans elle, ces joueurs ne pourraient plus jouer du tout ;
    - les anciens liens de compte reçus par e-mail (?verif, ?mdp : le Profil dit qu'ils ne servent plus), ?navigateur et ?diag (rapport graphique)
-     passent sans fenêtre ; un lien d'invitation (?salon) est retenu
+     passent sans fenêtre, comme un lien d'invitation (?salon) : un ami attend. Son code est aussi retenu
      un moment pour l'application (qui s'ouvre sans l'adresse) ;
    - une carte discrète du menu principal rappelle l'installation à qui joue dans le navigateur. Le jeu lancé depuis l'icône n'en parle plus.
-   Voir README, « Version mobile ».
+   La fenêtre elle-même est dans shell.html (#pwaGate).
    ========================================================================== */
-const PWA = { prompt: null, ios: false, standalone: false, wait: 0, gate: false, alt: false, done: false, start: null, title0: '', lead0: '' };
-const PWA_BROWSER = 7 * 24 * 3600 * 1000, PWA_INSTALLED = 90 * 24 * 3600 * 1000, PWA_SALON = 30 * 60 * 1000;
+const PWA = { prompt: null, ios: false, standalone: false, wait: 0, gate: false, how: false, done: false, start: null, title0: '', lead0: '', same0: '' };
+const PWA_INSTALLED = 90 * 24 * 3600 * 1000, PWA_SALON = 30 * 60 * 1000;
 
 const pwaGet = (k) => { try { return +localStorage.getItem(k) || 0; } catch (e) { return 0; } };
 const pwaSet = (k) => { try { localStorage.setItem(k, String(Date.now())); } catch (e) { /* ignoré */ } };
@@ -27,7 +26,7 @@ function pwaStandalone() {
   try { return matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: minimal-ui)').matches || !!navigator.standalone; } catch (e) { return false; }
 }
 const pwaInstalled = () => Date.now() - pwaGet('dc_pwa_in') < PWA_INSTALLED; // installé sur cet appareil (ou lancé depuis l'icône) depuis moins de 90 jours
-const pwaBrowserOk = () => Date.now() - pwaGet('dc_pwa_ok') < PWA_BROWSER; // dérogation en cours : jeu dans le navigateur accepté
+const pwaBrowserOk = () => pwaGet('dc_pwa_ok') > 0; // le joueur a choisi de jouer dans le navigateur : la question ne revient plus
 /* Faut-il rappeler l'installation (carte du menu) ? Écran tactile, hors application installée */
 const pwaCan = () => COARSE && !deckLooksLike() && !PWA.standalone && !pwaInstalled();
 const pwaMode = () => (PWA.done ? 'done' : PWA.prompt ? 'prompt' : PWA.ios ? 'ios' : PWA.gate && pwaInstalled() ? 'installed' : PWA.wait ? 'wait' : 'manual');
@@ -43,32 +42,38 @@ const PWA_IC = {
 };
 /* Contenu de la fenêtre selon le cas : bouton d'installation, ou les gestes à faire à la main */
 function pwaRender() {
-  const m = pwaMode(), steps = $('poSteps'), note = $('poNote'), box = $('pwaOffer');
-  const L = m === 'ios'
+  // (les gestes à faire à la main n'apparaissent qu'à la demande : « Installer » les montre)
+  // own : Apple donne à une application de l'écran d'accueil son propre stockage. Sans compte, elle repart du niveau 1, et on le dit avant
+  const own = PWA.ios && !ACCT.user;
+  const m = pwaMode(), hand = m === 'ios' || m === 'manual', how = hand && (PWA.how || !PWA.gate), steps = $('poSteps'), note = $('poNote'), box = $('pwaOffer');
+  const L = !how ? [] : m === 'ios'
     ? [['share', _t('Touchez Partager dans Safari (le carré avec une flèche vers le haut).')], ['add', _t('Choisissez "Sur l\u0027écran d\u0027accueil".')], ['ok', _t('Touchez Ajouter, puis lancez le jeu depuis sa nouvelle icône.')]]
-    : m === 'manual'
-      ? [['dots', _t('Ouvrez le menu du navigateur (les trois points).')], ['add', _t('Touchez "Installer l\u0027application" ou "Ajouter à l\u0027écran d\u0027accueil".')], ['ok', _t('Confirmez, puis lancez le jeu depuis sa nouvelle icône.')]]
-      : [];
+    : [['dots', _t('Ouvrez le menu du navigateur (les trois points).')], ['add', _t('Touchez "Installer l\u0027application" ou "Ajouter à l\u0027écran d\u0027accueil".')], ['ok', _t('Confirmez, puis lancez le jeu depuis sa nouvelle icône.')]];
   steps.innerHTML = L.map(([ic, tx]) => `<li><svg viewBox="0 0 24 24" aria-hidden="true">${PWA_IC[ic]}</svg><span>${esc(tx)}</span></li>`).join('');
   steps.classList.toggle('hidden', !L.length);
   box.classList.toggle('steps', L.length > 0); // gestes à la main : sur écran bas, ils prennent la place des raisons
   box.classList.toggle('plain', m === 'done' || m === 'installed'); // rien à installer : ni raisons ni bouton
-  $('poTitle').textContent = m === 'done' ? _t('C\u0027est installé !') : m === 'installed' ? _t('Le jeu est déjà installé') : PWA.title0;
-  $('poLead').textContent = m === 'done' ? _t('Ouvrez Breachline depuis son icône sur votre écran d\u0027accueil.') : m === 'installed' ? _t('Ouvrez-le depuis son icône. Plein écran, même progression.') : PWA.lead0;
-  note.textContent = m === 'ios' ? _t('Sur iPhone et iPad, le jeu se joue en paysage. Désactivez le verrouillage de l\u0027orientation.') : '';
-  note.classList.toggle('hidden', m !== 'ios');
-  const go = $('poGo'); go.classList.toggle('hidden', m !== 'prompt' && m !== 'wait'); go.disabled = m === 'wait'; // en attente de l'annonce du navigateur : le bouton n'est pas encore actif
-  // dérogation : demandée (« Impossible d'installer ? ») ou proposée d'emblée quand le jeu est déjà installé ; hors blocage (carte du menu), « Plus tard » ferme simplement
-  $('poHelp').classList.toggle('hidden', !PWA.gate || PWA.alt || m === 'installed');
-  $('poAlt').classList.toggle('hidden', PWA.gate && !PWA.alt && m !== 'installed');
-  $('poAltTxt').classList.toggle('hidden', !PWA.gate);
-  $('poNo').textContent = PWA.gate ? _t('Jouer dans le navigateur quand même') : _t('Plus tard');
+  $('poTitle').textContent = m === 'done' ? _t('C\u0027est installé !') : m === 'installed' ? _t('Le jeu est déjà installé') : how ? _t('Installer le jeu') : PWA.title0;
+  $('poLead').textContent = m === 'done' ? _t('Ouvrez Breachline depuis son icône sur votre écran d\u0027accueil.') : m === 'installed' ? _t('Ouvrez-le depuis son icône. Plein écran, même progression.')
+    : !how ? PWA.lead0 : own ? _t('Trois gestes, et il s\u0027ouvre depuis votre écran d\u0027accueil. Sa progression est à part de celle de Safari.') : _t('Trois gestes, et il s\u0027ouvre depuis votre écran d\u0027accueil.');
+  $('poSame').textContent = own ? _t('Le même jeu. Sur iPhone et iPad, sa progression est à part de celle de Safari') : PWA.same0;
+  note.textContent = !how ? '' : m === 'ios' ? _t('Sur iPhone et iPad, le jeu se joue en paysage. Désactivez le verrouillage de l\u0027orientation.') : _t('Dans le navigateur d\u0027une application (Facebook, Instagram, Discord...), ouvrez d\u0027abord le lien dans Chrome.');
+  note.classList.toggle('hidden', !how);
+  $('poGo').classList.toggle('hidden', m === 'done' || m === 'installed' || how); // gestes affichés : il n'y a plus rien à toucher ici
+  $('poNo').textContent = PWA.gate ? _t('Jouer maintenant') : _t('Plus tard');
 }
-/* Bloque le démarrage du jeu derrière la fenêtre d'installation (appelée par 99-start.js : start lance le jeu quand le joueur déroge) */
+/* « Installer » : l'invite du navigateur si elle est là, sinon les gestes (une annonce qui arrive ensuite rend le bouton) */
+function pwaGoPress() {
+  if (PWA.prompt) { pwaInstall(); return; }
+  if (PWA.wait) { clearTimeout(PWA.wait); PWA.wait = 0; }
+  PWA.how = true; pwaRender();
+}
+/* Première visite au doigt : la fenêtre d'abord (appelée par 99-start.js : start lance le jeu quand le joueur touche « Jouer maintenant ») */
 function pwaGate(start) {
   const q = new URLSearchParams(location.search);
   if (!COARSE || deckLooksLike() || PWA.standalone || pwaBrowserOk() || q.has('verif') || q.has('mdp') || q.has('navigateur') || q.has('diag') || q.has('essai') || q.has('outil')) return false;
   const salon = q.get('salon'); if (salon) { try { localStorage.setItem('dc_salon', JSON.stringify({ c: String(salon).slice(0, 8), t: Date.now() })); } catch (e) { /* ignoré */ } }
+  if (salon) return false; // un ami attend : on entre tout de suite (la carte du menu propose l'installation plus tard)
   PWA.gate = true; PWA.start = start; PWA.wait = PWA.ios ? 0 : setTimeout(() => { PWA.wait = 0; pwaRender(); }, 3500);
   document.body.classList.add('gated'); pwaRender(); $('pwaOffer').classList.remove('hidden'); gpuLog('install gate shown');
   return true;
@@ -80,11 +85,12 @@ function pwaSalon() {
     return v && Date.now() - v.t < PWA_SALON && PWA.standalone ? v.c : null;
   } catch (e) { return null; }
 }
-/* Dérogation : le joueur joue dans le navigateur (une semaine) ; hors blocage, la fenêtre se ferme simplement */
+/* Le joueur joue dans le navigateur ; ouverte depuis la carte du menu, la fenêtre se ferme simplement. Le plein écran et le paysage se demandent dans
+   le même toucher : le navigateur ne les accorde qu'à ce moment */
 function pwaBrowser() {
   $('pwaOffer').classList.add('hidden');
   if (!PWA.gate) { pwaCard(); return; }
-  gpuLog('install gate left: browser'); pwaSet('dc_pwa_ok'); PWA.gate = false; PWA.alt = false; document.body.classList.remove('gated'); pwaCard();
+  gpuLog('install gate left: browser'); pwaSet('dc_pwa_ok'); PWA.gate = false; PWA.how = false; document.body.classList.remove('gated'); pwaCard(); touchFullscreen();
   const f = PWA.start; PWA.start = null; if (f) f();
 }
 async function pwaInstall() {
@@ -104,14 +110,13 @@ function pwaInit() {
   PWA.standalone = pwaStandalone();
   if (PWA.standalone) pwaSet('dc_pwa_in'); // lancé depuis l'icône : on s'en souvient pour le navigateur du même téléphone
   PWA.ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  PWA.title0 = $('poTitle').textContent; PWA.lead0 = $('poLead').textContent; // textes ordinaires de la fenêtre (déjà traduits), rétablis après un cas particulier
+  PWA.title0 = $('poTitle').textContent; PWA.lead0 = $('poLead').textContent; PWA.same0 = $('poSame').textContent; // textes ordinaires de la fenêtre (déjà traduits), rétablis après un cas particulier
   // service worker : après le chargement de la page, pour ne pas ralentir le démarrage
   if ('serviceWorker' in navigator) {
     const reg = () => { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => { /* hors HTTPS, ou refusé : le jeu fonctionne sans */ }); };
     if (document.readyState === 'complete') reg(); else addEventListener('load', reg, { once: true });
   }
-  $('poGo').addEventListener('click', () => pwaInstall());
-  $('poHelp').addEventListener('click', () => { PWA.alt = true; pwaRender(); $('poNo').scrollIntoView({ block: 'nearest' }); });
+  $('poGo').addEventListener('click', () => pwaGoPress());
   $('poNo').addEventListener('click', () => pwaBrowser());
   $('pwaOffer').addEventListener('keydown', (e) => { if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (!PWA.gate) $('pwaOffer').classList.add('hidden'); } }, true);
   // la carte du menu : installe d'un toucher quand c'est possible, sinon rouvre la fenêtre et ses gestes

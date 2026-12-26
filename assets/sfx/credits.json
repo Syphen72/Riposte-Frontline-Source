@@ -2,6 +2,7 @@
  "sources": {
   "amb-benboncan": {
    "nom": "Pic qui tambourine (freesound 66955)",
+   "nom_en": "Woodpecker drumming (freesound 66955)",
    "auteur": "Benboncan",
    "licence": "CC BY 3.0",
    "url": "https://freesound.org/people/Benboncan/sounds/66955/",
@@ -206,8 +207,10 @@
   },
   "amb-straget-cascade": {
    "nom": "Cascade (freesound 489073)",
+   "nom_en": "Waterfall (freesound 489073)",
    "auteur": "Samuel Strågefors (straget)",
    "licence": "CC BY (3.0 ou 4.0 : la copie ne précise pas la version)",
+   "licence_en": "CC BY (3.0 or 4.0, the copy does not say which)",
    "url": "https://freesound.org/people/straget/sounds/489073/",
    "preuve": "README.md du dépôt mateusfg7/Noisekun, section Sounds : « [Waterfall](freesound straget/489073) | Straget | CC BY »",
    "attribution": "Waterfall by Samuel Strågefors (straget, freesound.org/s/489073), licensed CC BY (extrait bouclé)"
@@ -305,6 +308,7 @@
   },
   "cgeffex": {
    "nom": "« Grenade pin pull » (freesound 93837)",
+   "nom_en": "Grenade pin pull (freesound 93837)",
    "auteur": "CGEffex",
    "licence": "CC BY 4.0",
    "url": "https://freesound.org/people/CGEffex/sounds/93837/",
@@ -320,8 +324,11 @@
   },
   "chatterbox": {
    "nom": "Voix générées par synthèse vocale Chatterbox Multilingual (paquet chatterbox-tts), une voix de référence par langue",
+   "nom_en": "Voices made with the Chatterbox Multilingual speech synthesiser (chatterbox-tts package), one reference voice per language",
    "auteur": "Riposte: Frontline, avec le modèle Chatterbox de Resemble AI",
+   "auteur_en": "Riposte: Frontline, with Resemble AI's Chatterbox model",
    "licence": "MIT (modèle) ; sons générés sans restriction",
+   "licence_en": "MIT (model), generated sounds without restriction",
    "url": "https://huggingface.co/ResembleAI/chatterbox",
    "preuve": "licence MIT du dépôt Hugging Face ResembleAI/chatterbox (fiche du modèle : license: mit) et du dépôt github.com/resemble-ai/chatterbox ; le paquet marque chaque son d'un filigrane inaudible (Perth) ; génération décrite dans tools/sfx/series.py (tts_generer)",
    "attribution": "Voix radio générées avec Chatterbox (Resemble AI, MIT)"
@@ -335,6 +342,7 @@
   },
   "conner_ir": {
    "nom": "Conner's Impulse Response Library (réponses impulsionnelles)",
+   "nom_en": "Conner's Impulse Response Library",
    "auteur": "Conner (itsmusician)",
    "licence": "MIT",
    "url": "https://github.com/itsmusician/IR-Library",
@@ -708,7 +716,9 @@
   },
   "ref-en": {
    "nom": "Extrait 2803_154320_000003_000001 de LibriTTS-R (dev-clean), lecteur 2803",
+   "nom_en": "Excerpt 2803_154320_000003_000001 from LibriTTS-R (dev-clean), reader 2803",
    "auteur": "Koizumi et al., Google (LibriTTS-R), lecture LibriVox du lecteur 2803",
+   "auteur_en": "Koizumi et al., Google (LibriTTS-R), LibriVox reading by reader 2803",
    "licence": "CC BY 4.0",
    "url": "https://huggingface.co/datasets/mythicinfinity/libritts_r",
    "preuve": "fiche du jeu de données LibriTTS-R (license: cc-by-4.0, publié par Google sur openslr.org/141) ; enregistrements tirés de LibriVox, lectures versées au domaine public",
@@ -716,7 +726,9 @@
   },
   "ref-fr": {
    "nom": "Extrait 9804_9061_000826 de Multilingual LibriSpeech (français), lecteur 9804, « Les Enfants du capitaine Grant » de Jules Verne",
+   "nom_en": "Excerpt 9804_9061_000826 from Multilingual LibriSpeech (French), reader 9804, In Search of the Castaways by Jules Verne",
    "auteur": "Pratap et al., Facebook AI (Multilingual LibriSpeech), lecture LibriVox du lecteur 9804",
+   "auteur_en": "Pratap et al., Facebook AI (Multilingual LibriSpeech), LibriVox reading by reader 9804",
    "licence": "CC BY 4.0",
    "url": "https://huggingface.co/datasets/facebook/multilingual_librispeech",
    "preuve": "fiche du jeu de données Multilingual LibriSpeech (license: cc-by-4.0) ; enregistrements tirés de LibriVox, lectures versées au domaine public ; extrait seulement, ni modifié ni redistribué hors de tools/sfx/voix_ref",

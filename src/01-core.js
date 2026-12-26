@@ -43,11 +43,19 @@ function deckLooksLike() {
 /* Écran tactile comme pointeur principal (téléphone, tablette) : contrôles tactiles (09q-tactile.js) et profil graphique de départ allégé */
 const COARSE = !DECK && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && (navigator.maxTouchPoints || 0) > 0;
 const VIEW = { w: innerWidth, h: innerHeight, set: false }; // taille de la vue 3D (viewSync)
-const Settings = { binds: {}, touch: 'auto', tcRun: 'stick', tcStick: 'float', tcLay: null, aimAssist: 'normal', tpMode: 'auto', tpSeen: false, tpHint: false, tpAuto: true, tpDblAds: true, adsToggle: false, tcAuto: true, tcDblAds: true, tcQuick: true, tcVib: true, tcAlpha: '1', tcV: 0, gfxSafe: false, gfxSafeAuto: '', padSeen: false, padSens: 1.0, padAdsMul: 0.65, adsMul: 1.0, padDead: 0.1, padCurve: 'reactive', padAccel: 'normal', padRun: 'click', padLay: 'default', padVib: true, sens: 1.0, fov: 62, quality: 'auto', dynres: true, eco: null, fpsMax: '0', perf: false, ao: false, rays: true, grass: true, difficulty: 2, loadout: 0, mode: 'tdm', limit: 75, limitFfa: 20, limitDom: 150, limitZombie: 10, survMates: 2, survNoir: false, minutes: 10, map: 'sable', volume: 0.8, music: 0.5, voice: true, nadeArc: true, invertY: false, fsGame: false, allyMarks: true, hudScale: '1', skin: 'assault', lang: 'auto', sv: 9 };
+/* Premier lancement : aucun réglage enregistré au moment de les lire. À tester ici et nulle part ailleurs : la mise en place des commandes tactiles
+   enregistre les réglages dès le démarrage (touchLayoutMigrate), un test du stockage fait plus tard répond toujours « joueur connu ». Sert aux valeurs de
+   départ d'un nouveau joueur (difficulté, vitesse de la souris), aux conseils des premières parties et à la pastille des nouveautés. */
+let FIRST_RUN = true, SET_LU = {}; // (SET_LU : voir saveSettings)
+/* (6.5.0) nouveau joueur : bots « Régulier » (« Vétéran » avant : aucun débutant n'y survivait dix secondes face à trois adversaires) et souris deux fois
+   moins vive (un tour complet en 19 cm à 800 points par pouce, 9,5 avant) ; au doigt, la vitesse du regard ne change pas. Les réglages enregistrés d'un
+   joueur connu les remplacent. */
+const Settings = { binds: {}, pingKey: '', touch: 'auto', tcRun: 'stick', tcStick: 'float', tcLay: null, aimAssist: 'normal', tpMode: 'auto', tpSeen: false, tpHint: false, tpAuto: true, tpDblAds: true, adsToggle: false, tcAuto: true, tcDblAds: true, tcQuick: true, tcVib: true, tcAlpha: '1', tcV: 0, gfxSafe: false, gfxSafeAuto: '', padSeen: false, padSens: 1.0, padAdsMul: 0.65, adsMul: 1.0, padDead: 0.1, padCurve: 'reactive', padAccel: 'normal', padRun: 'click', padLay: 'default', padVib: true, sens: COARSE ? 1.0 : 0.5, fov: 62, quality: 'auto', dynres: true, eco: null, fpsMax: '0', perf: false, ao: false, rays: true, grass: true, difficulty: 1, loadout: 0, mode: 'tdm', limit: 75, limitFfa: 20, limitDom: 150, limitZombie: 10, survMates: 2, survNoir: false, minutes: 10, map: 'sable', volume: 0.8, music: 0.5, voice: true, nadeArc: true, invertY: false, fsGame: false, allyMarks: true, hudScale: '1', pingShow: true, ordTip: 0, bright: 1, scopeMul: 0.6, softFlash: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches, kbRun: 'hold', killcam: 'all', tipN: 0, soloMap: '', soloMode: '', survMap: '', skin: 'assault', lang: 'auto', sv: 9 };
 try {
   const s = JSON.parse(localStorage.getItem('dc_settings') || 'null');
+  FIRST_RUN = !s; SET_LU = JSON.parse(JSON.stringify(s)) || {};
   // réglages d'avant la version 2 : la qualité « Haute » y était la valeur par défaut, on passe en automatique
-  if (s) { if (!s.sv) { s.quality = 'auto'; s.sv = 2; } if (s.sv < 3) { s.fsGame = false; s.sv = 3; } Object.assign(Settings, s); }
+  if (s) { if (!s.sv) { s.quality = 'auto'; s.sv = 2; } if (s.sv < 3) { s.fsGame = false; s.sv = 3; } if (s.scopeMul === undefined) s.scopeMul = 1; Object.assign(Settings, s); } // (6.5.0 : la lunette d'un joueur connu garde sa vitesse, comme sa souris)
   // 3.0.1 : tir automatique au doigt par défaut, remis une fois pour tous ; l'assistance à la visée « Forte » (trop favorable) n'existe plus
   if (s && s.sv < 4) Settings.tcAuto = true;
   // 3.0.3 : viser d'un double toucher (sans bouton Viser) par défaut, remis une fois pour tous
@@ -78,8 +86,19 @@ function gfxSet(k) {
   if (!Settings.eco || !(k in ECO_GFX)) return Settings[k];
   return k === 'quality' && Settings.quality === 'ultra' ? 'ultra' : ECO_GFX[k];
 }
-if (!(Settings.tpSens > 0)) Settings.tpSens = Settings.sens; // sensibilité du pavé tactile (09qe-pavetactile.js) : celle de la souris au départ, indépendante ensuite
-function saveSettings() { try { localStorage.setItem('dc_settings', JSON.stringify(Settings)); } catch (e) { /* ignoré */ } }
+if (!(Settings.tpSens > 0)) Settings.tpSens = FIRST_RUN ? 1 : Settings.sens; // sensibilité du pavé tactile (09qe-pavetactile.js) : celle de la souris au départ, indépendante ensuite
+/* Le jeu ouvert dans deux onglets (un lien d'invitation en ouvre un) : chacun garde ses réglages en mémoire, et l'écriture de l'un remettait partout les siens.
+   Un réglage que cette page n'a pas touché depuis sa dernière lecture ou écriture réussie (SET_LU : ce qu'il y valait) reste donc tel qu'il est rangé, par
+   elle ou par l'autre. Seule, elle écrit exactement ses réglages. Ceux de l'autre ne changent pas ici avant de recharger la page */
+SET_LU = { ...JSON.parse(JSON.stringify(Settings)), ...SET_LU };
+function saveSettings() {
+  try {
+    const M = JSON.stringify(Settings), S = JSON.parse(M), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    let o = null; try { o = JSON.parse(localStorage.getItem('dc_settings') || 'null'); } catch (e) { /* illisible : remplacé */ }
+    if (o && typeof o === 'object') for (const k of Object.keys(o)) if (same(S[k], SET_LU[k])) S[k] = o[k];
+    localStorage.setItem('dc_settings', JSON.stringify(S)); SET_LU = JSON.parse(M);
+  } catch (e) { /* ignoré */ }
+}
 /* Mode graphique économique (Options, Vidéo ; activé tout seul après une perte du contexte WebGL, voir 01a-gpu.js) : profil Basse allégé (ombres 512, pas d'éclairs
    de tir, rendu plus petit), textures réduites, pas de pré-passe de profondeur. Lu une fois au chargement : le changement relance le jeu. */
 /* Identifiant du build en cours (balise cod-build, écrite par build.py) */
@@ -359,6 +378,15 @@ const MASK_SCREEN = 1 | (1 << LAYER_PREPASS), MASK_SHADOW = 1 << LAYER_SHADOW;
     if (RENDER.clip && x1 === RS.cw && y1 === RS.ch) { x1 = dx1 = RS.w; y1 = dy1 = RS.h; }
     const m = mask & gl.COLOR_BUFFER_BIT; if (m) blit(x0, y0, x1, y1, dx0, dy0, dx1, dy1, m, filter);
   };
+  /* Profondeur sur 24 bits. three.js r147 en donne 16 à toute cible sans texture de profondeur : avec un plan proche à 15 cm, deux surfaces à moins de
+     2 cm l'une de l'autre se confondent à 15 m, à moins de 9 cm à 30 m, de 37 cm à 60 m. Les encadrements, les volets, les coulées de lave lointaines
+     se zébraient et clignotaient. Le tampon ne coûte que de la mémoire (2 octets par échantillon) : il n'est jamais copié (résolution, plus haut).
+     WebGL 1 ne connaît pas ce format pour un tampon de rendu : il garde ses 16 bits. */
+  if (renderer.capabilities.isWebGL2) {
+    const st = gl.renderbufferStorage.bind(gl), sm = gl.renderbufferStorageMultisample.bind(gl), z24 = (f) => (f === gl.DEPTH_COMPONENT16 ? gl.DEPTH_COMPONENT24 : f);
+    gl.renderbufferStorage = (t, f, w, h) => st(t, z24(f), w, h);
+    gl.renderbufferStorageMultisample = (t, n, f, w, h) => sm(t, n, z24(f), w, h);
+  }
 }
 
 const scene = new THREE.Scene();
@@ -901,6 +929,8 @@ const FinalShader = {
     uGradeLo: { value: new V3(...ATMO_DEFAULT.grade.lo) }, uGradeHi: { value: new V3(...ATMO_DEFAULT.grade.hi) }, uRayTint: { value: new V3(...ATMO_DEFAULT.rays) },
     uSat: { value: 1.1 }, uCon: { value: 1.07 }, uVig: { value: 0.85 }, uLift: { value: 0 },
     uRS: RS.u, uRY: RS.ry,
+    uBright: { value: 1 }, // luminosité choisie dans les Options (Settings.bright), posée à chaque image (renderFrame)
+    uSoftFlash: { value: 0 }, // 1 : éblouissement gris sombre au lieu de blanc (Options, Settings.softFlash), aussi couvrant et aussi long
   },
   /* visibilité du soleil (reflets d'optique) : la même pour tout l'écran, lue une fois par sommet du triangle plein
      écran plutôt qu'à chaque pixel (10 lectures de texture de moins par pixel quand le soleil est à l'écran) */
@@ -920,6 +950,7 @@ const FinalShader = {
   fragmentShader: `
     uniform sampler2D tDiffuse, tBloom, tRays; uniform float uTime,uDamage,uHurt,uDesat,uFlash,uExposure,uAberr,uScope,uSunOn,uRays,uBloom,uSharp; uniform vec2 uRes, uSun, uTexel;
     uniform vec3 uGradeLo, uGradeHi, uRayTint; uniform float uSat, uCon, uVig, uLift; uniform vec4 uRS, uRY;
+    uniform float uBright, uSoftFlash;
     varying vec2 vUv; varying float vSunVis;
     ${RS_GLSL}
     float hsh(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
@@ -1034,6 +1065,9 @@ const FinalShader = {
       // noirs relevés (grade.lift) : le noir pur monte de uLift, l'effet décroît vite vers les tons moyens (un huitième au gris moyen) ;
       // l'image est un peu plus terne mais un soldat dans l'ombre reste lisible
       vec3 dk = 1.0 - col; col += uLift * dk * dk * dk;
+      // luminosité du joueur : une courbe, le noir et le blanc ne bougent pas (rien ne se délave, rien ne brûle), l'ombre se relève la première.
+      // Après l'étalonnage de la carte, avant le vignettage et les effets de blessure. Jamais par uExposure : chaque carte la règle en se chargeant, et la tempête de Simoun la change en cours de partie.
+      if (uBright != 1.0) col = pow(max(col, vec3(0.0)), vec3(1.0 / uBright));
       col *= 1.0 - r2*uVig;
       float e = smoothstep(0.18, 0.62, sqrt(r2)*1.35);
       // sang et assombrissement progressifs selon la vie manquante
@@ -1047,7 +1081,7 @@ const FinalShader = {
       col *= 1.0 - uHurt*0.32*smoothstep(0.05, 1.0, ed);
       col = mix(col, vec3(dot(col, vec3(0.3,0.59,0.11))), uHurt*0.4);
       col = mix(col, vec3(0.5,0.02,0.02), clamp(uDamage*e*1.2, 0.0, 0.6));
-      col += vec3(uFlash);
+      col = mix(col + vec3(uFlash), mix(col, vec3(0.13), clamp(uFlash, 0.0, 1.0)), uSoftFlash);
       float g = fract(sin(dot(uv*uRes + uTime*61.7, vec2(12.9898,78.233)))*43758.5453);
       col += (g-0.5)*0.012;
       gl_FragColor = vec4(col, 1.0);
@@ -1093,13 +1127,13 @@ class RaysPass extends THREE.Pass {
    distance, et chaque pixel était ombré en moyenne 6 à 13 fois avec le shader complet (PBR, trois cascades
    d'ombre, éclairs). On écrit d'abord la seule profondeur des objets opaques (shader vide) ; la passe
    principale n'ombre ensuite que la surface visible. polygonOffset recule très légèrement cette profondeur
-   pour que la même surface, recalculée par un autre programme, passe toujours le test. Les ombres ne sont
+   (8 pas de 24 bits : 3 mm à 30 m, 3 cm à 100 m) pour que la même surface, recalculée par un autre programme, passe toujours le test. Les ombres ne sont
    pas rendues ici : elles le sont pendant la passe principale, avec tous les calques. */
 class DepthPrepass extends THREE.Pass {
   constructor(sc, cam) {
     super(); this.scene = sc; this.camera = cam; this.needsSwap = false;
     // sans brouillard : la couleur n'est pas écrite, et le brouillard en altitude (fog_fragment, plus haut) coûtait un quart de la passe pour rien
-    this.mat = new THREE.MeshBasicMaterial({ colorWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    this.mat = new THREE.MeshBasicMaterial({ colorWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 8 });
   }
   render(renderer, writeBuffer, readBuffer) {
     const cam = this.camera, mask = cam.layers.mask, sm = renderer.shadowMap.enabled;
@@ -1176,9 +1210,15 @@ function setupComposer() {
   rsSize();
   msaaTarget = new THREE.WebGLRenderTarget(RS.cw, RS.ch, { type: THREE.HalfFloatType, samples: RQ.q.msaa });
   composer = new THREE.EffectComposer(renderer, msaaTarget); // densité 1 : les tailles données au composeur sont en pixels (RS)
-  // la seconde cible ne sert qu'avec l'occlusion ambiante : pas d'anticrénelage sinon (voir applyQuality)
+  // Le monde et l'arme se dessinent toujours dans la première cible, la seule anticrénelée ; la seconde ne sert jamais, elle n'est donc pas même créée sur la carte
+  // graphique. Il faut le dire au composeur à chaque image : la passe finale échange les deux cibles, et une image sur deux sortait de la seconde, sans
+  // anticrénelage. Grilles, câbles et rambardes clignotaient. (Avec l'occlusion ambiante, sa passe écrit dans la cible d'écriture puis les échange.)
   composer.renderTarget2.samples = 0;
-  { const cr = composer.render.bind(composer); composer.render = (dt) => { RENDER.clip = true; try { cr(dt); } finally { RENDER.clip = false; } }; }
+  { const cr = composer.render.bind(composer), rt1 = composer.renderTarget1, rt2 = composer.renderTarget2;
+    composer.render = (dt) => {
+      const ao = !!ssaoPass && ssaoPass.enabled; composer.readBuffer = ao ? rt2 : rt1; composer.writeBuffer = ao ? rt1 : rt2;
+      RENDER.clip = true; try { cr(dt); } finally { RENDER.clip = false; }
+    }; }
   prePass = new DepthPrepass(scene, camera);
   worldPass = new ScenePass(scene, camera); worldPass.clear = NO_PREPASS; worldPass.deferResolve = true; // la pré-passe efface l'image ; sans elle, c'est la passe du monde
   prePass.enabled = !NO_PREPASS;
@@ -1221,6 +1261,7 @@ function setupComposer() {
   // le halo est ajouté par la passe finale : on saute sa copie additive dans l'image multi-échantillonnée
   { const q = bloomPass.fsQuad, r = q.render.bind(q); q.render = (rd) => { if (q.material !== bloomPass.materialCopy) r(rd); }; }
   rsTex(bloomPass.materialHighPassFilter, ['tDiffuse']); // le halo lit le sous-rectangle rendu et s'étend à tout l'écran
+  bloomHalf(bloomPass);
   raysPass = new RaysPass();
   finalPass = new THREE.ShaderPass(FinalShader);
   FinalShader.uniforms = finalPass.uniforms; // ShaderPass clone les uniformes : on pointe sur les siens
@@ -1229,6 +1270,18 @@ function setupComposer() {
   FinalShader.uniforms.tRays.value = raysPass.rt.texture;
   composer.addPass(vmPass); composer.addPass(bloomPass); composer.addPass(raysPass); composer.addPass(finalPass);
   applyQuality();
+}
+/* Halo sur des cibles en demi-flottants : celles de three.js r147 sont en 8 bits, en lumière linéaire, où un pas vaut une douzaine de niveaux à l'écran
+   dans le noir. Autour de chaque lampe d'une carte de nuit, le halo descendait par grandes marches carrées. Les bornes que ces 8 bits imposaient sont
+   gardées dans les shaders (0 à 1, pour l'extraction des parties claires et pour la somme) : le halo garde sa force. Une valeur qui n'est pas un nombre
+   vaut 0 : le flou l'étalerait, une cible en 8 bits l'arrêtait. */
+function bloomHalf(p) {
+  for (const t of [p.renderTargetBright, ...p.renderTargetsHorizontal, ...p.renderTargetsVertical]) t.texture.type = THREE.HalfFloatType;
+  const cap = (m) => {
+    const i = m.fragmentShader.lastIndexOf('}'), one = (c) => `c.${c} > 0.0 ? min( c.${c}, 1.0 ) : 0.0`;
+    m.fragmentShader = `${m.fragmentShader.slice(0, i)}\n  vec4 c = gl_FragColor; gl_FragColor = vec4( ${one('r')}, ${one('g')}, ${one('b')}, 1.0 );\n}`; m.needsUpdate = true;
+  };
+  cap(p.materialHighPassFilter); cap(p.compositeMaterial);
 }
 function applyQuality() {
   const q = resolveQuality();
@@ -1242,9 +1295,7 @@ function applyQuality() {
   const ao = !!gfxSet('ao') && q.msaa > 0;
   if (ssaoPass) { ssaoPass.enabled = ao; worldPass.enabled = !ao; prePass.enabled = !ao && !NO_PREPASS; }
   FinalShader.uniforms.uRays.value = q.rays && gfxSet('rays') !== false ? 1 : 0;
-  const rt1 = composer.renderTarget1, rt2 = composer.renderTarget2, s2 = ao ? q.msaa : 0;
-  if (rt1.samples !== q.msaa) { rt1.samples = q.msaa; rt1.dispose(); }
-  if (rt2.samples !== s2) { rt2.samples = s2; rt2.dispose(); }
+  const rt1 = composer.renderTarget1; if (rt1.samples !== q.msaa) { rt1.samples = q.msaa; rt1.dispose(); }
   setFlashLightsVisible(false);
   applyResolution();
 }
@@ -1639,16 +1690,44 @@ function buildEnvCubes(pm) {
 const TEX_PACKS = /*__TEX_PACKS__*/ {};
 const TEXP = new Map(); // clé → fonction qui reçoit les données
 function texPack(key, d) { const f = TEXP.get(key); if (f) f(d); }
-function fetchTexPack(key) {
-  if (!TEX_PACKS[key]) return Promise.resolve(null);
-  return new Promise((res) => {
-    const s = document.createElement('script');
-    const done = (d) => { if (!TEXP.has(key)) return; TEXP.delete(key); clearTimeout(timer); s.remove(); res(d); };
-    const timer = setTimeout(() => done(null), 30000);
-    TEXP.set(key, done);
-    s.onerror = () => done(null);
-    s.src = TEX_PACKS[key]; document.head.appendChild(s);
+function fetchTexPack(key, tries) { return TEX_PACKS[key] ? packFetch(TEX_PACKS[key], TEXP, key, 30000, tries) : Promise.resolve(null); }
+/* Un paquet de ressources (surfaces, ciels, éclairages, sons : 05a-sfx.js) par une balise script. Un téléchargement manqué est retenté deux fois, 1 s
+   puis 4 s plus tard, avec une balise neuve : jusqu'en 6.4.0, une connexion coupée quelques secondes pendant le chargement laissait la carte sans ses
+   surfaces, et la page sans aucun son enregistré jusqu'à son rechargement, sans un mot. Toujours absent, il est noté (packMiss). Depuis le disque
+   (file://), un fichier absent l'est pour de bon : un seul essai. reg : clé → fonction qui reçoit les données ; wait : délai total (ms) */
+const PACK_RETRY = [1000, 4000];
+const PACKS = { miss: new Set(), jobs: new Map(), t: 0, told: false };
+function packFetch(url, reg, key, wait, tries = 3) {
+  if (PACKS.jobs.has(key)) return PACKS.jobs.get(key); // déjà demandé, en route
+  const job = new Promise((res) => {
+    let s = null, n = 0, again = 0;
+    const done = (d) => {
+      if (reg.get(key) !== done) return;
+      reg.delete(key); PACKS.jobs.delete(key); clearTimeout(timer); clearTimeout(again); if (s) s.remove();
+      if (!d) packMiss(key); else if (PACKS.miss.delete(key) && !PACKS.miss.size) PACKS.told = false;
+      res(d);
+    };
+    const timer = setTimeout(() => done(null), wait);
+    const go = () => {
+      if (s) s.remove();
+      s = document.createElement('script');
+      s.onerror = () => { if (n < tries - 1 && location.protocol !== 'file:') again = setTimeout(go, PACK_RETRY[n++]); else done(null); };
+      s.src = url; document.head.appendChild(s);
+    };
+    reg.set(key, done); go();
   });
+  PACKS.jobs.set(key, job); return job;
+}
+/* Un paquet manque pour de bon : la version est vérifiée (une page restée ouverte pendant une mise à jour demande des fichiers qui n'existent plus,
+   09h-update.js) et le joueur prévenu. La carte sera refaite au prochain lancement si ses surfaces se laissent alors télécharger (mapLacks,
+   09a-loading.js), les sons redemandés (sfxBootGame) */
+function packMiss(key) {
+  gpuLog('pack missing: ' + key); if (location.protocol === 'file:') return;
+  PACKS.miss.add(key); clearTimeout(PACKS.t); PACKS.t = setTimeout(() => { updCheck(true); packNotice(); }, 600);
+}
+function packNotice() {
+  if (PACKS.told || !PACKS.miss.size || MATCH.state !== 'playing') return;
+  PACKS.told = true; hudMsg(_t('Connexion instable, des textures ou des sons manquent pour cette partie'), 'enemy', 5);
 }
 /* Charge et décode les surfaces demandées dans T ; onOne() après chacune (progression) */
 function loadAssetTextures(T, keys, onOne) {
@@ -1677,7 +1756,7 @@ async function loadHDRIEnvironment(name) {
   if (!THREE.EXRLoader || GPUX.lean.hdri) return false; // GPUX.lean.hdri : adaptation apprise (01a-gpu.js), le ciel procédural suffit
   try {
     const b64 = await fetchTexPack('hdri_' + name);
-    if (!b64) return false;
+    if (!b64) { HDRI.jobs.delete(name); return false; } // (redemandée à la prochaine construction de la carte)
     const bin = atob(b64), buf = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
     const loader = new THREE.EXRLoader(); loader.setDataType(THREE.HalfFloatType);

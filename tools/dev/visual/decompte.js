@@ -24,6 +24,7 @@ const ok = (c, msg, extra) => { console.log((c ? 'ok    ' : 'ÉCHEC ') + msg + (
     window.__cd = { snd: [], ann: [] };
     const s = cdSound; cdSound = (n, f) => { __cd.snd.push(n); return s(n, f); };
     const a = sfxAnnounce; sfxAnnounce = (l, st) => { __cd.ann.push(l); return a(l, st); };
+    const t = tipCountdown; __cd.tip = 0; tipCountdown = () => { __cd.tip++; return t(); };
     LOCK.fallback = true;
   });
   const launch = async () => {
@@ -128,7 +129,7 @@ const ok = (c, msg, extra) => { console.log((c ? 'ok    ' : 'ÉCHEC ') + msg + (
 
   console.log("Invité en ligne (messages de l'hôte simulés)");
   // (salon rejoint et hôte vu à l'instant : le battement du réseau, netHeartbeat, ne le ferme pas)
-  await ev(() => { const now = performance.now(); Object.assign(NET, { role: 'client', on: true, joined: true, t0: now, hostSeen: now, lastSend: now }); MATCH.online = true; __cd.ann.length = 0; cdStart(); });
+  await ev(() => { const now = performance.now(); Object.assign(NET, { role: 'client', on: true, joined: true, t0: now, hostSeen: now, lastSend: now }); MATCH.online = true; __cd.ann.length = 0; __cd.tip = 0; cdStart(); });
   await wait(1200);
   s = await state();
   ok(s.on && s.wait && s.cls.includes('wait') && s.kick === T.wait, "déployé avant l'hôte : en attente", [s.cls, s.kick]);
@@ -137,6 +138,7 @@ const ok = (c, msg, extra) => { console.log((c ? 'ok    ' : 'ÉCHEC ') + msg + (
   await page.waitForFunction('CD.shown > 0', null, { timeout: 60000 }).catch(() => {});
   s = await state();
   ok(s.on && !s.wait && s.cd > 2.5 && s.cd <= 3.4 && +s.num === Math.ceil(s.cd), "temps restant reçu de l'hôte", +s.cd.toFixed(2));
+  ok((await ev(() => __cd.tip)) === 1, "l'invité garde le conseil qu'il lisait en attendant (un seul par départ)", await ev(() => __cd.tip));
   const c1 = await ev(() => { const c = MATCH.cd; netClientMsg({ t: 'ps', l: [{}], tl: MATCH.timeLeft, cd: +(c + 0.05).toFixed(2) }); netClientMsg({ t: 'ps', l: [], cd: 1 }); return [c, MATCH.cd]; });
   ok(Math.abs(c1[1] - c1[0]) < 0.06, 'petit écart et état relayé (sans tl) : pas de saut', c1.map((x) => +x.toFixed(2)));
   await ev(() => netClientMsg({ t: 'ps', l: [], tl: MATCH.timeLeft }));
@@ -145,6 +147,8 @@ const ok = (c, msg, extra) => { console.log((c ? 'ok    ' : 'ÉCHEC ') + msg + (
   await ev(() => { cdStart(); netClientMsg({ t: 'ps', l: [], tl: 512 }); });
   s = await state();
   ok(!s.on && !s.go && s.msg.length > 0 && s.tl === 512, 'arrivée dans une partie lancée : pas de décompte', [s.on, s.go, s.tl, s.msg]);
+  const fin0 = await ev(() => { const l = MATCH.limit; MATCH.limit = 0; cdStart(); netClientMsg({ t: 'ps', l: [], tl: 512 }); MATCH.limit = l; return _t('Sans fin'); }); s = await state();
+  ok(s.msg.endsWith(fin0) && !/\d/.test(s.msg), 'partie sans limite : « ' + fin0 + ' », pas « 0 »', s.msg);
   await ev(() => { NET.role = 'off'; NET.on = false; MATCH.online = false; toMenu(); });
 
   const errs = logs.filter((l) => /pageerror/.test(l) || (/^\[error\]/.test(l) && !/ERR_/.test(l)));

@@ -47,24 +47,26 @@ function mechaDecalTex() {
    mécanique sombre et l'acier (tôle rayée, teinte des matières). Chargées au lancement de la première carte, avant la compilation des
    shaders (mapBuild), puis gardées ; sans elles (réseau coupé), les plaques dessinées (mechaArmorTex). */
 function mechaTexLoad() {
-  if (!MECHA_G.texP) MECHA_G.texP = (() => { const T = {}; return loadAssetTextures(T, ['mecha', 'mechadark']).then(() => { MECHA_G.tex = T; mechaTexApply(); }); })();
+  if (!MECHA_G.texP) MECHA_G.texP = (() => { const T = {}; return loadAssetTextures(T, ['mecha', 'mechadark']).then(() => { MECHA_G.tex = T; mechaTexApply(); if (!T.mecha || !T.mechadark) MECHA_G.texP = null; }); })(); // (l'une manque : redemandée avec la carte suivante)
   return MECHA_G.texP;
 }
 function mechaTexApply() {
   const T = MECHA_G.tex, G = MECHA_G.geo; if (!T || !G || G.photo) return;
-  const A = T.mecha, D = T.mechadark;
+  const A = !G.photoA && T.mecha, D = !G.photoD && T.mechadark;
   const set = (m, S, rep, o) => {
     for (const t of [S.map, S.normal, S.rough]) t.repeat.set(rep, rep);
     m.map = S.map; m.normalMap = S.normal; m.roughnessMap = S.rough; Object.assign(m, o); m.needsUpdate = true;
   };
   // (l'image de la mécanique est grise, autour de 190 en sRGB, 0,51 linéaire : la teinte de la matière en est relevée d'autant)
   if (A) set(G.mat.armor, A, 3, { metalnessMap: A.rough, metalness: 0.45, roughness: 1, color: new THREE.Color(0xffffff) }); // (bleu de la rugosité : l'acier découvert)
+  if (A) G.photoA = true;
   if (D) {
+    G.photoD = true;
     set(G.mat.dark, D, 6, { roughness: 1, normalScale: new THREE.Vector2(0.8, 0.8) }); G.mat.dark.color.multiplyScalar(1 / 0.51);
     set(G.mat.steel, D, 6, { roughness: 0.6, normalScale: new THREE.Vector2(0.5, 0.5) }); G.mat.steel.color.multiplyScalar(1 / 0.51);
   }
-  G.photo = true;
-  if (MECHA_P.cock) mechaCockpitTex(); // le cockpit (08g-mecha-pilote.js), construit avant
+  G.photo = !!(G.photoA && G.photoD);
+  if (G.photo && MECHA_P.cock) mechaCockpitTex(); // le cockpit (08g-mecha-pilote.js), construit avant
 }
 /* ---------- Modèle ----------
    Chaque segment du squelette a ses pièces réunies par matière : blindage (texture projetée), mécanique sombre, acier des vérins et des canons,

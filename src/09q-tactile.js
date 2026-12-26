@@ -19,14 +19,14 @@
    Voir README, « Version mobile ».
    ========================================================================== */
 const TOUCH = { on: false, mx: 0, mz: 0, sprint: false, lastT: -1e9, lookK: 2.8, R: 51, kx: 1, ky: 1 }; // lookK : un pixel de doigt vaut lookK pixels de souris (2,3 avant la 3.0.1, trop lent) ; R : rayon du joystick en pixels (12,5 u, voir touchSize)
-const TC = { root: null, el: {}, move: null, look: null, fire: new Set(), ads: null, autoOn: null, dblOn: null, tap: null, show: false, dead: false, wake: null, hint: false, runOn: false, stickRun: false, edit: false, sel: null, drag: null, lay: {} };
+const TC = { root: null, el: {}, move: null, look: null, fire: new Set(), ads: null, autoOn: null, dblOn: null, tap: null, show: false, dead: false, wake: null, awake: false, hint: false, runOn: false, stickRun: false, edit: false, sel: null, drag: null, lay: {} };
 
 /* Bornes et disposition d'origine des boutons (09qb-tactile-layout.js : déclarées ici parce que touchInit, en bas de ce fichier, s'en sert au chargement) */
 const TC_MINU = 6, TC_MAXU = 26;
 /* Disposition d'origine : celle du joueur qui a réglé les boutons sur son Pixel (2.23.1) ; les boutons absents (séries, ramassage, pause, scores, discussion, joystick)
    gardent leur place par défaut de shell.html. Le dernier nombre d'une entrée : 1 = retiré. */
 const TC_DEFAULT_LAY = {
-  run: [0.2321, 0.7788, 11, 1], fireL: [0.1016, 0.5981, 13, 1], fire: [0.8033, 0.671, 20, 0], knife: [0.6482, 0.8913, 10, 0], nade: [0.9509, 0.4836, 11, 0], grapple: [0.9509, 0.35, 10, 0],
+  run: [0.2321, 0.7788, 11, 1], fireL: [0.1016, 0.5981, 13, 1], fire: [0.8033, 0.671, 20, 0], knife: [0.6482, 0.8913, 10, 0], nade: [0.9509, 0.4836, 11, 0], grapple: [0.9509, 0.35, 10, 0], ping: [0.8729, 0.35, 10, 0],
   breath: [0.3424, 0.8944, 12, 1], ads: [0.8729, 0.5006, 14, 0], crouch: [0.8188, 0.9048, 11, 0], swap: [0.8987, 0.8797, 10, 0], jump: [0.9089, 0.7206, 13, 0], reload: [0.7333, 0.8559, 10.5, 0],
 };
 /* Une unité « u » du HUD tactile : 1 % de la hauteur de l'écran, bornée comme --u dans shell.html ; le joystick en dépend */
@@ -53,7 +53,7 @@ function touchDetect() {
   const pref = Settings.touch;
   TOUCH.on = pref === 'on' || (pref !== 'off' && COARSE);
   document.body.classList.toggle('touch', TOUCH.on);
-  if (TC.root) { touchReset(); if (!TOUCH.on) { TC.show = false; TC.root.classList.add('hidden'); } }
+  if (TC.root) { touchReset(); if (!TOUCH.on) { TC.show = false; TC.root.classList.add('hidden'); touchAwake(false); } }
 }
 /* Lâche tout : joystick, regard, tirs, boutons (pause, fin de partie, changement d'écran) */
 function touchReset() {
@@ -61,7 +61,7 @@ function touchReset() {
   TOUCH.mx = TOUCH.mz = 0; TOUCH.sprint = false; TC.runOn = false; TC.stickRun = false;
   KEYS.Space = false; KEYS.ShiftLeft = false;
   if (!TOUCH.on) return;
-  PL.held = false; PL.adsWant = false;
+  PL.held = false; PL.adsWant = false; pingCancel();
   if (TC.root) { TC.el.stick.classList.remove('on'); TC.el.stick.querySelector('b').style.transform = ''; for (const b of TC.root.querySelectorAll('.tcb.on')) b.classList.remove('on'); }
 }
 
@@ -76,6 +76,7 @@ const TC_ICONS = {
   nade: '<circle cx="12" cy="14.5" r="6"/><path d="M9.5 8.5V4.5h4.5l1.5 2.5"/>',
   knife: '<path d="M20 4c-.6 5-4 9-9 10l-1-1c1-5 5-8.4 10-9z"/><path d="M8.2 12.2l3.6 3.6M10.5 14.5L5 20"/>',
   grapple: '<path d="M5 19L16 8"/><path d="M16 8l3.5-4M16 8l4.5 1M16 8l.5-4.5"/><circle cx="5" cy="19" r="2"/>',
+  ping: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/>',
   pick: '<path d="M12 3.5v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/>',
   pause: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
   board: '<path d="M5 7h14M5 12h14M5 17h9"/>',
@@ -96,6 +97,7 @@ const TC_BTNS = [
   ['reload', 'tc-reload', 'reload', _t('Recharger'), 'tap', () => startReload()],
   ['swap', 'tc-swap', 'swap', _t('Changer d\u0027arme'), 'tap', () => quickSwap()],
   ['nade', 'tc-nade', 'nade', _t('Grenade'), 'hold', (d) => { if (d) cookNade(); else releaseNade(); }],
+  ['ping', 'tc-ping', 'ping', _t('Désigner'), 'hold', (d) => pingButton(d)], // appui bref : une marque ; maintenu puis glissé : un ordre (09mb-pings.js)
   ['grapple', 'tc-grapple', 'grapple', _t('Grappin'), 'tap', () => grappleTry()], // (08k-grappin.js)
   ['knife', 'tc-knife', 'knife', _t('Couteau'), 'hold', (d) => knifeButton(d)], // appui bref : un coup ; maintenu : couteau en main (08-player.js)
   ['pick', 'tc-pick', 'pick', _t('Ramasser'), 'tap', () => { if (!survUse() && !mechaUse()) swapWithDrop(); }], // à portée de son mecha, ou à bord : monter, descendre (08g-mecha-pilote.js)
@@ -176,22 +178,26 @@ function touchBuild() {
     // l'icône seule (séries comprises : leur nom n'est plus écrit, il reste dans aria-label) ; le texte pour un bouton sans icône
     b.innerHTML = icon ? `<svg viewBox="0 0 24 24" aria-hidden="true">${TC_ICONS[icon]}</svg>` : `<span>${esc(label)}</span>`;
     TC.el[id] = b; root.appendChild(b);
-    const look = id === 'fire' || id === 'fireL' || id === 'ads';
+    const look = id === 'fire' || id === 'fireL' || id === 'ads', ping = id === 'ping';
     const press = (d, ts) => { b.classList.toggle('on', d); if (d && TC_UNAIM.has(id)) touchUnaim(); if (kind === 'ads') touchAds(d, ts); else if (kind === 'hold') act(d); else if (d) act(); };
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (TC.edit) { touchEditDown(id, e); return; } TOUCH.lastT = performance.now(); b.setPointerCapture(e.pointerId); if (look) b._lk = { id: e.pointerId, x: e.clientX, y: e.clientY }; if (kind === 'tap') b.classList.add('on'); press(true, e.timeStamp); if (kind === 'tap') setTimeout(() => b.classList.remove('on'), 130); });
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (TC.edit) { touchEditDown(id, e); return; } TOUCH.lastT = performance.now(); b.setPointerCapture(e.pointerId); if (look || ping) b._lk = { id: e.pointerId, x: e.clientX, y: e.clientY }; if (kind === 'tap') b.classList.add('on'); press(true, e.timeStamp); if (kind === 'tap') setTimeout(() => b.classList.remove('on'), 130); });
     // tir et visée : le doigt posé sur le bouton fait aussi tourner la vue quand il glisse (sans quoi la vue restait figée pendant qu'on tire)
     b.addEventListener('pointermove', (e) => {
       if (TC.edit) { touchEditMove(e); return; }
       const L = b._lk; if (!L || e.pointerId !== L.id) return;
+      if (ping) { TOUCH.lastT = performance.now(); pingDrag(e.clientX - L.x, e.clientY - L.y); return; } // l'écart au point d'appui choisit l'ordre, la vue ne tourne pas
       TOUCH.lastT = performance.now(); mouseDX += (e.clientX - L.x) * TOUCH.lookK; mouseDY += (e.clientY - L.y) * TOUCH.lookK; L.x = e.clientX; L.y = e.clientY;
     });
-    const up = (e) => { b._lk = null; if (TC.edit) { touchEditUp(e); return; } if (kind === 'tap') return; TOUCH.lastT = performance.now(); press(false, e.timeStamp); };
+    const up = (e) => { b._lk = null; if (TC.edit) { touchEditUp(e); return; } if (kind === 'tap') return; TOUCH.lastT = performance.now(); if (ping && e.type === 'pointercancel') pingCancel(); press(false, e.timeStamp); };
     b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', (e) => { if (TC.edit) touchEditUp(e); else if (b.classList.contains('on') && kind !== 'tap') up(e); });
   }
   const help = document.createElement('div'); help.id = 'tcHelp'; help.className = 'hidden';
   help.innerHTML = `<div><b>${esc(_t('Joystick à gauche'))}</b> ${esc(_t('pour avancer. Poussé au-delà du cercle, il fait sprinter.'))}</div><div><b>${esc(_t('Glissez à droite'))}</b> ${esc(_t('pour regarder autour de vous.'))}</div><div class="tch-b"></div><p>${esc(_t('Touchez pour commencer'))}</p>`;
   root.appendChild(help); TC.el.help = help;
-  help.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); help.classList.add('hidden'); try { localStorage.setItem('dc_touch_help', '1'); } catch (er) { /* ignoré */ } });
+  help.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); });
+  // « Touchez pour commencer » : le premier toucher la ferme, sur elle, au joystick ou sur un bouton (il sert aussi à ce qu'il touche). Il fallait toucher la
+  // boîte elle-même, et le décompte du solo l'attendait sans fin
+  root.addEventListener('pointerdown', () => { if (help.classList.contains('hidden')) return; help.classList.add('hidden'); try { localStorage.setItem('dc_touch_help', '1'); } catch (er) { /* ignoré */ } }, true);
   // zones : joystick fixe (saisi près de son cercle), regard partout ailleurs ; mort ou killcam : un toucher passe l'attente
   root.addEventListener('pointerdown', (e) => {
     e.preventDefault(); TOUCH.lastT = performance.now();
@@ -218,7 +224,7 @@ function touchBuild() {
     if (TC.look && e.pointerId === TC.look.id) { touchTapUp(e); TC.look = null; }
   };
   root.addEventListener('pointerup', end); root.addEventListener('pointercancel', end);
-  touchLayoutMigrate(); touchEditBuild(root); touchLayoutApply();
+  touchLayoutMigrate(); touchLayoutPing(); touchEditBuild(root); touchLayoutApply();
   document.body.appendChild(root); touchAlpha();
 }
 /* Course : le bouton « Courir » (verrou : on court tant que le joystick avance) ou, selon l'option, le joystick poussé à fond */
@@ -253,16 +259,19 @@ function touchTick() {
   if (TC.edit) return; // disposition en cours de modification : rien ne se cache ni ne se montre tout seul
   const st = MATCH.state, playing = st === 'playing', dead = st === 'killcam' || (playing && !PL.ent.alive);
   const show = playing || st === 'killcam';
+  touchAwake(show || netInLobby());
   if (show !== TC.show) {
     TC.show = show; TC.root.classList.toggle('hidden', !show);
-    if (show) { touchWake(); if (!TC.hint) { TC.hint = true; let seen = false; try { seen = !!localStorage.getItem('dc_touch_help'); } catch (e) { /* ignoré */ } if (!seen) touchHelpShow(); } }
+    // (redemandé au toucher de « Déployer » ou de « Reprendre » : sans geste, l'iPhone refuse, et un invité venu par un lien n'en a pas encore fait)
+    if (show) { touchWake(); if (!TC.hint && !PAD.drive) { TC.hint = true; let seen = false; try { seen = !!localStorage.getItem('dc_touch_help'); } catch (e) { /* ignoré */ } if (!seen) touchHelpShow(); } }
     else touchReset();
   }
   if (!show) return;
+  if (PAD.drive && !TC.el.help.classList.contains('hidden')) TC.el.help.classList.add('hidden'); // (manette branchée au téléphone : rien à toucher)
   if (dead !== TC.dead) { TC.dead = dead; TC.root.classList.toggle('dead', dead); if (dead) touchReset(); }
   const map = KS.map.open || CHAT.open; TC.root.classList.toggle('map', map); TC.root.classList.toggle('fpv', !!PILOT.d); TC.root.classList.toggle('mecha', !!MECHA_P.me);
   const vis = (id, on) => TC.el[id].classList.toggle('gone', !on);
-  touchKsIcons(); PL.ksSel.forEach((k, i) => vis('ks' + (i + 1), !!PL.ks[k])); vis('grapple', modeAllows('grapple')); // (Breachline) pas de bouton de grappin dans un mode qui le retire
+  touchKsIcons(); PL.ksSel.forEach((k, i) => vis('ks' + (i + 1), !!PL.ks[k])); vis('ping', MATCH.mode !== 'ffa'); vis('grapple', modeAllows('grapple')); // (Breachline) pas de bouton de grappin dans un mode qui le retire
   const mk = !!MECHA_P.me || !!mechaNear(); vis('pick', !!DROP.cur || mk || !!SACT.hint); touchPickIcon(mk); vis('run', Settings.tcRun !== 'stick'); TC.el.run.classList.toggle('lit', TC.runOn); TC.root.classList.toggle('runbtn', Settings.tcRun === 'button'); TC.root.classList.toggle('float', Settings.tcStick !== 'fixed');
   const w = PL.ent.alive ? curW() : null; vis('breath', !!(w && w.def.scope && VM.ads > 0.6));
   vis('chat', MATCH.online && !!NET.on); vis('nade', PL.nades > 0 || !!PL.nadeState);
@@ -277,9 +286,21 @@ function touchHelpShow() {
     : _t('Boutons : tirer, viser, sauter, s\u0027accroupir (glissade en sprint), recharger, grenade, couteau.');
   TC.el.help.classList.remove('hidden');
 }
-/* Écran gardé allumé pendant la partie (si le navigateur le permet) */
+/* Écran gardé allumé (si le navigateur le permet) : en jeu, et tant qu'on est dans un salon ou une partie en ligne, pause et résultats compris (le
+   téléphone d'un hôte qui s'endormait pendant sa pause coupait la partie de tout le monde). En solo, la pause, les résultats et les menus le laissent
+   s'éteindre comme d'habitude */
+function touchAwake(on) {
+  if (on === TC.awake) return;
+  TC.awake = on;
+  if (on) touchWake(); else if (TC.wake) TC.wake.release().catch(() => {});
+}
 async function touchWake() {
-  try { if (navigator.wakeLock && !TC.wake) { TC.wake = await navigator.wakeLock.request('screen'); TC.wake.addEventListener('release', () => { TC.wake = null; }); } } catch (e) { /* refusé : sans conséquence */ }
+  try {
+    if (!navigator.wakeLock || TC.wake) return;
+    const w = await navigator.wakeLock.request('screen');
+    if (!TC.awake || TC.wake) { w.release().catch(() => {}); return; } // (accordé trop tard, la partie est déjà en pause : rendu tout de suite)
+    TC.wake = w; w.addEventListener('release', () => { if (TC.wake === w) TC.wake = null; });
+  } catch (e) { /* refusé : sans conséquence */ }
 }
 /* Plein écran et paysage au lancement d'une partie (le geste est le toucher de « Déployer »). Aussi dans l'application installée : Android l'ouvre déjà en plein écran
    (manifeste), mais Chrome y laisse une bande noire le long de la caméra en paysage, car il n'applique viewport-fit=cover (l'image sous l'encoche) qu'à une page en plein
@@ -309,7 +330,6 @@ function touchInit() {
   // toucher un bouton à côté de la carte de la frappe faisait filer le point visé au bord de la carte puis confirmait la frappe (gardes TOUCH.lastT de 08-player.js et 09-game.js)
   for (const ev of ['pointerdown', 'pointerup']) addEventListener(ev, (e) => { if (e.pointerType === 'touch') TOUCH.lastT = performance.now(); }, true);
   touchBuild();
-  if (TOUCH.on && !localStorageHas('dc_settings')) { Settings.fsGame = true; saveSettings(); } // première visite sur téléphone : plein écran par défaut
   // carte de la frappe aérienne : le doigt place la zone, on peut la faire glisser, et la frappe part là où le doigt se lève (levé hors de la carte : rien ne part,
   // on peut reprendre) ; un bouton annule
   const tac = $('tacCanvas'), place = (e) => {
@@ -328,9 +348,8 @@ function touchInit() {
   // menus comme sur le chargement (voir touchFullscreen). Pas pendant la fenêtre d'installation (son bouton a besoin du geste).
   const firstTap = () => { if (PWA.gate) return; removeEventListener('pointerup', firstTap, true); if (TOUCH.on && MATCH.state !== 'playing') touchFullscreen(); };
   addEventListener('pointerup', firstTap, true);
-  // la page passe en arrière-plan ou l'écran passe en portrait : pause
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (TOUCH.on && MATCH.state === 'playing') pauseGame(); } else if (TC.show) touchWake(); });
+  // l'écran passe en portrait : pause (page en arrière-plan : pageHidden, 09la-parcours.js)
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && TC.awake) touchWake(); });
   addEventListener('orientationchange', () => { if (TOUCH.on && MATCH.state === 'playing') pauseGame(); });
 }
-const localStorageHas = (k) => { try { return localStorage.getItem(k) !== null; } catch (e) { return false; } };
 touchInit();
