@@ -77,6 +77,8 @@ async function visite(K, LG) {
     await page.evaluate(() => uiOpen('play', ['main'])); await wait(250);
     await press('#playGrid [data-play="prive"]'); await wait(400); await look('salon');
     ok(await page.evaluate(() => NET.role === 'host' && NET.code.length === 5 && UI.screen === 'multi'), 'entre amis : le salon privé est ouvert, avec son code');
+    const nk = await page.evaluate(() => { const k = 'cod_nick', v = localStorage.getItem(k), r = [NET.nick, [...NET.players.values()].map((x) => x.n).join(), v]; for (const s of ['Soldier', 'Soldat', '', 'Lou']) { localStorage.setItem(k, s); r.push(netNickSaved()); } localStorage.setItem(k, v); return r; });
+    ok(new RegExp(`^${LG === 'en' ? 'Soldier' : 'Soldat'}-\\d{3}$`).test(nk[0]) && nk[1] === nk[0] && nk[2] === nk[0] && nk.slice(3).join() === ',,,Lou', `un nouveau joueur a en ligne un nom à lui, dans sa langue (${JSON.stringify(nk)})`);
     await page.evaluate(() => { netQuit(); uiOpen('play', ['main']); }); await wait(300);
     // Solo et Survie : chacun ses cartes, chacun son choix
     await press('#playGrid [data-play="solo"]'); await look('solo');

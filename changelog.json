@@ -1,5 +1,18 @@
 [
   {
+    "version": "6.5.1",
+    "date": "2026-12-26",
+    "title": "En ligne : chacun son nom",
+    "title_en": "Online: a name of your own",
+    "changes": [
+      {
+        "t": "fixed",
+        "x": "Chaque nouveau joueur a maintenant un nom à lui en ligne. En anglais, tous ceux qui n'avaient pas choisi le leur s'appelaient Soldier, sans numéro, et deux amis ne pouvaient pas se distinguer. Vous choisissez toujours le vôtre sur la page Profil.",
+        "x_en": "Every new player now has a name of their own online. In English, everyone who had not picked one was called Soldier, with no number, and two friends could not tell each other apart. You can still choose yours on the Profile page."
+      }
+    ]
+  },
+  {
     "version": "6.5.0",
     "date": "2026-12-26",
     "title": "Votre escouade vous écoute",

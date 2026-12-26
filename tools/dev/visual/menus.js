@@ -96,7 +96,8 @@ function probe(args) {
   const scr = rootSel ? document.querySelector(rootSel) : [...document.querySelectorAll('.scr')].find((e) => getComputedStyle(e).display !== 'none');
   const W = innerWidth, H = innerHeight, res = { id: scr ? scr.id : '?', bad: [] };
   if (!scr) return res;
-  const vis = (e) => { for (let n = e; n && n !== document.body; n = n.parentElement) { const cs = getComputedStyle(n); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.05) return false; } return true; };
+  // (checkVisibility : le contenu d'un <details> replié garde des rectangles, posés sur la suite, mais n'est pas dessiné)
+  const vis = (e) => { if (!e.checkVisibility()) return false; for (let n = e; n && n !== document.body; n = n.parentElement) { const cs = getComputedStyle(n); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.05) return false; } return true; };
   /* barres collantes opaques d'une zone qui défile (pied de boutons, en-tête) : le contenu passe dessous, caché et non recouvert */
   const stickies = new Map();
   const stickyOf = (n) => {

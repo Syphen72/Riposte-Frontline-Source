@@ -1452,8 +1452,11 @@ function netRender(o = {}) {
   if (host) { start.textContent = NET.phase === 'loading' ? _t('Chargement de la partie...') : _t('Lancer la partie'); start.disabled = !NET.joined || NET.phase !== 'lobby'; }
   else { start.textContent = NET.phase !== 'lobby' ? _t('Rejoindre la partie') : _t('En attente de l\u0027hôte'); start.disabled = NET.phase === 'lobby' || NET.on || !NET.joined || !!UI.flow; }
 }
+/* Le nom enregistré, sinon ''. Le mot de secours seul n'en est pas un, dans aucune langue : netNick en tire alors un vrai, « Soldier-123 »
+   (jusqu'à la 6.5.0, un nouveau joueur en anglais restait « Soldier », comme tous les autres) */
+function netNickSaved() { try { const n = netClean(localStorage.getItem('cod_nick') || ''); return /^(Soldat|Soldier)$/.test(n) ? '' : n; } catch (e) { return ''; } }
 function netInit() {
-  try { NET.nick = netClean(localStorage.getItem('cod_nick') || '').replace(/^Soldat$/, ''); } catch (e) { NET.nick = ''; }
+  NET.nick = netNickSaved();
   $('netName').value = NET.nick;
   try { NETP.vis = localStorage.getItem('cod_salon_pub') === '1' ? 1 : 0; } catch (e) { NETP.vis = 0; }
   lmMount($('scr-multi'), { pages: NET_PAGES, home: 'home', col: $('netList'), stage: $('netStage'), panel: $('netPanel'), preview: $('netPrev'), preview2: $('netPrev2'), title: $('scr-multi').querySelector('h2'), sub: $('scr-multi').querySelector('.shead p'), screen: 'multi', bin: $('netBin') });
