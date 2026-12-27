@@ -71,6 +71,17 @@ function netMock(role, pane) {
   document.getElementById('netLink').value = 'https://breachline.brightsidestrategyllc.com/?salon=AB12C';
 }
 
+/* Exécuté dans la page : la pause d'une survie très avancée (de grands nombres partout), sans partie derrière ; pauseSurvFin rend le menu aux autres modes */
+function pauseSurv(o) {
+  const n = Object.assign({ points: 9850, score: 128450, kills: 1284, heads: 613, downs: 12 }, o);
+  document.getElementById('matchload').classList.add('hidden'); document.getElementById('ui').classList.add('hidden');
+  Object.assign(MATCH, { state: 'paused', online: false, mode: 'zombie', timeLeft: 400 }); PL.classIdx = 0;
+  Object.assign(SV, { on: true, limit: 0, wave: 17, phase: 'wave', toSpawn: 42, comp: null, most: 60 }); Object.assign(SVSTAT, n); Object.assign(SURV_RES, { planks: 24, metal: 11 });
+  SVSC.base = { [survRecKey()]: { wave: 23, score: 214720 } };
+  document.getElementById('pause').classList.add('show'); pmOpen(); pmView('home');
+}
+function pauseSurvFin() { if (!SV.on) return; SV.on = false; Object.assign(SV, { limit: 10, wave: 0, phase: 'prep', toSpawn: 0 }); MATCH.mode = 'tdm'; MATCH.state = 'menu'; document.getElementById('pause').classList.remove('show'); }
+
 /* Exécuté dans la page : salons du serveur simulés (src/09cb-serveurs.js) ; ph : phase du salon ('' : l'accueil avec leur liste), pane :
    sous-menu ouvert ('create', 'chat', 'srvp', 'srvsetup', 'srvmap', 'invite') ; perso : salon créé ('chef' : vu par son chef, 'membre' : par un autre
    joueur) ; la connexion au serveur et l'entrée dans la partie sont coupées */
@@ -163,7 +174,7 @@ function probe(args) {
   }
   // une ligne par libellé (téléphone) : un libellé de rangée, de choix ou le nom d'une carte coupé par des points de suspension ne se lit plus ;
   // une seconde ligne (résumé, explication) peut l'être
-  res.cut = [...scr.querySelectorAll('.lrow .ll, .lrow .lt, .mapcard .mt, .orow > span:first-child')].filter((e) => vis(e) && e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1 && !e.closest('.k-player')).map((e) => e.textContent.trim().slice(0, 24));
+  res.cut = [...scr.querySelectorAll('.lrow .ll, .lrow .lt, .mapcard .mt, .orow > span:first-child, .ps-t > span')].filter((e) => vis(e) && e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1 && !e.closest('.k-player')).map((e) => e.textContent.trim().slice(0, 24));
   // ... ni passer à la ligne (le texte propre du libellé, sans sa seconde ligne)
   for (const e of scr.querySelectorAll('.lrow .ll, .orow > span:first-child')) {
     const t = e.firstChild; if (!t || t.nodeType !== 3 || !vis(e)) continue;
@@ -182,7 +193,7 @@ function pose(sel) {
 }
 const posed = (page, sel) => page.waitForFunction(pose, sel || null, { timeout: 20000, polling: 100 }).catch(() => {});
 
-module.exports = { probe, posed }; // relevé d'un écran, repris par accueil.js
+module.exports = { probe, posed, netMock, pauseSurv, pauseSurvFin }; // relevé d'un écran, repris par accueil.js et details.js ; écrans simulés, repris par details.js
 if (require.main === module) (async () => {
   const g = await openGame({ mobile: true, w: 997, h: 392, dpr: 1, settings: { quality: 'low', lang: 'fr', map: 'sable', touch: 'on' }, noMap: true, noHdri: true });
   const { page } = g;
@@ -293,6 +304,7 @@ if (require.main === module) (async () => {
     ['nouveautes', false, () => uiOpen('news', ['main'])],
     ['mentions', false, () => uiOpen('legal', ['main'])],
     ['pause', true, () => pause('home'), '#pause', '.pm-panel'],
+    ['pause-survie', true, `(${pauseSurv})({})`, '#pause', '.pm-panel'],
     ['pause-classe', true, () => pause('class'), '#pause', '.pm-panel'],
     ['pause-options', true, () => pause('options'), '#pause', '.pm-panel'],
     // résultats d'une partie (fillEnd, acctMatchEnd, arsEndFill) : tableaux, statistiques, XP et déblocages simulés ; le corps défile, le pied (minuteur, boutons) reste à l'écran
@@ -323,6 +335,7 @@ if (require.main === module) (async () => {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(300);
     for (const [name, fit, open, rootSel, panelSel] of SCREENS.filter((x) => only('ECRANS', x[0]) && (!DECK_ONLY.has(x[0]) || (w === 1280 && h === 800)))) {
+      await page.evaluate(`(${pauseSurvFin})()`);
       await page.evaluate(() => { if (TC.edit) touchEditClose(); rankUpClear(); if (typeof SRV !== 'undefined') { SRV.on = false; SRV.st = null; SRV.list = null; } if (typeof netMigDone === 'function') netMigDone(true); /* salon public, migration simulés par un écran : pas dans le suivant */ if (typeof DECK_UI !== 'undefined' && DECK_UI.force) { DECK_UI.force = ''; deckCard(); } if (!window.__acct0) window.__acct0 = Object.assign({}, ACCT); else Object.assign(ACCT, window.__acct0); /* chaque écran part du compte du démarrage : un compte simulé par un écran (multi-rejoindre) ne fuit plus dans le suivant (profil) */ document.getElementById('ui').classList.add('hidden'); document.getElementById('whatsnew').classList.add('hidden'); document.getElementById('netLeave').classList.add('hidden'); document.getElementById('ecoAsk').classList.add('hidden'); Settings.ecoAsk = false; document.getElementById('gpuRep').classList.add('hidden'); document.getElementById('end').classList.remove('show'); if (window.__hudOn) { document.getElementById('hud').classList.add('hidden'); document.getElementById('ringOut').classList.remove('show'); window.__hudOn = false; } /* le HUD montré par hors-zone */ });
       await page.evaluate(open);
       await page.waitForTimeout(450); await posed(page, rootSel);

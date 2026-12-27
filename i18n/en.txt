@@ -244,7 +244,7 @@ Bonus combo ⇒ Combo bonus
 Assistance à la visée (au doigt, à la manette, au pavé tactile) ⇒ Aim assist (touch, controller, trackpad)
 Normale ⇒ Normal
 Désactivée ⇒ Off
-Tir automatique (quand le réticule est sur un ennemi, la visée remplace le bouton de tir) ⇒ Auto-fire (when the crosshair is on an enemy, the aim button replaces the fire button)
+Tir automatique (quand le réticule est sur un ennemi, sans bouton de tir) ⇒ Auto-fire (when the crosshair is on an enemy, with no fire button)
 Tir au relâchement (fusils de précision, appuyer pour viser et relâcher pour tirer) ⇒ Fire on release (sniper rifles, press to aim and release to fire)
 Vibrations (touche, élimination, coup reçu) ⇒ Vibration (hit, kill, damage taken)
 Opacité des boutons ⇒ Button opacity
@@ -318,14 +318,14 @@ Killcam ⇒ Killcam
 {0} ou {1} Passer et réapparaître ⇒ {0} or {1} Skip and respawn
 
 # 09c-net.js
-{0} a été exclu du salon. ⇒ {0} was removed from the room.
-L'hôte vous a exclu du salon. ⇒ The host removed you from the room.
+{0} a été exclu du salon. ⇒ {0} was removed from the lobby.
+L'hôte vous a exclu du salon. ⇒ The host removed you from the lobby.
 masqué ⇒ muted
 Afficher ⇒ Unmute
 Masquer ⇒ Mute
 Confirmer l'exclusion ⇒ Confirm removal
 Exclure ⇒ Remove
-Retirer ce joueur du salon (il ne peut pas revenir) ⇒ Remove this player from the room (they cannot come back)
+Retirer ce joueur du salon (il ne peut pas revenir) ⇒ Remove this player from the lobby (they cannot come back)
 Chute ⇒ Fall
 Connecté au salon. Aucun problème de connexion. ⇒ Connected to the lobby. No connection problem.
 Le relais ne connaît pas ce salon et le serveur de mise en relation (0.peerjs.com) est injoignable depuis ce poste. Vérifiez le code du salon. ⇒ The relay does not know this lobby and the signaling server (0.peerjs.com) cannot be reached from this computer. Check the lobby code.
@@ -378,6 +378,8 @@ Chargement en cours : {0} ⇒ Loading: {0}
 Partie annulée : la carte n'a pas pu être chargée. ⇒ Match canceled: the map could not be loaded.
 Vous êtes dans le salon. En attente du lancement par l'hôte. ⇒ You are in the lobby. Waiting for the host to start.
 L'hôte a annulé la partie. ⇒ The host canceled the match.
+La partie s'est terminée avant votre arrivée. ⇒ The match ended before you got in.
+Une partie est en cours dans ce salon. Vous pouvez la rejoindre. ⇒ A match is running in this lobby. You can join it.
 Ce salon est complet (8 joueurs). ⇒ This lobby is full (8 players).
 Votre version du jeu diffère de celle de l'hôte. Rechargez la page. ⇒ Your game version differs from the host's. Reload the page.
 {0} a rejoint la partie ⇒ {0} joined the match
@@ -617,6 +619,7 @@ Victoire ⇒ Victory
 Défaite ⇒ Defeat
 Égalité ⇒ Draw
 Abandon ⇒ Forfeit
+Interrompue ⇒ Cut short
 Niveau {0} ⇒ Level {0}
 {0} · {1} XP en tout ⇒ {0} · {1} XP in total
 {0} / {1} XP avant le niveau {2} ⇒ {0} / {1} XP to level {2}
@@ -647,7 +650,7 @@ Niveau {0} ! ⇒ Level {0}!
 {0} classes personnalisées débloquées ⇒ {0} custom classes unlocked
 Partie non enregistrée. <b>Connectez-vous</b> (Profil) pour gagner de l'XP du compte. ⇒ Match not saved. <b>Sign in</b> (Profile) to earn account XP.
 Progression gardée sur cet appareil ⇒ Progress kept on this device
-Partie solo : XP réduite de moitié ⇒ Solo match: XP halved
+Partie hors ligne : XP réduite de moitié ⇒ XP is halved in offline matches
 
 # 09k-legal.js
 Signalements et modération ⇒ Reports and moderation
@@ -714,6 +717,7 @@ La date en haut de cette page indique la version en vigueur. Un changement impor
 # 09l-fin.js
 Vous gagnez avec {0} éliminations ⇒ You win with {0} kills
 {0} gagne avec {1} éliminations, vous finissez {2} ⇒ {0} wins with {1} kills, you finish {2}
+L'hôte a arrêté la partie ⇒ The host ended the match
 Temps écoulé ⇒ Time is up
 Score atteint ⇒ Score reached
 Limite d'éliminations atteinte ⇒ Kill limit reached
@@ -1010,7 +1014,11 @@ Contrôles tactiles ⇒ Touch controls
 Activés ⇒ On
 Désactivés ⇒ Off
 Joystick (à gauche) ⇒ Joystick (left)
-Se déplacer. Poussé au-delà du cercle, il fait sprinter (réglable avec le bouton Courir) ⇒ Move. Pushed past the circle, it sprints (adjustable with the Run button)
+Se déplacer ⇒ Move
+Un appui fait sprinter tant que le joystick est poussé ⇒ One tap sprints as long as the joystick is pushed
+En lunette, garder le doigt sur le bouton stabilise le tir ⇒ When scoped, holding the button steadies your aim
+Viser le haut d'un mur et toucher le bouton. Il vous hisse dessus. Absent en survie ⇒ Aim at the top of a wall and tap the button. It pulls you up onto it. Not available in survival
+Se déplacer. Poussé au-delà du cercle, il fait sprinter. Un bouton Courir existe aussi dans Options, Jeu ⇒ Move. Pushed past the circle, it sprints. A Run button is also available in Options, Game
 Glisser (à droite) ⇒ Drag (right)
 Regarder autour de soi ⇒ Look around
 Boutons de tir ⇒ Fire buttons
@@ -1024,7 +1032,9 @@ Appuyer dégoupille, relâcher lance ⇒ Press to pull the pin, release to throw
 Un appui donne un coup. Maintenu, il sort le couteau pour courir plus vite. Changer d'arme le range ⇒ Tap to stab. Hold to take the knife out and run faster. Switching weapons puts it away
 Le bouton de ramassage apparaît près d'une arme au sol ⇒ The pickup button appears near a weapon on the ground
 Séries d'éliminations ⇒ Killstreaks
-Boutons jaunes à gauche, quand elles sont prêtes ⇒ Yellow buttons on the left, when they are ready
+Boutons jaunes en bas de l'écran, quand elles sont prêtes ⇒ Yellow buttons at the bottom of the screen, when they are ready
+Le tir part tout seul quand le réticule est sur un ennemi ⇒ The weapon fires on its own when the crosshair is on an enemy
+Toucher deux fois l'écran à droite, et de nouveau pour ranger l'arme ⇒ Tap the right side of the screen twice, and again to lower the weapon
 Pause, scores, discussion ⇒ Pause, scores, chat
 Boutons en haut à droite ⇒ Buttons at the top right
 Joystick à gauche ⇒ Joystick on the left
@@ -1277,6 +1287,7 @@ Onglets ⇒ Tabs
 Jusqu'à 8 joueurs, complétés par des bots ⇒ Up to 8 players, filled with bots
 Chacun pour soi, joueurs humains seulement ⇒ Free for all, human players only
 6 contre 6, complétés par des bots ⇒ 6 vs 6, filled with bots
+Jusqu'à 8 survivants contre les morts ⇒ Up to 8 survivors against the dead
 Deux équipes, joueurs humains seulement ⇒ Two teams, human players only
 Aucun message pour l'instant. ⇒ No messages yet.
 Réglés par l'hôte ⇒ Set by the host
@@ -2114,12 +2125,13 @@ Tous les défis sont accomplis. ⇒ Every challenge is complete.
 {0} défi accompli sur {1} ⇒ {0} of {1} challenges complete
 {0} défis accomplis sur {1} ⇒ {0} of {1} challenges complete
 Tenez une vague de survie et votre record s'inscrira ici. ⇒ Hold a survival wave and your record will show here.
-en équipe ⇒ as a team
-seul ⇒ alone
+avec des équipiers ⇒ with teammates
+Avec des équipiers ⇒ With teammates
+sans équipier ⇒ without teammates
 {0} vagues à tenir ⇒ {0} waves to hold
 sans fin ⇒ endless
-{1} mort abattu en tout ⇒ {1} dead taken down in total
-{1} morts abattus en tout ⇒ {1} dead taken down in total
+{1} mort abattu en tout, en {2} de survie ⇒ {1} dead taken down in total, in {2} of survival
+{1} morts abattus en tout, en {2} de survie ⇒ {1} dead taken down in total, in {2} of survival
 Gardé sur cet appareil ⇒ Kept on this device
 prochaine classe personnalisée au niveau {0} ⇒ next custom class at level {0}
 toutes les classes personnalisées sont ouvertes ⇒ every custom class is open
@@ -2184,7 +2196,7 @@ Sprinter ⇒ Sprint
 Accroupi, glissade ⇒ Crouch, slide
 Désigner ⇒ Ping
 Clouer, relever, acheter ⇒ Nail, revive, buy
-Tenir face aux morts, seul ou jusqu'à quatre ⇒ Hold out against the dead, alone or up to four
+Tenir face aux morts, seul ou à plusieurs ⇒ Hold out against the dead, alone or together
 Moins de morts, plus lents et plus fragiles. ⇒ Fewer dead, slower and weaker.
 Le niveau prévu, pour qui barricade et garde ses munitions. ⇒ The intended challenge, if you board up and save your ammo.
 Plus de morts, plus rapides et plus résistants. Leurs coups font plus mal. ⇒ More dead, faster and tougher. Their blows hurt more.

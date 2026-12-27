@@ -37,7 +37,7 @@ const ok = (c, m) => { if (!c) { fails++; console.log('ECHEC :', m); } else cons
   ok(r.bord.mecha && !r.bord.vm, `à bord du mecha : l'arme cachée (${JSON.stringify(r.bord)})`);
   ok(!r.mortMecha.alive, `mecha qui explose avec son pilote (${JSON.stringify(r.mortMecha)})`);
   ok(r.reapMecha && r.reapMecha.alive && r.reapMecha.vm && r.reapMecha.holder && r.reapMecha.arme && r.reapMecha.pret, `réapparition après le mecha : arme en main, prêt à tirer (${JSON.stringify(r.reapMecha)})`);
-  const errs = logs.filter((l) => !/ERR_FILE_NOT_FOUND|favicon/.test(l));
+  const errs = logs.filter((l) => !/ERR_FILE_NOT_FOUND|favicon|GL Driver Message/.test(l)); // (l'avis du pilote graphique sur sa lenteur n'est pas une erreur du jeu)
   ok(errs.length === 0, `aucune erreur de la page${errs.length ? ' : ' + errs.slice(0, 3).join(' | ') : ''}`);
   await browser.close();
   console.log(fails ? `${fails} échec(s)` : 'tout est bon');

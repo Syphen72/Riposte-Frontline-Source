@@ -6,6 +6,8 @@
    - EXTRACTION : l'hôte gagne la survie ; l'invité lit Victoire, pas Défaite (jusqu'en 6.4.0, l'annonce de fin arrivait avant le résultat),
      avec le nombre de vagues ; chacun est payé une fois, le record de l'invité est écrit ;
    - TABLEAU : à la fin, chacun voit les fois à terre, les relevés et les planches de l'autre ;
+   - NIVEAU AU SALON : de retour au salon, chacun lit le niveau que l'autre vient de gagner, sans compte (jusqu'à la 6.5.1, celui de son arrivée) ; le salon
+     d'une survie montre un seul camp, sans bots (jusqu'à la 6.5.1, deux équipes et dix bots qui ne jouaient pas) ;
    - RÉSULTATS EN LIGNE : le minuteur du retour au salon tourne, un geste lui redonne 15 s, 60 s en tout au plus ;
    - PARTIE ARRÊTÉE PAR L'HÔTE : « Terminer la partie » demande deux appuis ; l'invité lit « Run ended », ni victoire ni défaite, et garde son XP ;
    - RELANCE : l'hôte relance pendant que l'invité lit encore ses résultats : l'invité entre dans la nouvelle partie, l'hôte ne le perd pas ;
@@ -145,7 +147,7 @@ const MOCK = `
     if (out.extraction.invite.resultat !== 'win' || out.extraction.invite.mot !== 'Victory' || !/10 waves/.test(out.extraction.invite.phrase)) fail('extraction : l’invité ne lit pas Victory et 10 vagues ' + JSON.stringify(out.extraction.invite));
     for (const p of pages) await p.evaluate(() => { if (MATCH.state === 'finish') finDone(); });
     await relay();
-    const ended = () => ({ etat: MATCH.state, titre: $('endTitle').textContent, gain: ARS.gain ? ARS.gain.xp : null, px: ARS.px, rec: JSON.parse(localStorage.getItem('bl_surv_rec_v1') || '{}')[survRecKey()], lignes: [...$('endT0').querySelectorAll('tbody tr')].map((r) => [...r.children].map((c) => c.innerText.trim()).join(' ; ')), minuteur: getComputedStyle($('end').querySelector('.end-time')).display, bouton: $('againBtn').textContent, suivante: $('nextBtn') ? getComputedStyle($('nextBtn')).display : null, t: END.t });
+    const ended = () => ({ etat: MATCH.state, titre: $('endTitle').textContent, gain: ARS.gain ? ARS.gain.xp : null, px: ARS.px, rec: JSON.parse(localStorage.getItem('bl_surv_rec_v1') || '{}')[survRecKey()], lignes: [...$('endT0').querySelectorAll('tbody tr')].map((r) => [...r.children].map((c) => c.innerText.trim()).join(' ; ')), cap: $('endC0').innerText.replace(/\s+/g, ' '), minuteur: getComputedStyle($('end').querySelector('.end-time')).display, bouton: $('againBtn').textContent, suivante: $('nextBtn') ? getComputedStyle($('nextBtn')).display : null, t: END.t });
     out.resultats = { hote: await H.evaluate(ended), invite: await C.evaluate(ended) };
     const rh = out.resultats.hote, rc = out.resultats.invite;
     if (rh.etat !== 'ended' || rc.etat !== 'ended' || rc.titre !== 'Victory') fail('résultats : ' + JSON.stringify(out.resultats));
@@ -153,6 +155,7 @@ const MOCK = `
     if (!rc.rec || rc.rec.wave !== 10) fail('record de l’invité : ' + JSON.stringify(rc.rec));
     if (!rh.lignes.some((l) => /; 1 ; 4 ; 6$/.test(l)) || !rh.lignes.some((l) => /; 2 ; 3 ; 14$/.test(l))) fail('tableau de l’hôte : ' + JSON.stringify(rh.lignes));
     if (!rc.lignes.some((l) => /; 1 ; 4 ; 6$/.test(l)) || !rc.lignes.some((l) => /; 2 ; 3 ; 14$/.test(l))) fail('tableau de l’invité : ' + JSON.stringify(rc.lignes));
+    if (!/^Survivants Morts abattus 38$/i.test(rh.cap) || !/^Survivors Dead put down 38$/i.test(rc.cap)) fail('tableau : le total ne dit pas ce qu’il compte ' + JSON.stringify([rh.cap, rc.cap]));
     if (rc.minuteur === 'none' || rc.bouton !== 'Back to lobby' || (rc.suivante !== null && rc.suivante !== 'none')) fail('résultats en ligne : minuteur et boutons ' + JSON.stringify(rc));
     // (updateEnd avance aussi à chaque vraie image, avant ce compte-ci : 60 s moins ce qu'elles ont pris)
     out.minuteur = await C.evaluate(() => {
@@ -161,6 +164,13 @@ const MOCK = `
       window.requestAnimationFrame = r; r(frame); return { total: tot, gestes: moved, etat: MATCH.state };
     });
     if (!(out.minuteur.total >= 55 && out.minuteur.total <= 60) || out.minuteur.gestes < 3 || out.minuteur.etat !== 'menu') fail('minuteur : les gestes doivent donner 60 s en tout, puis le salon ' + JSON.stringify(out.minuteur));
+    // ---------- NIVEAU AU SALON ----------
+    await H.evaluate(() => { if (MATCH.state === 'finish') finDone(); if (MATCH.state === 'ended') toMenu(); }); await until(() => MATCH.state === 'menu' && NET.phase === 'lobby', 20000); await settle(1200);
+    const niveaux = () => ({ mien: playerLevel(), salon: Object.fromEntries([...NET.players.values()].map((p) => [p.id === NET.me ? 'moi' : 'autre', p.lv])), lus: [...document.querySelectorAll('#scr-multi .lrow.k-player:not(.bot) .plv')].map((e) => e.textContent.trim()).sort().join(), camps: [...document.querySelectorAll('#scr-multi .lb-col > h3')].map((e) => e.textContent).join(), bots: document.querySelectorAll('#scr-multi .lrow.k-player.bot').length });
+    out.niveaux = { hote: await H.evaluate(niveaux), invite: await C.evaluate(niveaux) };
+    const nh = out.niveaux.hote, ni = out.niveaux.invite, attendu = [nh.mien, ni.mien].map(String).sort().join();
+    if (!(nh.mien > 1 && ni.mien > 1) || nh.salon.moi !== nh.mien || nh.salon.autre !== ni.mien || ni.salon.moi !== ni.mien || ni.salon.autre !== nh.mien || nh.lus !== attendu || ni.lus !== attendu) fail('salon : un niveau gagné n’est pas annoncé ' + JSON.stringify(out.niveaux));
+    if (nh.camps !== 'Survivants' || ni.camps !== 'Survivors' || nh.bots || ni.bots) fail('salon d’une survie : un seul camp, sans bots ' + JSON.stringify(out.niveaux));
     // ---------- L'HÔTE ARRÊTE LA PARTIE ----------
     await relaunch(); await play(31);
     await C.evaluate(() => { PL.ent.zKills = 12; SVSTAT.bestWave = 2; });

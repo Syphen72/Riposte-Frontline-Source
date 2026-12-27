@@ -12,11 +12,12 @@ function touchLayoutIds() { return TC_BTNS.map((x) => x[0]).filter((id) => id !=
 function touchHit(id) { return id === 'stick' ? TC.el.stick.firstChild : TC.el[id]; }
 /* Entrée de la disposition d'un bouton : la visée a la sienne en tir automatique (une fonction : touchInit, en bas de 09q-tactile.js, s'en sert au chargement) */
 function touchLayKey(id) { return id === 'ads' && Settings.tcAuto ? 'adsA' : id; }
-/* Modes du tir et de la visée (Options) : tir automatique (classe auto, shell.html : boutons de tir cachés, visée replacée) et double toucher pour viser
-   (classe dbl : bouton Viser caché) */
+/* Modes du tir, de la visée et de la course (Options) : tir automatique (classe auto, shell.html : boutons de tir cachés, visée replacée), double toucher pour
+   viser (classe dbl : bouton Viser caché) et bouton Courir (touchLayOff) */
 function touchModeSync() {
-  const a = !!Settings.tcAuto, d = !!Settings.tcDblAds; if (!TC.root || (TC.autoOn === a && TC.dblOn === d)) return;
+  const a = !!Settings.tcAuto, d = !!Settings.tcDblAds, r = Settings.tcRun === 'button'; if (!TC.root || (TC.autoOn === a && TC.dblOn === d && TC.runB === r)) return;
   TC.dblOn = d; TC.root.classList.toggle('dbl', d);
+  if (TC.runB !== r) { TC.runB = r; touchLayoutOne('run'); }
   if (TC.autoOn !== a) { TC.autoOn = a; TC.root.classList.toggle('auto', a); touchLayoutOne('ads'); }
 }
 
@@ -44,17 +45,20 @@ function touchLayoutPing() {
   L.ping = p ? [p[0], p[1], 10, 0] : [PLACES[0][0], PLACES[0][1], 10, 1]; saveSettings();
 }
 
+/* Ce bouton est-il retiré de la disposition ? Le bouton Courir est là quand l'option « Course au doigt » le choisit, et l'éditeur change cette option (jusqu'à la
+   6.5.1, la disposition d'origine le retirait : choisi dans les Options, il restait caché, et l'on ne pouvait plus sprinter) */
+function touchLayOff(id) { if (id === 'run') return Settings.tcRun !== 'button'; const L = id && TC.lay[touchLayKey(id)]; return !!(L && L[3]); }
 /* Applique la disposition enregistrée (ou la remet par défaut) à tous les boutons */
 function touchLayoutApply() {
   TC.lay = Settings.tcLay && typeof Settings.tcLay === 'object' ? Settings.tcLay : JSON.parse(JSON.stringify(TC_DEFAULT_LAY)); // sans disposition enregistrée : celle d'origine (copie)
-  TC.autoOn = !!Settings.tcAuto; TC.dblOn = !!Settings.tcDblAds; if (TC.root) { TC.root.classList.toggle('auto', TC.autoOn); TC.root.classList.toggle('dbl', TC.dblOn); }
+  TC.autoOn = !!Settings.tcAuto; TC.dblOn = !!Settings.tcDblAds; TC.runB = Settings.tcRun === 'button'; if (TC.root) { TC.root.classList.toggle('auto', TC.autoOn); TC.root.classList.toggle('dbl', TC.dblOn); }
   for (const id of touchLayoutIds()) touchLayoutOne(id);
 }
 function touchLayoutOne(id) {
   const b = TC.el[id], F = TC.lay.fire; if (!b) return;
   let L = TC.lay[touchLayKey(id)];
   if (!L && id === 'ads' && Settings.tcAuto && F) L = [F[0], F[1], F[2], 0]; // tir automatique : à la place du bouton de tir (sans place réglée : celle de shell.html, .auto)
-  if (id !== 'stick') { b.classList.toggle('ov', !!L); b.classList.toggle('off', !!(L && L[3])); }
+  if (id !== 'stick') { b.classList.toggle('ov', !!L); b.classList.toggle('off', touchLayOff(id)); }
   for (const k of ['--fx', '--fy', '--s']) b.style.removeProperty(k);
   if (L) { b.style.setProperty('--fx', L[0]); b.style.setProperty('--fy', L[1]); b.style.setProperty('--s', L[2]); }
   if (id === 'fire' && TC.el.boom) { const B = TC.el.boom; B.classList.toggle('ov', !!F); for (const k of ['--fx', '--fy', '--s']) B.style.removeProperty(k); if (F) { B.style.setProperty('--fx', F[0]); B.style.setProperty('--fy', F[1]); B.style.setProperty('--s', F[2]); } } // drone kamikaze : à la place du tir
@@ -105,7 +109,7 @@ function touchEditSelect(id) {
   ed.querySelector('#tcEdName').textContent = def ? def[3] : _t('Touchez un bouton, puis glissez-le');
   for (const a of ed.querySelectorAll('[data-ed=minus],[data-ed=plus],[data-ed=toggle]')) a.disabled = !def;
   ed.querySelector('[data-ed=toggle]').disabled = !def || id === 'stick'; // le joystick ne se retire pas
-  const L = id && TC.lay[touchLayKey(id)], off = !!(L && L[3]);
+  const off = touchLayOff(id);
   ed.querySelector('[data-ed=toggle]').textContent = off ? _t('Remettre') : _t('Retirer');
 }
 function touchEditDown(id, e) {
@@ -127,8 +131,13 @@ function touchEditAct(a) {
   const ed = TC.el.ed, share = ed.querySelector('.ed-share'), ta = share.querySelector('textarea'), msg = share.querySelector('p');
   if (a === 'done') return touchEditClose();
   if (a === 'minus' || a === 'plus') { if (!TC.sel) return; const L = touchLayoutGet(TC.sel); L[2] = Math.round(clamp(L[2] + (a === 'plus' ? 1 : -1), TC.sel === 'stick' ? 16 : TC_MINU, TC.sel === 'stick' ? 40 : TC_MAXU) * 10) / 10; touchLayoutOne(TC.sel); saveSettings(); return; }
-  if (a === 'toggle') { if (!TC.sel) return; const L = touchLayoutGet(TC.sel); L[3] = L[3] ? 0 : 1; touchLayoutOne(TC.sel); touchEditSelect(TC.sel); saveSettings(); return; }
-  if (a === 'reset') { Settings.tcLay = null; touchLayoutApply(); touchEditSelect(null); saveSettings(); sfxUi('back'); return; }
+  if (a === 'toggle') {
+    if (!TC.sel) return;
+    if (TC.sel === 'run') { Settings.tcRun = Settings.tcRun === 'button' ? 'stick' : 'button'; touchModeSync(); syncOptions(); } // (sans bouton Courir, c'est le joystick poussé qui fait sprinter)
+    else { const L = touchLayoutGet(TC.sel); L[3] = L[3] ? 0 : 1; touchLayoutOne(TC.sel); }
+    touchEditSelect(TC.sel); saveSettings(); return;
+  }
+  if (a === 'reset') { Settings.tcLay = null; Settings.tcRun = 'stick'; touchLayoutApply(); touchEditSelect(null); syncOptions(); saveSettings(); sfxUi('back'); return; }
   if (a === 'share') { share.classList.toggle('hidden'); if (!share.classList.contains('hidden')) { ta.value = touchLayoutExport(); msg.textContent = ''; } return; }
   if (a === 'copy') {
     ta.value = touchLayoutExport(); ta.select();

@@ -3,7 +3,7 @@
    ========================================================================== */
 const MATCH = { state: 'loading', mode: 'tdm', time: 0, timeLeft: 600, score: [0, 0], limit: 75, uav: [0, 0], uavPing: [null, null], sat: [0, 0], iem: [0, 0], events: [], winner: -1 };
 const $ = (id) => document.getElementById(id);
-const LOCK = { rawNo: false, fallback: false, pending: false, manual: false, fails: 0, inputT: -1e9, resumeT: -1e9, escArmed: false, quiet: false, scriptExit: false, kbLock: false, fsPending: null };
+const LOCK = { rawNo: false, fallback: false, pending: false, manual: false, fails: 0, inputT: -1e9, resumeT: -1e9, lostT: -1e9, again: 0, escArmed: false, quiet: false, scriptExit: false, back: false, kbLock: false, fsPending: null };
 function pointerActive() { return document.pointerLockElement === canvas || LOCK.fallback || TOUCH.on || PAD.drive; } // au doigt ou à la manette, pas de capture de la souris : toujours actif
 
 /* ---------- Dégâts et éliminations ---------- */
@@ -114,6 +114,7 @@ function killEnt(v, a, weapon, head, dir, life) {
       a.comboN = MATCH.time - (a.comboT === undefined ? -99 : a.comboT) < COMBO.win ? (a.comboN || 0) + 1 : 1; a.comboT = MATCH.time;
       combo = Math.min(COMBO.max, (a.comboN - 1) * COMBO.step);
       a.kills++; a.score += 100 + (head ? 50 : 0) + combo; up = streakKill(a, weapon, life); if (up) a.streak++;
+      if (MATCH.online) NET.flush = true; // (part à cette image, avant l'annonce qu'elle déclenche peut-être : en chacun pour soi, la dernière de l'hôte sur un ami manquait chez les invités, 09c-net.js)
     }
     if (MATCH.mode === 'tdm') MATCH.score[a.team]++; // en domination, le score vient des points tenus
     domKillBonus(a, v); pingKillBonus(a, v);
@@ -352,7 +353,7 @@ function updateHud(dt) {
   const e = PL.ent, w = curW(), d = w.def, now = MATCH.time, mode = inputMode(), hud = $('hud');
   // taille de l'interface en jeu (Options, Jeu) : --hud-k multiplie --hu ; au doigt, le HUD est en u et ne change pas
   const k = TOUCH.on ? '1' : String(Settings.hudScale || 1);
-  if (HUD.k !== k + TOUCH.on) { HUD.k = k + TOUCH.on; hud.style.setProperty('--hud-k', k); HUD.mmFit = true; } // (passer au doigt change aussi la taille de la mini-carte)
+  if (HUD.k !== k + TOUCH.on) { HUD.k = k + TOUCH.on; document.documentElement.style.setProperty('--hud-k', k); HUD.mmFit = true; } // (passer au doigt change aussi la taille de la mini-carte)
   if (mode !== HUD.mode) { updateStreakHud(); if (!e.alive) deathPrompt(); } // glyphes des séries prêtes et de la réapparition : clavier, manette ou doigt
   hudText($('scA'), MATCH.score[0]); hudText($('scB'), MATCH.score[1]);
   hudStyle($('barA'), 'transform', `scaleX(${MATCH.score[0] / MATCH.limit})`); hudStyle($('barB'), 'transform', `scaleX(${MATCH.score[1] / MATCH.limit})`);
@@ -496,7 +497,7 @@ function endRow(x, k, mvp) {
 function fillEnd() {
   if (MATCH.mode === 'ffa') return fillEndFfa();
   if (MATCH.mode === 'zombie') return survEndBoard(); // (09ib-survie-bilan.js)
-  const me = PL.ent, all = [0, 1].flatMap(boardList).sort(boardCmp), mvp = all[0], rank = all.indexOf(me) + 1;
+  const me = PL.ent, all = [0, 1].flatMap(boardList).sort(boardCmp), mvp = all[0] && all[0].score > 0 ? all[0] : null, rank = all.indexOf(me) + 1;
   [me.team, 1 - me.team].forEach((t, i) => {
     const mine = t === me.team, win = MATCH.winner === t, L = boardList(t);
     $('endC' + i).className = 'eb-cap ' + (mine ? 'ally' : 'enemy');
@@ -523,9 +524,10 @@ function endXpHtml(o) {
       <div class="ex-bar" style="--x0:${x0.toFixed(3)};--x1:${x1.toFixed(3)}"><i></i></div>
       <p class="ex-sub"><span>${o.need ? _t('{0} / {1} XP avant le niveau {2}', fmtNum(o.into), fmtNum(o.need), o.level + 1) : _t('Niveau maximal')}</span>${notes}</p></div>`;
 }
-/* En ligne seulement : le salon attend (09la-parcours.js, endStay). En solo, personne n'attend : l'écran reste jusqu'au choix du joueur */
+/* En ligne seulement : le salon attend (09la-parcours.js, endStay). En solo, ou quand le salon a fermé (netLost), personne n'attend : l'écran reste
+   jusqu'au choix du joueur */
 function updateEnd(dt) {
-  if (!MATCH.online) return;
+  if (!MATCH.online || endAlone()) return;
   END.t -= dt;
   const n = Math.max(0, Math.ceil(END.t));
   if (n !== END.shown) { END.shown = n; $('endTimer').textContent = `${_t('{0} dans {1} s', _t('Retour au salon'), n)}`; }
@@ -548,7 +550,7 @@ function startMatch(opt = {}) {
   FX.holes.clear(); FX.splats.clear(); FX.scorch.clear(); propsReset(); dmgReset(); grappleReset();
   // (zKills : morts abattus en survie, 09ib-survie-score.js)
   for (const e of entities) { e.kills = e.deaths = e.score = e.assists = e.streak = e.comboN = e.zKills = 0; e.comboT = -99; e.alive = false; e.lastShotT = -9; }
-  MATCH.state = 'playing'; kcReset(); MATCH.finalPending = null; MATCH.lastKill = null; MATCH.fin = null; MATCH.finSoon = false; finClear(); MATCH.startAt = MATCH.time;
+  MATCH.state = 'playing'; kcReset(); MATCH.finalPending = null; MATCH.lastKill = null; MATCH.fin = null; MATCH.finSoon = false; MATCH.halt = false; finClear(); MATCH.startAt = MATCH.time;
   PL.ent.team = MATCH.online ? NET.team : 0; // (avant modeStart : après une partie en ligne jouée côté Bravo, la survie en solo prenait pour compagnons des bots de l'autre camp, qui tiraient sur le joueur)
   modeStart(mode);
   // armes des bots selon le type de la carte (07-bots.js) : la première partie après le chargement garde le tirage fait pendant la compilation
@@ -569,7 +571,7 @@ function startMatch(opt = {}) {
   FinalShader.uniforms.uDamage.value = 0; FinalShader.uniforms.uDesat.value = 0; FinalShader.uniforms.uHurt.value = 0;
   giveLoadout(); updateStreakHud(); hideDeathScreen();
   VM.root.visible = true; VM.holder.visible = true;
-  uiHide(); $('end').classList.remove('show'); $('pause').classList.remove('show'); $('hud').classList.remove('hidden', 'held');
+  uiHide(); $('end').classList.remove('show'); $('pause').classList.remove('show'); $('hud').classList.remove('hidden', 'held', 'kcmode'); // (kcmode : partie d'avant coupée pendant une relecture, l'hôte parti ; celle-ci commençait sans munitions, santé ni mini-carte)
   HUD.lastAmmo = '';
   // le passage en plein écran (demandé au clic de déploiement) fait refuser une capture demandée pendant la transition : on l'attend
   if (LOCK.fsPending) { const fs = LOCK.fsPending; LOCK.fsPending = null; LOCK.quiet = true; fs.then(() => setTimeout(() => { if (MATCH.state === 'playing') requestLock(); }, 80)); }
@@ -595,7 +597,7 @@ function endMatch() {
   $('endTitle').textContent = o.word || FIN_TEXT[o.result]; // (la survie a parfois ses propres mots : survOutcome)
   $('endTitle').className = FIN_CLS[o.look || o.result] + (o.word ? ' long' : ''); $('end').dataset.res = o.look || o.result;
   $('endScore').textContent = o.sub;
-  $('endMeta').textContent = [mapById(MATCH.online ? NET.cfg.map : Settings.map).name, modeDef().name, MATCH.online ? _t('Match en ligne') : _t('Solo')].join(' · ');
+  $('endMeta').textContent = [mapById(MATCH.online ? NET.cfg.map : Settings.map).name, modeDef().name, withWho()].join(' · ');
   const acc = PL.shots ? Math.round((PL.hits / PL.shots) * 100) : 0;
   const ratio = me.deaths ? (me.kills / me.deaths).toFixed(2) : me.kills.toFixed(2);
   const R = fillEnd(); if (!o.stop) defisMatchEnd(o.result, R.rank); arsEndFill(); // défis : rang en match à mort, carte terminée (06s-defis.js)
@@ -624,7 +626,7 @@ function toMenu(screen) {
   if (KC.active) { KC.active = false; $('killcam').classList.remove('show'); KC.body.root.visible = false; }
   kcReset(); MATCH.fin = null; finClear(); cdClear();
   MATCH.state = 'menu'; showLockPrompt(false); setAmbience(false); musicRestart(); arsRelire(); // (une classe retouchée dans un autre onglet pendant la partie : 06r-arsenal.js)
-  if (document.fullscreenElement && Settings.fsGame && document.exitFullscreen) document.exitFullscreen().catch(() => {}); // les menus gardent Échap (retour) et la sortie du plein écran
+  if (!TOUCH.on && document.fullscreenElement && Settings.fsGame && document.exitFullscreen) document.exitFullscreen().catch(() => {}); // les menus gardent Échap (retour) et la sortie du plein écran
   for (const e of entities) { e.alive = false; if (e.model) e.model.root.visible = false; }
   for (const n of NADES) scene.remove(n.mesh); NADES.length = 0; clearThrowKnives(); clearAircraft(); clearRockets(); clearUnits();
   VM.root.visible = false;
@@ -637,6 +639,8 @@ function toMenu(screen) {
 function pauseGame() {
   if (MATCH.state !== 'playing') return;
   MATCH.state = 'paused'; LOCK.escArmed = false; LOCK.quiet = false; $('pause').classList.add('show'); showLockPrompt(false);
+  // encore prise (pause ouverte à la manette, ou manette éteinte en pleine partie) : la souris est rendue au menu, où l'on n'avait ni curseur ni clic avant Échap ; la reprise la reprendra
+  LOCK.back = !!document.pointerLockElement; if (LOCK.back) lockFree();
   // en ligne la partie continue derrière le menu ; en solo elle s'arrête (matchTick) et se tait (09la-parcours.js)
   if (!MATCH.online) { pauseHold(true); pauseStir(); }
   PARC.ask = false; quitDraw();
@@ -649,7 +653,7 @@ function resumeGame() {
   if (MATCH.state !== 'paused') return;
   MATCH.state = 'playing'; $('pause').classList.remove('show'); quitReset(); audioWake(); if (!MATCH.online) pauseHold(false);
   LOCK.resumeT = performance.now(); LOCK.quiet = true; // reprise : pas d'invite, la première touche ou le premier clic redonne la souris
-  requestLock(); lanePump(); trackpadNote(); // la détection a basculé souris ou pavé pendant la pause (09qe-pavetactile.js)
+  requestLock(false, LOCK.back); lanePump(); trackpadNote(); // la détection a basculé souris ou pavé pendant la pause (09qe-pavetactile.js)
   // arme équipée pendant la pause : elle sort maintenant, devant le joueur (voir giveLoadout)
   if (PL.pendingDraw) { PL.pendingDraw = false; VM.raiseRate = 7; VM.lowerTarget = 0; sfxMech('draw'); VM.rec.vy += 0.5; VM.rec.vrx -= 0.9; VM.rec.vz += 0.15; }
   if (Settings.loadout !== PL.classIdx && PL.ent.alive) hudMsg(`${_t('{0} : équipée à votre prochaine réapparition', CLASSES[Settings.loadout].name)}`, 'xp', 3);
@@ -702,14 +706,16 @@ function showLockPrompt(on) { $('lockPrompt').classList.toggle('show', on && MAT
 /* manual : la demande suit un clic sur « Cliquez pour jouer » ou sur la scène. Seuls ces refus-là comptent vers la visée au
    curseur : reprendre avec Échap est refusé par le navigateur un instant après la sortie de la capture (ni geste, ni délai
    écoulé), ce qui ne veut pas dire que la capture est impossible. */
-function requestLock(manual = false) {
-  if (TOUCH.on || PAD.drive) return;
+function requestLock(manual = false, back = false) { // back : elle était prise avant la pause, elle l'est de nouveau, même si c'est la manette qui reprend
+  if (TOUCH.on || (PAD.drive && !back)) return;
   if (LOCK.fallback || document.pointerLockElement === canvas) return;
   // après une sortie demandée par la page (pause par Échap en plein écran), le navigateur redonne la capture sans geste
   if (!LOCK.scriptExit && !userGesture()) { if (!LOCK.quiet) showLockPrompt(true); return; }
   LOCK.pending = true; LOCK.manual = manual;
   lockAsk();
 }
+/* La page rend elle-même la souris : le navigateur la redonnera sans exiger un geste (scriptExit) */
+function lockFree() { LOCK.scriptExit = true; document.exitPointerLock(); }
 /* Capture du pointeur en mouvement brut (unadjustedMovement) : sans l'accélération ni le lissage du système (« Améliorer la précision du pointeur »
    de Windows, accélération de macOS), la caméra suit la main au même pas quelle que soit la vitesse, et ne change pas d'un poste à l'autre. Un
    navigateur qui ne le prend pas en charge (Linux, versions anciennes) refuse avec NotSupportedError : on redemande alors la capture ordinaire,
@@ -723,11 +729,13 @@ function lockAsk() {
 function lockFailed() {
   // la promesse rejetée et l'événement pointerlockerror signalent le même refus : on ne le compte qu'une fois
   if (!LOCK.pending || document.pointerLockElement === canvas) return;
-  LOCK.pending = false;
-  if (!LOCK.manual) {
+  LOCK.pending = false; LOCK.scriptExit = false; // (refusée : elle ne reviendra qu'à un geste. Firefox n'en voit pas un dans une flèche, Maj ou Ctrl, dont les refus comptaient)
+  // Chrome refuse toute capture pendant 1,25 s après Échap, même à un geste : Échap, une reprise rapide et une touche gardée enfoncée comptaient deux refus, et la souris restait libre
+  // jusqu'au rechargement de la page (jusqu'à la 6.5.1)
+  if (!LOCK.manual || performance.now() - LOCK.lostT < 1500) {
     // refus automatique (reprise avec Échap) : l'invite s'affiche, et une nouvelle tentative suit quand le délai du navigateur est passé
     if (!LOCK.quiet) showLockPrompt(true);
-    setTimeout(() => { if (MATCH.state === 'playing' && !pointerActive()) requestLock(); }, 1400);
+    if (!LOCK.again) LOCK.again = setTimeout(() => { LOCK.again = 0; if (MATCH.state === 'playing' && !pointerActive()) requestLock(); }, 1400);
     return;
   }
   if (++LOCK.fails < 2) { showLockPrompt(true); return; }
@@ -736,7 +744,13 @@ function lockFailed() {
   setTimeout(() => $('lockNote').classList.remove('show'), 7000);
 }
 document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement === canvas) { LOCK.pending = false; LOCK.fails = 0; LOCK.quiet = false; LOCK.scriptExit = false; showLockPrompt(false); PL.noFireT = Math.max(PL.noFireT, performance.now() + 300); return; }
+  if (document.pointerLockElement === canvas) {
+    LOCK.pending = false; LOCK.fails = 0; LOCK.quiet = false; LOCK.scriptExit = false; showLockPrompt(false);
+    if (['paused', 'ended', 'menu'].includes(MATCH.state)) { lockFree(); return; } // accordée trop tard, un menu s'étant ouvert entre la demande et la réponse
+    if (!PAD.drive) PL.noFireT = Math.max(PL.noFireT, performance.now() + 300); // (à la manette, pas de second clic à ignorer : la gâchette pressée à la reprise tire)
+    return;
+  }
+  if (!LOCK.scriptExit) LOCK.lostT = performance.now(); // (défaite par le navigateur : Échap, une autre fenêtre)
   if (MATCH.state === 'killcam' && !MATCH.online && !LOCK.fallback) PARC.away = PARC.away || true; // Échap pendant la relecture d'une mort (endKillcam)
   if (MATCH.state !== 'playing' || LOCK.fallback) return;
   // capture perdue à l'instant d'une reprise : le navigateur a défait la capture demandée, ce n'est pas un Échap du joueur
@@ -745,12 +759,12 @@ document.addEventListener('pointerlockchange', () => {
 });
 document.addEventListener('pointerlockerror', lockFailed);
 $('lockPrompt').addEventListener('click', () => { LOCK.inputT = performance.now(); requestLock(true); });
-// « Cliquez pour jouer » : une touche (hors Échap, qui ne compte pas comme un geste) redonne aussi la capture
+// « Cliquez pour jouer » : une touche (hors Échap, qui ne compte pas comme un geste, et P, qui met en pause) redonne aussi la capture
 addEventListener('keydown', (e) => {
-  if (e.code !== 'Escape' && MATCH.state === 'playing' && ($('lockPrompt').classList.contains('show') || LOCK.quiet) && !pointerActive()) { LOCK.inputT = performance.now(); requestLock(true); }
+  if (e.code !== 'Escape' && e.code !== 'KeyP' && MATCH.state === 'playing' && ($('lockPrompt').classList.contains('show') || LOCK.quiet) && !pointerActive()) { LOCK.inputT = performance.now(); requestLock(true); }
 });
 addEventListener('keydown', (e) => {
-  if (e.code === 'KeyP' && MATCH.state === 'playing') { if (document.pointerLockElement) { LOCK.scriptExit = true; document.exitPointerLock(); } else pauseGame(); }
+  if (e.code === 'KeyP' && !e.repeat && MATCH.state === 'playing') pauseGame(); // (elle rend la souris. Jusqu'à la 6.5.1, P la rendait et attendait la suite : juste après une reprise, la partie continuait sans souris ni pause)
 });
 document.addEventListener('mousemove', (e) => {
   if (!KS.map.open || document.pointerLockElement || (TOUCH.on && performance.now() - TOUCH.lastT < 800)) return; // (la souris que le navigateur simule après un toucher ne compte pas)
@@ -808,7 +822,7 @@ function matchTick(dt, bg) {
   safe('grenades', updateNades, dt); safe('couteaux', updateThrowKnives, dt); safe('fumees', updateSmokes, dt); safe('armes au sol', updateDrops, dt); safe('objets', updateProps, dt); pfrLap(2);
   safe('series', updateKillstreak, dt); safe('aviation', updateAircraft, dt); safe('decor', dmgTick, dt); safe('roquettes', updateRockets, dt); safe('machines', updateUnits, dt);
   if (!bg) { safe('carte de frappe', drawTacMap); if (ESSAI || ESSAI_MECHA) essaiTick(dt); safe('HUD', updateHud, dt); }
-  if (!fin && MATCH.timeLeft <= 0) matchFinish();
+  if (!fin && MATCH.timeLeft <= (MATCH.online && NET.role === 'client' ? -3 : 0)) matchFinish(); // (un invité attend l'annonce de l'hôte et son score, qui arrivent dans l'instant ; s'il se tait, 3 s)
   if (!bg && !(KC.active && KC.live)) safe('relecture', kcRecord); // relecture en ligne : tampon figé
   safe('reseau', netUpdate, dt);
   return dt;
@@ -830,6 +844,8 @@ function hostBgInit() {
 function hostBgTick() {
   const now = performance.now(), dt = clamp((now - (HOSTBG.last || now)) / 1000, 0, 0.1); HOSTBG.last = now;
   if (!document.hidden || !MATCH.online || !NET.on || NET.role !== 'host') return;
+  // la dernière relecture n'avance pas dans un onglet caché, et la partie restait ouverte jusqu'à son retour : passé le temps qu'elle dure chez les autres (treize secondes, annonce comprise), les résultats
+  if (MATCH.state === 'killcam' && KC.active && KC.final && MATCH.fin && now - MATCH.fin.t0 > 15000) { endKillcam(); return; }
   if (MATCH.state !== 'playing' && MATCH.state !== 'paused' && MATCH.state !== 'finish') return;
   const fin = MATCH.state === 'finish';
   matchTick(dt, true);

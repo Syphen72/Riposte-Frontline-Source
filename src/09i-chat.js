@@ -37,7 +37,9 @@ function chatPush(m) {
   if (m.id && NET.muted.has(m.id)) return; // joueur masqué (salon, onglet Joueurs)
   CHAT.log.push({ id: m.id || '', n: m.n, t: m.t === 1 ? 1 : 0, x: m.x, at: performance.now() });
   if (CHAT.log.length > CHAT.keep) CHAT.log.splice(0, CHAT.log.length - CHAT.keep);
-  if (netInLobby() && !netChatOpen()) { CHAT.unread = (CHAT.unread || 0) + 1; chatUnread(); } // salon : la discussion est un sous-menu du salon
+  // salon : la discussion est un sous-menu, sa rangée compte les messages pas encore lus. Ceux reçus en jouant se lisent à l'écran (pas ceux de la pause ni de
+  // l'annonce, qui les cachent), et les siens n'en sont pas (jusqu'à la 6.5.1, le salon annonçait après la partie tout ce qu'on s'y était dit)
+  if (netInLobby() && !netChatOpen() && MATCH.state !== 'playing' && !(m.id && m.id === NET.me)) { CHAT.unread = (CHAT.unread || 0) + 1; chatUnread(); }
   chatRender();
 }
 /* Messages non lus du salon, sur la rangée Discussion */

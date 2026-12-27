@@ -33,12 +33,26 @@ function bindRebuild() {
 function keyCanon(code) { if (BIND.rev.has(code)) return BIND.rev.get(code); return BIND.dead.has(code) ? '' : code; }
 /* Touches à garder pour le jeu quand le clavier est verrouillé (plein écran) */
 function bindCodes() { return ['Escape', ...BIND_DEFS.map((d) => bindOf(d[0])), 'ShiftLeft', 'ControlLeft']; }
-/* Nom lisible : celui de la disposition du clavier quand le navigateur la donne (AZERTY, QWERTZ...), sinon d'après le code */
+/* Nom lisible : celui de la disposition du clavier quand le navigateur la donne (AZERTY, QWERTZ...), sinon le signe que la touche a donné quand on l'a
+   pressée (keyLearn), sinon d'après le code : les signes d'un clavier américain, « BracketLeft » ne disant rien à personne (en français, « ² » et « < ») */
+const KEY_US = { Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: '\'', Comma: ',', Period: '.', Slash: '/', IntlBackslash: '\\' }, KEY_FR = { Backquote: '²', IntlBackslash: '<' };
+const keyCap = (s) => { const u = s.toUpperCase(); return u.length === 1 ? u : s; }; // (« ß » n'a pas de majuscule d'une lettre)
+/* Firefox et Safari ne donnent pas la disposition du clavier : chaque touche dit son signe quand on la presse, retenu avec les réglages. Sous un autre alphabet
+   (hébreu, russe, grec...), rien n'est retenu : les touches gardent le nom de leur place, écrit lui aussi sur ces claviers */
+function keyLearn(e) {
+  const k = e.key, V = Settings.keyVu; if (BIND.layout || !V || !k || k.length !== 1 || e.ctrlKey || e.altKey || e.metaKey) return;
+  const letter = /\p{L}/u.test(k); if (letter && !/\p{Script=Latin}/u.test(k)) BIND.alt = true;
+  if (BIND.alt || (e.shiftKey && !letter) || !(hasKey(KEY_US, e.code) || (/^Key[A-Z]$/.test(e.code) && (letter || e.code === 'KeyM')))) return; // (AZERTY : la touche M d'un clavier américain donne une virgule)
+  const c = keyCap(k); if (V[e.code] !== c) { V[e.code] = c; saveSettings(); }
+}
+addEventListener('keydown', keyLearn, true);
 function keyLabel(code) {
-  const L = BIND.layout && BIND.layout.get(code);
-  if (L && L.length === 1) return L.toUpperCase();
-  const m = /^(Key|Digit)(.)$/.exec(code); if (m) return m[2];
-  const names = { Space: _t('Espace'), ShiftLeft: _t('Maj gauche'), ShiftRight: _t('Maj droite'), ControlLeft: _t('Ctrl gauche'), ControlRight: _t('Ctrl droite'), AltLeft: _t('Alt gauche'), AltRight: _t('Alt droite'), Tab: _t('Tab'), CapsLock: _t('Verr. maj'), Backquote: '²', Backspace: _t('Retour arrière') };
+  const d = /^Digit(\d)$/.exec(code); if (d) return d[1]; // le chiffre, écrit sur la touche partout (en AZERTY son signe sans Maj, « ' » pour le 4, ne se lisait pas)
+  const L = BIND.layout ? BIND.layout.get(code) : Settings.keyVu && Settings.keyVu[code];
+  if (L && L.length === 1) return keyCap(L);
+  const m = /^Key(.)$/.exec(code); if (m) return m[1];
+  if (hasKey(KEY_US, code)) return LANG === 'fr' && KEY_FR[code] || KEY_US[code];
+  const names = { Space: _t('Espace'), ShiftLeft: _t('Maj gauche'), ShiftRight: _t('Maj droite'), ControlLeft: _t('Ctrl gauche'), ControlRight: _t('Ctrl droite'), AltLeft: _t('Alt gauche'), AltRight: _t('Alt droite'), Tab: _t('Tab'), CapsLock: _t('Verr. maj'), Backspace: _t('Retour arrière') };
   return names[code] || (/^Numpad/.test(code) ? _t('Pavé {0}', code.slice(6)) : code);
 }
 /* Lie une action à une touche : si une autre action l'avait, elle prend l'ancienne touche de celle-ci (échange) */

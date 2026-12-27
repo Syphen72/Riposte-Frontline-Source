@@ -24,7 +24,9 @@ const NET = {
   startT: 0, ldKey: '', ldT: 0, lobbyTimer: 0, // lancement : début de l'attente (hôte), dernière progression envoyée
   key: '', // clé de cette page, envoyée avec la présentation (voir netKey)
   muted: new Set(), // joueurs masqués par ce joueur (leurs messages ne s'affichent plus chez lui), le temps du salon
-  goneK: [0, 0], hostId: '', // éliminations de ceux qui ont quitté la partie, par équipe ; joueur hôte du salon (un autre : la partie a été reprise)
+  goneK: [0, 0], hostId: '', // éliminations de ceux qui ont quitté la partie, par équipe (chez un invité, celles que l'hôte envoie) ; joueur hôte du salon (un autre : la partie a été reprise)
+  tape: false, // code tapé à la page Rejoindre : s'il n'aboutit pas, elle revient (netJoinBack)
+  fini: false, // chez un invité : l'hôte a annoncé la fin de sa partie, qu'il n'a pas encore fermée (netPhaseIn)
   banned: new Set(), kickAsk: '', // hôte : clés des joueurs exclus (refusés s'ils reviennent), exclusion en attente de confirmation
 };
 
@@ -114,7 +116,14 @@ function netdCopy() {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => { btn.textContent = _t('Rapport copié'); }, fallback); else fallback();
 }
 /* Échec de connexion : retour au menu avec l'explication et le rapport */
-function netFail(msg) { netdLog('échec : ' + msg); netReset(msg); netdShow(true); }
+function netFail(msg) { netdLog('échec : ' + msg); const tape = NET.tape; netReset(msg); netdShow(true); if (tape) netJoinBack(); }
+/* Un code tapé n'a pas abouti : la page Rejoindre revient, avec l'explication et le code sélectionné, prêt à retaper. Jusqu'à la 6.5.1 elle se fermait, et
+   le code retapé suivi d'Entrée ouvrait un salon à soi, où l'on attendait seul */
+function netJoinBack() {
+  if (UI.screen !== 'multi' || netInLobby()) return;
+  lmOpen(LM.scr.multi, 'join');
+  if (lmWantFocus()) { const el = $('netCodeIn'); el.focus({ preventScroll: true }); el.select(); }
+}
 
 function netLib() { return typeof window.Peer === 'function'; }
 function netCan() { return netLib() || !!netrUrl(); } // au moins une voie de connexion : pair à pair (PeerJS) ou relais
@@ -153,7 +162,7 @@ function netLevelSync() {
 function netNick() {
   const el = $('netName');
   let n = ACCT.user ? ACCT.user.displayName : ((el && el.value) || '').trim(); // connecté : le nom d'affichage du compte
-  n = n ? netClean(n) : _t('Soldat') + '-' + (100 + Math.floor(Math.random() * 900));
+  n = n ? netClean(n) : ''; if (!n || (!ACCT.user && NICK_NU.test(n))) n = _t('Soldat') + '-' + (100 + Math.floor(Math.random() * 900)); // (vide, ou refusé par le filtre : un numéro, sinon deux joueurs portent le même nom)
   NET.nick = n; if (el) el.value = n;
   try { localStorage.setItem('cod_nick', n); } catch (e) { /* stockage indisponible */ }
   return n;
@@ -255,7 +264,7 @@ function netJoinLobby(raw) {
   if (code.length !== 5) { netStatus(_t('Le code d\u0027un salon compte 5 caractères.')); netJoinSay(true); return; }
   if (NET.role !== 'off' || !netCan() || !acctGate(code)) return;
   netNick();
-  const direct = netLib() && !netRelayOnly();
+  const direct = netLib() && !netRelayOnly(), L = LM.scr.multi, top = L && L.stack[L.stack.length - 1]; NET.tape = UI.screen === 'multi' && !!top && top.id === 'join';
   Object.assign(NET, { role: 'client', peer: null, hostConn: null, relay: null, relayConn: null, code, me: '', phase: 'lobby', joined: false, t0: performance.now(), tx: { p2p: direct ? 'wait' : 'off', relay: netrUrl() ? 'idle' : 'off' } });
   NET.players.clear();
   netdReset('client', code); netdLog('recherche du salon ' + code);
@@ -396,8 +405,8 @@ function netReset(msg) {
   if (NET.srv && NET.role === 'host' && SRV.hostCode && SRV.hostCode === NET.code) srvRoomFailed(); // la partie que j'héberge se ferme avant sa fin
   const peer = NET.peer, relay = NET.relay, rc = NET.relayConn;
   clearTimeout(NET.relayTimer); clearTimeout(NET.lobbyTimer); netOldConnClose(); netResumeEnd(); netMigDone(true);
-  Object.assign(NET, { role: 'off', peer: null, hostConn: null, relay: null, relayConn: null, relayTimer: 0, tx: { p2p: 'off', relay: 'off' }, me: '', code: '', joined: false, phase: 'lobby', ldKey: '', lobbyTimer: 0, quick: false, quickJoin: false, kickAsk: '', srv: false, hostId: '' });
-  NET.players.clear(); NET.banned.clear();
+  Object.assign(NET, { role: 'off', peer: null, hostConn: null, relay: null, relayConn: null, relayTimer: 0, tx: { p2p: 'off', relay: 'off' }, me: '', code: '', joined: false, phase: 'lobby', ldKey: '', lobbyTimer: 0, quick: false, quickJoin: false, kickAsk: '', srv: false, hostId: '', tape: false, fini: false });
+  NET.players.clear(); NET.banned.clear(); netNickSync();
   if (!SRV.on) { NET.muted.clear(); chatClear(); $('netLeave').classList.add('hidden'); } // (salon fermé par l'hôte pendant la question)
   if (peer) { try { peer.destroy(); } catch (e) { /* déjà détruit */ } }
   if (relay) relay.close();
@@ -419,14 +428,20 @@ function netLeaveClose(quit) {
   if (quit) { netQuit(); if (UI.lobbyBack && UI.screen === 'multi') { UI.lobbyBack = false; const prev = UI.stack.pop(); if (prev) uiGo(prev, false); } return; } // salon ouvert depuis Jouer ou le menu : on y revient
   sfxUi('back'); const f = el._from; el._from = null; if (f && f.isConnected && f.focus && lmWantFocus()) f.focus({ preventScroll: true });
 }
-/* Perte de l'hôte côté client : retour au menu si une partie était en cours */
+/* L'invité n'a plus d'hôte (salon fermé, liaison perdue, exclu). En pleine partie : retour au menu Multijoueur, où la raison se lit (jusqu'à la 6.5.1, au
+   menu principal, sans un mot). Partie déjà décidée : ses résultats restent ouverts, la raison à la place du minuteur (endButtons, 09la-parcours.js) ;
+   encore à l'annonce, ils s'ouvrent tout de suite, tant que les autres joueurs sont là pour remplir le tableau */
 function netLost(msg) {
   if (NET.role !== 'client') return;
-  const wasPlaying = NET.on, launching = !!(UI.flow && UI.flow.online);
+  const tape = NET.tape && !NET.joined, was = NET.on && MATCH.state !== 'menu', fini = was && (!!MATCH.fin || MATCH.state === 'ended'), launching = !!(UI.flow && UI.flow.online);
+  if (fini && !SRV.on && MATCH.state !== 'ended') { finClear(); endMatch(); }
+  if (was ? !fini : launching) LM.hold = performance.now() + 1500; // surpris en plein combat : le saut (Espace, A), Entrée ou un tir ouvriraient un salon à lui, B ou Échap quitteraient l'écran, et la raison disparaîtrait (lmClick, uiBack)
   netReset(msg);
-  if (wasPlaying && MATCH.state !== 'menu' && !(SRV.on && MATCH.fin)) toMenu(); // salon public : une partie qui finit va à son terme (annonce, killcam finale, résultats)
+  if (fini) { if (!SRV.on) endButtons(); } // salon public : une partie qui finit va à son terme (annonce, killcam finale, résultats)
+  else if (was) { PARC.cut = true; toMenu('multi'); PARC.cut = false; } // (le Profil dira « Interrompue », pas « Abandon » : matchPay)
   else if (launching) uiOpen('multi', ['main']); // chargement ou choix de la classe en cours
   netStatus(msg);
+  if (tape) netJoinBack(); // salon complet, autre version : l'hôte a répondu non à un code tapé
 }
 
 /* ---------- Salons publics et « Jouer maintenant » (serveur de jeu) ----------
@@ -508,6 +523,7 @@ function netHostMsg(c, m) {
     NET.players.set(id, pl);
     netStatus(prev ? `${_t('{0} a changé de connexion{1}.', pl.n, pl.r ? ' ' + _t('(relais)') : '')}` : `${_t('{0} a rejoint le salon.', pl.n)}`);
     netLobbyChanged();
+    if (NET.phase === 'playing' && MATCH.fin) netSendTo(pl, netEndMsg()); // (partie déjà décidée : sans l'annonce, on la lui proposait jusqu'à ce que l'hôte la ferme)
     return;
   }
   if (!pl) return;
@@ -637,19 +653,23 @@ function netLoadFailed() {
   if (NET.role === 'client') netSend({ t: 'leave' });
   else if (NET.role === 'host') { netMatchEnded(); netStatus(_t('Partie annulée : la carte n\u0027a pas pu être chargée.')); }
 }
+/* L'annonce de la fin ; fs : le score de l'hôte, qui décide du vainqueur chez tout le monde (une élimination encore en route ne le change plus, et le point qui
+   finit une domination part avec elle : jusqu'à la 6.5.1, il manquait chez les invités, qui pouvaient lire Égalité). L'hôte dont la carte n'a pas pu être
+   chargée n'a rien joué : ni score ni résultat, ceux de sa partie d'avant. st : il arrête une partie qui n'était pas décidée (MATCH.halt chez ses invités) */
+function netEndMsg() { const la = MATCH.state !== 'menu'; return { t: 'end', sr: la ? survEndOut() : ['', 0, 0], fs: la && (MATCH.mode === 'tdm' || MATCH.mode === 'dom') ? MATCH.score : undefined, st: la && !MATCH.fin ? 1 : undefined }; }
 /* Fin de partie décidée par l'hôte (limite atteinte, temps écoulé, ou l'hôte quitte) */
 function netMatchEnded() {
   if (NET.role !== 'host' || NET.phase === 'lobby') return;
   if (NET.srv) srvRoomEnded(); // salon public : décompte de la partie suivante
   NET.phase = 'lobby';
-  netBroadcast({ t: 'end', sr: survEndOut() }); // (survie : son résultat, vide quand l'hôte arrête la partie ; 09ia-survie.js)
+  netBroadcast(netEndMsg()); // (survie : son résultat, vide quand l'hôte arrête la partie ; 09ia-survie.js)
   for (const pl of NET.players.values()) { pl.ig = false; pl.late = false; }
   netLobbyChanged();
 }
 
 /* ---------- Bots simulés par l'hôte ---------- */
 function netRebalanceBots() {
-  if (NET.role !== 'host' || !NET.on || MATCH.mode === 'zombie') return; // (survie en ligne : pas de bots)
+  if (NET.role !== 'host' || !NET.on || MATCH.fin || MATCH.mode === 'zombie') return; // (partie décidée : les bots restent ceux qui l'ont jouée ; survie en ligne : pas de bots)
   const hum = [0, 0];
   for (const pl of NET.players.values()) if (pl.ig) hum[pl.t]++;
   const ffa = NET.cfg.mode === 'ffa'; // chacun pour soi : un seul groupe, complété jusqu'à NET_MAX joueurs
@@ -750,14 +770,20 @@ function netHeliDrop(e) { for (const h of KS.helis) if (h.owner === e && h.state
 function netDisableBots() { for (const e of entities) if (e.netBot) { e.netBot = false; e.alive = false; e.respawnT = Infinity; e.model.rag = null; e.model.root.visible = false; } }
 
 /* ---------- Côté client ---------- */
+/* Ce que lit l'invité au salon : en attente du lancement, ou une partie est en cours et il peut la rejoindre (jusqu'à la 6.5.1, on lui disait d'attendre, juste
+   au-dessus du bouton pour la rejoindre). neuf : il vient d'entrer ; ensuite seule cette phrase change, pas un autre message */
+const netRate = () => [_t('L\u0027hôte a annulé la partie.'), _t('La partie s\u0027est terminée avant votre arrivée.')]; // (pourquoi l'invité est revenu au salon sans jouer ; effacé au lancement suivant)
+function netWait(neuf) {
+  const on = NET.phase !== 'lobby', W = [_t('Vous êtes dans le salon. En attente du lancement par l\u0027hôte.'), _t('Une partie est en cours dans ce salon. Vous pouvez la rejoindre.')];
+  if (neuf || W.includes(NET.status) || (on && netRate().includes(NET.status))) netStatus(W[on ? 1 : 0]);
+}
 function netClientMsg(m) {
   if (NET.role !== 'client' || !m || typeof m !== 'object') return;
   NET.hostSeen = performance.now();
   switch (m.t) {
     case 'lobby': {
       if (!Array.isArray(m.players)) return;
-      if (!NET.joined) { NET.joined = true; if (!NET.srv) netStatus(_t('Vous êtes dans le salon. En attente du lancement par l\u0027hôte.')); }
-      NET.phase = netPhase(m.phase);
+      const neuf = !NET.joined; NET.joined = true; netPhaseIn(m.phase); if (!NET.srv) netWait(neuf);
       NET.cfg = netCfg(m.cfg);
       const hp = m.players.find((p) => p && p.h), hid = hp && typeof hp.id === 'string' ? hp.id : '';
       if (hid && NET.hostId && hid !== NET.hostId && NET.on) { netRemoveById(NET.hostId); hudMsg(_t('La partie continue avec un nouvel hôte.'), 'neutral', 2.5); } // partie reprise par un autre joueur
@@ -769,13 +795,18 @@ function netClientMsg(m) {
       else if (NET.quickJoin && NET.phase === 'lobby' && !NET.srv) NET.quickJoin = false; // salon en attente : l'hôte lance quand il veut (celui d'un salon public, dès que tous sont là)
       break;
     }
-    case 'ping': if (m.ph) NET.phase = netPhase(m.ph); break;
+    case 'ping': if (m.ph) netPhaseIn(m.ph); break;
     case 'chat': chatIn(m); break;
-    case 'start': netStartOnline(m); break;
+    case 'start':
+      // (sa demande d'entrer a croisé l'annonce de la fin. Un vrai lancement dit d'abord « chargement », qui efface NET.fini ; ici il aurait attendu, sur l'écran de chargement, une partie déjà jouée)
+      if (NET.fini) { netSend({ t: 'leave' }); netStatus(netRate()[1]); break; }
+      netStartOnline(m); break;
     case 'ps':
       if (!NET.on || !Array.isArray(m.l)) return;
       for (const it of m.l) if (Array.isArray(it) && typeof it[0] === 'string') netApply(it[0], it[1]);
       if (typeof m.tl === 'number' && isFinite(m.tl)) { MATCH.timeLeft = m.tl; cdNetIn(m.cd); } // (tl : l'envoi de l'hôte lui-même, pas un état relayé)
+      // (un joueur arrivé en cours de partie n'a pas connu ceux qui l'ont quittée, à commencer par le bot dont il prend la place : jusqu'à la 6.5.1, son équipe avait moins de points chez lui)
+      if (Array.isArray(m.gk)) NET.goneK = [m.gk[0] | 0, m.gk[1] | 0];
       if (m.dm && MATCH.mode === 'dom') domNetApply(m.dm);
       // (survie : l'arme de chacun de mes morts que l'hôte va me créditer, 09ib-survie-score.js)
       if (m.sv && MATCH.mode === 'zombie') survNetKillsPre(m.sv);
@@ -786,13 +817,21 @@ function netClientMsg(m) {
     case 'away': if (typeof m.id === 'string') netRemoteAway(m.id); break;
     case 'end':
       survEndIn(m.sr); // (survie : le résultat voyage avec l'annonce, 09ia-survie.js)
+      if (NET.on && !MATCH.fin && Array.isArray(m.fs)) MATCH.score = [m.fs[0] | 0, m.fs[1] | 0];
+      if (NET.on && !MATCH.fin) MATCH.halt = !!m.st;
+      NET.fini = true;
       if (NET.on && (MATCH.state === 'playing' || MATCH.state === 'paused')) matchFinish();
-      else if (UI.flow && UI.flow.online && !NET.on) { NET.phase = 'lobby'; uiOpen('multi', ['main']); netStatus(_t('L\u0027hôte a annulé la partie.')); }
+      else if (UI.flow && UI.flow.online && !NET.on) { const w = netRate()[NET.phase === 'loading' ? 0 : 1]; NET.phase = 'lobby'; uiOpen('multi', ['main']); netStatus(w); } // (encore au chargement : personne n'a joué)
+      else if (!NET.on && NET.phase === 'playing') { NET.phase = 'lobby'; if (!NET.srv) netWait(false); netRender(); } // (il attendait au salon : cette partie est jouée, on n'y entre plus)
       break;
-    case 'deny': netReset(m.why === 'full' ? _t('Ce salon est complet (8 joueurs).') : m.why === 'kick' ? _t('L\u0027hôte vous a exclu du salon.') : _t('Votre version du jeu diffère de celle de l\u0027hôte. Rechargez la page.')); break;
+    case 'deny': netLost(m.why === 'full' ? _t('Ce salon est complet (8 joueurs).') : m.why === 'kick' ? _t('L\u0027hôte vous a exclu du salon.') : _t('Votre version du jeu diffère de celle de l\u0027hôte. Rechargez la page.')); break;
   }
 }
 function netPhase(ph) { return ph === 'playing' || ph === 'loading' ? ph : 'lobby'; }
+/* La phase que dit l'hôte. Sa partie décidée ('end'), il la dit encore en cours le temps de son annonce et de la dernière relecture : pour ses invités elle est
+   finie, jusqu'à ce qu'il la ferme ou en lance une autre. Sans cela, qui y entrait lisait « terminée avant votre arrivée » une fraction de seconde, puis
+   qu'une partie était en cours et qu'il pouvait la rejoindre */
+function netPhaseIn(ph) { const p = netPhase(ph); if (p !== 'playing') NET.fini = false; NET.phase = NET.fini ? 'lobby' : p; }
 function netCfg(c) {
   c = c || {};
   const map = mapById(c.map).id, mode = MODE_IDS.includes(c.mode) && modeMapOk(c.mode, map) ? c.mode : MAP_DEFS[map] && MAP_DEFS[map].zombie ? 'zombie' : 'tdm'; // la domination demande une carte à points, la survie une carte de survie
@@ -830,7 +869,8 @@ function netLeaveMatch(silent) {
   for (const e of NET.remotes.values()) netRemoveRemote(e);
   NET.remotes.clear(); NET.seen.clear(); NET.seenT.clear(); NET.ak.clear(); NET.sent.length = 0; NET.held.length = 0;
   netDisableBots();
-  if (!silent) { if (NET.role === 'client') netSend({ t: 'leave' }); else if (NET.role === 'host') netMatchEnded(); }
+  // (une partie que l'hôte a déjà fermée ne se quitte plus : jusqu'à la 6.5.1, ce départ, s'il croisait le lancement de la suivante, nous en retirait, et l'on y restait figé tout du long)
+  if (!silent) { if (NET.role === 'client') { if (NET.phase === 'playing' || NET.fini) netSend({ t: 'leave' }); } else if (NET.role === 'host') netMatchEnded(); }
   netRender();
 }
 function netOnline() { return NET.on; }
@@ -901,7 +941,9 @@ function netWeaponDef(P) {
 }
 /* Un joueur ou un bot distant quitte la partie ; ses éliminations restent au score de son équipe (NET.goneK), sauf keep (un bot que je reprends) */
 function netRemoveById(id, keep) {
-  const e = NET.remotes.get(id); if (!e) return;
+  // (partie décidée : qui retourne au salon pendant l'annonce ou la dernière relecture garde sa place dans les résultats des autres. Jusqu'à la 6.5.1, il en disparaissait, vainqueur compris,
+  // et un bot à zéro le remplaçait ; son soldat s'en va avec la partie, netLeaveMatch)
+  const e = NET.remotes.get(id); if (!e || (MATCH.fin && !keep)) return;
   if (!keep && NET.on) NET.goneK[e.team] += e.kills | 0;
   if (!e.remoteBot && !keep && MATCH.state !== 'menu') { hudMsg(`${_t('{0} a quitté la partie', e.name)}`, 'neutral', 2); sfxUi('notify'); }
   netRemoveRemote(e); NET.remotes.delete(id); NET.seen.delete(id); NET.seenT.delete(id); NET.ak.delete(id); netSentDrop(e); NET.held = NET.held.filter((h) => h.x !== e);
@@ -917,7 +959,8 @@ function netApply(id, P) {
   if (!NET.on || id === NET.me || !P || typeof P !== 'object' || netLocal(id)) return;
   const s = P.s;
   if (!Array.isArray(s) || s.length < 12) { netRemoveById(id); return; }
-  let e = NET.remotes.get(id); if (!e) e = netMakeRemote(id, P);
+  let e = NET.remotes.get(id);
+  if (!e) { if (MATCH.fin && P.b) return; e = netMakeRemote(id, P); } // (partie décidée : le bot qu'un hôte resté en 6.5.1 met à la place d'un partant n'a rien joué)
   const team = P.t === 1 ? 1 : 0;
   const sk = netSkin(P);
   if (team !== e.team || sk !== e.skin) { e.team = team; e.skin = sk; soldierLook(e.model, sk, skinRel(e)); } // changement d'équipe ou de tenue : rien n'est reconstruit
@@ -1228,7 +1271,7 @@ function netUpdate(dt) {
     if (NET.role === 'host') {
       const l = [[NET.me, netPresence(PL.ent, now)]];
       for (const b of entities) if (b.netBot) l.push([b.netId, netPresence(b, now)]);
-      netBroadcast({ t: 'ps', l, tl: Math.round(MATCH.timeLeft * 100) / 100, cd: cdNetOut(), dm: MATCH.mode === 'dom' ? domNetState() : undefined, sv: MATCH.mode === 'zombie' ? survNetSnap(now) : undefined, ws: MATCH.state === 'playing' ? dmgNetSnap((now - (NET.lastWs || now)) / 1000) : undefined }, true); NET.lastWs = now; // cd : décompte du départ (09y-decompte.js)
+      netBroadcast({ t: 'ps', l, tl: Math.round(MATCH.timeLeft * 100) / 100, cd: cdNetOut(), gk: MATCH.mode === 'tdm' ? NET.goneK : undefined, dm: MATCH.mode === 'dom' ? domNetState() : undefined, sv: MATCH.mode === 'zombie' ? survNetSnap(now) : undefined, ws: MATCH.state === 'playing' ? dmgNetSnap((now - (NET.lastWs || now)) / 1000) : undefined }, true); NET.lastWs = now; // cd : décompte du départ (09y-decompte.js) ; gk : éliminations de ceux qui sont partis
     } else netSend({ t: 'p', p: netPresence(PL.ent, now) });
   }
   const live = MATCH.state === 'playing' || MATCH.state === 'paused';
@@ -1246,6 +1289,9 @@ function netUpdate(dt) {
   if (!MATCH.fin) MATCH.score = sc; // le score annoncé ne bouge plus pendant l'annonce du résultat
   if (NET.role === 'host' && live && (sc[0] >= MATCH.limit || sc[1] >= MATCH.limit)) matchFinishSoon();
 }
+/* Combien de temps un joueur peut se taire avant d'être cru parti (ms). Sans carte graphique, une seule étape de la carte bloque l'onglet plus de trente secondes, et l'hôte retirait
+   du salon un joueur qui chargeait encore (jusqu'à la 6.5.1) ; un onglet fermé, lui, ferme sa connexion sans attendre ce délai */
+function netMuteMax(p) { return p && p.ig && (p.ld | 0) < 100 ? 120000 : 30000; }
 /* Battement : maintient les canaux ouverts et détecte les participants disparus */
 function netHeartbeat() {
   if (NET.role === 'off') { NET.hbT = 0; return; }
@@ -1264,12 +1310,12 @@ function netHeartbeat() {
   if (NET.role === 'client') {
     if (!NET.joined) return;
     if (NET.resume) return; // reconnexion en cours (netResume) : elle a son propre délai
-    if (now - NET.hostSeen > 30000) { netLost(_t('L\u0027hôte ne répond plus.')); return; }
+    if (now - NET.hostSeen > netMuteMax([...NET.players.values()].find((p) => p.h))) { netLost(_t('L\u0027hôte ne répond plus.')); return; }
     if (now - NET.lastSend > 2000) netSend({ t: 'ping' });
     netLoadReport();
   } else if (NET.joined) {
     for (const pl of [...NET.players.values()]) {
-      if (pl.conn && now - pl.seen > 30000) { const c = pl.conn; try { c.close(); } catch (e) { /* déjà fermé */ } netHostDrop(pl.id, c, true); }
+      if (pl.conn && now - pl.seen > netMuteMax(pl)) { const c = pl.conn; try { c.close(); } catch (e) { /* déjà fermé */ } netHostDrop(pl.id, c, true); }
       else if (pl.away && (now - pl.away > NET_AWAY || !NET.on)) netHostDrop(pl.id, null, true); // pas revenu à temps, ou partie finie
     }
     // tout le monde, y compris ceux restés au menu pendant une partie ; la phase rattrape un état du salon perdu
@@ -1299,29 +1345,31 @@ function netChatOpen() { const L = LM.scr.multi, f = L && L.stack[L.stack.length
 /* Les réglages du salon, pour les rangées des paramètres de la partie (matchRows) */
 function netMatchCfg() { return { map: NET.cfg.map, mode: NET.cfg.mode, diff: NET.cfg.diff, bots: NET.cfg.bots, limit: NET.cfg.limit, time: NET.cfg.time, pub: NET.cfg.pub, pubOk: netViaServer() && !SRV.list, online: true, edit: NET.role === 'host' && NET.phase === 'lobby', set: netSetupSet }; }
 /* Les joueurs d'une équipe (ou tous, chacun pour soi) : niveau, nom, étiquettes ; un joueur sur lequel on peut agir ouvre ses actions.
-   Puis les places libres que les bots prendront (6 par équipe, 8 en tout chacun pour soi). */
+   Puis les places libres que les bots prendront (6 par équipe, 8 en tout chacun pour soi, aucun en survie). */
 function netPlayerRows(t, ffa) {
   const host = NET.role === 'host', lobby = NET.phase === 'lobby', rows = [];
   for (const p of NET.players.values()) {
     if (!ffa && p.t !== t) continue;
     const other = p.id !== NET.me, tags = []; // le joueur lui-même : son niveau en jaune et le trait jaune suffisent
     if (p.h || (host && !other)) tags.push(_t('hôte')); if (NET.muted.has(p.id)) tags.push(_t('masqué'));
-    if (NET.phase === 'playing' && p.ig) tags.push(_t('en partie'));
+    // (NET.fini : l'hôte et les autres en sont encore à l'annonce ou à la dernière relecture ; celui qu'elle a ramené au salon, non, même si l'hôte le compte encore)
+    if (p.ig && (NET.phase === 'playing' || NET.fini)) { if (other || NET.on) tags.push(_t('en partie')); }
     else if (p.ig) tags.push((p.ld | 0) >= 100 ? _t('carte prête') : (p.ld | 0) > 0 ? (p.ld | 0) + PCT : _t('chargement'));
     if (p.r && !netViaServer()) tags.push(_t('via le relais'));
     const acts = other || (!ffa && lobby); // masquer, exclure ; soi-même : changer d'équipe
     rows.push({ k: 'player', key: p.id, label: p.n, lv: p.lv | 0, tags, me: !other, page: acts ? 'player' : null, params: p.id });
   }
   const free = (ffa ? NET_MAX : NET_TEAM) - rows.length, diff = (DIFF[NET.cfg.diff] || DIFF[1]).name;
-  if (NET.cfg.bots) for (let i = 0; i < free; i++) rows.push({ k: 'player', key: 'bot' + t + '-' + i, label: diff, bot: true });
+  if (NET.cfg.bots && NET.cfg.mode !== 'zombie') for (let i = 0; i < free; i++) rows.push({ k: 'player', key: 'bot' + t + '-' + i, label: diff, bot: true });
   if (!rows.length) rows.push({ k: 'note', text: _t('Personne') });
   return rows;
 }
-/* Scène du salon : les joueurs par équipe, la sienne d'abord */
+/* Scène du salon : les joueurs par équipe, la sienne d'abord ; en survie, un seul camp (jusqu'à la 6.5.1, deux équipes et dix bots qui ne jouaient pas) */
 function netStage() {
-  const ffa = NET.cfg.mode === 'ffa', me = NET.players.get(NET.me), mine = me ? me.t : 0;
+  const surv = NET.cfg.mode === 'zombie', ffa = NET.cfg.mode === 'ffa', me = NET.players.get(NET.me), mine = me ? me.t : 0;
   const head = `<b>${esc(_t('Joueurs'))}</b><span>${NET.players.size}/${NET_MAX}</span>`;
   const foot = $('netDiagBtn'), note = NET.status && NET.status !== netHello() ? $('netStatus') : null; // l'état du salon (lien copié, connexion...) au-dessus des joueurs ; le rapport de connexion dessous
+  if (surv) return { head, note, foot, cols: [{ cls: 'ally', head: esc(_t('Survivants')), rows: netPlayerRows(0, true) }] };
   if (ffa) return { head, note, foot, cols: [{ head: esc(_t('Chacun pour soi')), rows: netPlayerRows(0, true) }] };
   return { head, note, foot, cols: [mine, 1 - mine].map((t) => ({ cls: t === mine ? 'ally' : 'enemy', head: esc(TEAM_NAMES[t]), rows: netPlayerRows(t, false) })) };
 }
@@ -1361,7 +1409,7 @@ const NET_PAGES = {
     }
     rows.push({ k: 'link', key: 'join', label: _t('Rejoindre un salon'), sub: SRV.list ? _t('Avec son code ou son lien d\u0027invitation') : _t('Avec le code ou le lien de l\u0027hôte'), page: 'join' });
     if (!ACCT.user) rows.push({ k: 'text', key: 'name', label: _t('Votre pseudo'), input: $('netName') }); // connecté : le nom d'affichage du compte sert de pseudo
-    rows.push({ k: 'node', node: $('netDiag') });
+    if (!join) rows.push({ k: 'node', node: $('netDiag') });
     return { title, sub, rows, stage: SRV.list ? srvListStage : netPubStage };
   },
   join: (o) => {
@@ -1373,6 +1421,7 @@ const NET_PAGES = {
       { k: 'btn', key: 'go', label: _t('Rejoindre'), primary: true, run: () => netJoinCode($('netCodeIn').value), disabled: !netCan() },
     ];
     if (netrUrl() && !netViaServer()) rows.push({ k: 'check', key: 'relay', label: _t('Passer directement par le relais'), sub: _t('(réseau d\u0027entreprise : aucune connexion directe entre postes, aucun trafic UDP)'), get: () => netRelayOnly(), set: (v) => { try { if (v) localStorage.setItem('cod_relay_only', '1'); else localStorage.removeItem('cod_relay_only'); } catch (e) { /* stockage indisponible */ } } });
+    rows.push({ k: 'node', node: $('netDiag') }); // (caché tant qu'aucune connexion n'a échoué)
     return { head: _t('Rejoindre un salon'), rows };
   },
   lobby: () => {
@@ -1395,7 +1444,7 @@ const NET_PAGES = {
   }),
   setup: () => ({ head: _t('Paramètres de partie'), rows: matchRows(netMatchCfg()) }),
   player: (id) => {
-    const p = NET.players.get(id), host = NET.role === 'host', ffa = NET.cfg.mode === 'ffa', rows = [];
+    const p = NET.players.get(id), host = NET.role === 'host', ffa = NET.cfg.mode === 'ffa' || NET.cfg.mode === 'zombie', rows = []; // (sans équipes)
     if (!p) return { head: '', rows };
     const other = id !== NET.me, lobbyOk = NET.phase === 'lobby';
     if (!ffa && lobbyOk && (!other || host)) rows.push({ k: 'btn', key: 'swap', label: _t('Changer d\u0027équipe'), sub: _t('Déplacer ce joueur dans l\u0027autre équipe'), run: () => { netTeamSwap(id); lmPop(LM.scr.multi); }, disabled: !NET.joined || !!p.ig || NET.on });
@@ -1452,12 +1501,21 @@ function netRender(o = {}) {
   if (host) { start.textContent = NET.phase === 'loading' ? _t('Chargement de la partie...') : _t('Lancer la partie'); start.disabled = !NET.joined || NET.phase !== 'lobby'; }
   else { start.textContent = NET.phase !== 'lobby' ? _t('Rejoindre la partie') : _t('En attente de l\u0027hôte'); start.disabled = NET.phase === 'lobby' || NET.on || !NET.joined || !!UI.flow; }
 }
+const NICK_NU = /^(Soldat|Soldier)$/; // le mot de secours, seul
 /* Le nom enregistré, sinon ''. Le mot de secours seul n'en est pas un, dans aucune langue : netNick en tire alors un vrai, « Soldier-123 »
    (jusqu'à la 6.5.0, un nouveau joueur en anglais restait « Soldier », comme tous les autres) */
-function netNickSaved() { try { const n = netClean(localStorage.getItem('cod_nick') || ''); return /^(Soldat|Soldier)$/.test(n) ? '' : n; } catch (e) { return ''; } }
+function netNickSaved() { try { const n = netClean(localStorage.getItem('cod_nick') || ''); return NICK_NU.test(n) ? '' : n; } catch (e) { return ''; } }
+/* Le nom enregistré a pu changer dans un autre onglet : le champ, la pastille et le Profil ouvert le reprennent (jamais un champ où l'on écrit) */
+function netNickSync() {
+  const n = ACCT.user ? '' : netNickSaved(), el = $('netName'), c = $('crName'), a = document.activeElement; if (!n || n === NET.nick) return;
+  NET.nick = n; if (el !== a) el.value = n; acctChip();
+  if (c && c !== a) { c.value = carrName(); c.placeholder = n; }
+}
 function netInit() {
   NET.nick = netNickSaved();
   $('netName').value = NET.nick;
+  // nom changé dans un autre onglet : repris ici (sinon cet onglet le remplaçait par le sien en ouvrant un salon) ; dans un salon, en le quittant (netReset)
+  addEventListener('storage', (e) => { if (e.key === 'cod_nick' && !netInLobby()) netNickSync(); });
   try { NETP.vis = localStorage.getItem('cod_salon_pub') === '1' ? 1 : 0; } catch (e) { NETP.vis = 0; }
   lmMount($('scr-multi'), { pages: NET_PAGES, home: 'home', col: $('netList'), stage: $('netStage'), panel: $('netPanel'), preview: $('netPrev'), preview2: $('netPrev2'), title: $('scr-multi').querySelector('h2'), sub: $('scr-multi').querySelector('.shead p'), screen: 'multi', bin: $('netBin') });
   setInterval(netPubTick, 1000); srvInit();

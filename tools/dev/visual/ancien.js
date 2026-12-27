@@ -17,6 +17,7 @@ const S640 = { sv: 9, quality: 'low', dynres: false, eco: false, sens: 1.35, fov
 const ACT640 = ['fwd', 'back', 'left', 'right', 'jump', 'sprint', 'crouch', 'crouchT', 'reload', 'w1', 'w2', 'swap', 'knife', 'nade', 'use', 'inspect', 'grapple', 'ks1', 'ks2', 'ks3', 'board'];
 (async () => {
   const t0 = Date.now(), { browser, page, logs } = await openGame({ page: process.argv[2] || process.env.PAGE, w: 1280, h: 720, settings: S640, noMap: true });
+  page.setDefaultTimeout(120000); // (la première image d'une partie prépare ses matériaux : plus de 30 s sans carte graphique, sur un PC chargé)
   const E = (f, a) => page.evaluate(f, a), prete = () => page.waitForFunction(() => typeof MATCH !== 'undefined' && MATCH.state === 'menu', null, { timeout: 600000, polling: 300 });
   try {
     // son XP, comme la 6.4.0 l'écrivait ; ni carrière ni compte de décomptes : ils n'existaient pas. Puis il revient
@@ -60,6 +61,8 @@ const ACT640 = ['fwd', 'back', 'left', 'right', 'jump', 'sprint', 'crouch', 'cro
       const out = [go(0), go(18970)]; ARS.px = 18970; CARR.d = null; return out;
     });
     say(r[0] === 'commandes commandes commandes conseil', 'un débutant lit les commandes à ses trois premiers décomptes', r[0]); say(r[1] === 'conseil conseil conseil conseil', 'un habitué lit tout de suite un conseil', r[1]);
+    // les vignettes d'armes d'abord : sans carte graphique, la première bloque la page une demi-minute, et elle se dessine aussi pendant la pause
+    await E(() => uiGo('main')); await page.waitForFunction(() => VTHUMB.ready && !VTHUMB.busy, null, { timeout: 600000, polling: 1000 }).catch(() => console.log('vignettes encore en cours'));
     // en partie, avec de vrais clics : la pause a sa propre liste
     const rang = (o, a) => E(([o, a]) => `#${o} .binds .kp:nth-child(${BIND_DEFS.findIndex((d) => d[0] === a) + 1}) .kb`, [o, a]), lu = async (o, a) => { const q = await rang(o, a); return E(([q, a]) => ({ affiche: document.querySelector(q).textContent, touche: bindOf(a), attend: BIND.capture }), [q, a]); };
     await E(async () => { LOCK.fallback = true; bindReset(); Object.assign(Settings, { map: 'sable', mode: 'tdm' }); await mapEnsure('sable'); startMatch({}); pauseGame(); });

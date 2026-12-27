@@ -409,7 +409,7 @@ async function acctMatchEnd(result, show) {
       const won = g && g.slots ? _tn(g.slots, '{0} classe personnalisée débloquée', '{0} classes personnalisées débloquées') : '';
       // (en solo, la classe gagnée se compose tout de suite : un bouton y mène ; en ligne, le salon attend)
       const slots = !won ? '' : MATCH.online ? `<b>${won}</b>` : `<button type="button" class="link" id="endCls">${won}</button>`;
-      box.innerHTML = (g ? endXpHtml({ xp: g.xp, level: g.level, into: ARS.px - a, need: b ? b - a : 0, up: g.up, notes: [slots, _t('Progression gardée sur cet appareil'), MATCH.online ? '' : _t('Partie solo : XP réduite de moitié')] }) : '')
+      box.innerHTML = (g ? endXpHtml({ xp: g.xp, level: g.level, into: ARS.px - a, need: b ? b - a : 0, up: g.up, notes: [slots, _t('Progression gardée sur cet appareil'), MATCH.online ? '' : _t('Partie hors ligne : XP réduite de moitié')] }) : '')
         + (ACCT.state === 'ready' ? `<p class="ex-note">${_t('Partie non enregistrée. <b>Connectez-vous</b> (Profil) pour gagner de l\u0027XP du compte.')}</p>` : '');
       box.classList.toggle('hidden', !box.innerHTML);
       if ($('endCls')) $('endCls').addEventListener('click', () => toMenu('classes'));
@@ -429,7 +429,7 @@ async function acctMatchEnd(result, show) {
   ACCT.level = r.data.level; ACCT.stats = r.data.stats; ACCT.recent = r.data.recent; acctChanged();
   if (show && box && MATCH.state === 'ended') {
     const L = r.data.level;
-    box.innerHTML = endXpHtml({ xp: r.data.gained, level: L.level, into: L.into, need: L.need, up: r.data.levelUp, notes: [m.online ? '' : _t('Partie solo : XP réduite de moitié')] });
+    box.innerHTML = endXpHtml({ xp: r.data.gained, level: L.level, into: L.into, need: L.need, up: r.data.levelUp, notes: [m.online ? '' : _t('Partie hors ligne : XP réduite de moitié')] });
     box.classList.remove('hidden');
   }
 }

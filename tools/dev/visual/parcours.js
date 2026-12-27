@@ -3,16 +3,19 @@
    - pause du solo : ni le chrono, ni le score, ni un seul soldat ne bouge, par la vraie boucle d'images comme par matchTick ; la reprise continue ;
      le son de la partie s'éteint et revient, les sons du menu restent audibles ;
    - pause toute seule quand la fenêtre est quittée ou l'onglet caché (son endormi, puis réveillé) ; un son coupé en jeu revient au premier geste ;
-   - quitter : un appui demande, s'efface après 4 s, deux appuis quittent ; l'XP annoncée est gardée, une seule fois ; une page fermée en
+   - quitter : un appui demande, s'efface après 4 s, deux appuis quittent ; l'XP annoncée est gardée, une seule fois, et la puce du Profil au menu la
+     montre aussitôt (jusqu'à la 6.5.1, elle gardait le niveau et l'XP d'avant la partie) ; une page fermée en
      pleine partie garde l'XP sans clore la partie ;
    - annonce du résultat : pas de rechargement automatique, page protégée ; résultats : aucun minuteur en solo, « Carte suivante » charge la suivante ;
    - une élimination avant une série : elle s'annonce ;
    - la grenade dégoupillée part quand la pause s'ouvre (elle éclatait dans la main) ; Échap, ou la fenêtre quittée, pendant la relecture d'une mort : la
-     pause s'ouvre à la fin de la relecture ; une annonce en attente se tait pendant la pause et passe après ;
+     pause s'ouvre à la fin de la relecture ; une partie coupée pendant une relecture (en ligne, l'hôte parti) laisse à la suivante tout son HUD ; une annonce
+     en attente se tait pendant la pause et passe après ;
    - à la fin, l'avion de reconnaissance s'en va, et l'image derrière les résultats du solo n'est plus dessinée au bout de 15 s.
    SURVIE (Holloway) :
    - la pause arrête les morts et montre les chiffres de la survie (plus de temps absurde ni d'Alpha contre Bravo) ;
-   - terminer la survie montre ses résultats, garde le record et l'XP ; sans fin, le titre dit les vagues tenues ; avec une limite, Défaite ;
+   - terminer la survie montre ses résultats (le nombre de morts de chaque arme est le vrai, pas la moitié), garde le record et l'XP, que la puce du
+     Profil montre au menu ; sans fin, le titre dit les vagues tenues ; avec une limite, Défaite ;
    - le record avance à chaque vague tenue, et le bandeau du nouveau record vient quand même à la fin ;
    - l'invite d'action montre sa touche ; à la manette, X bref recharge et X maintenu agit quand le chargeur est entamé.
    GARDE : une erreur répétée dans un morceau du jeu n'arrête ni l'image ni le reste, un bot en faute n'arrête pas les autres ; en mode banc
@@ -35,6 +38,8 @@ const TOOLS = () => {
     while (performance.now() - t0 < ms || c < 5) { c++; A.getFloatTimeDomainData(b); for (const v of b) s += v * v; n += b.length; await new Promise((r) => setTimeout(r, 30)); }
     AU.master.disconnect(A); return Math.sqrt(s / Math.max(1, n));
   };
+  // la puce du Profil au menu, et ce qu'elle doit dire (le niveau et l'XP du moment)
+  window.__puce = () => { const L = carrXp(); return { ecran: UI.screen, dit: $('acctSub').textContent, rond: $('acctAv').textContent.trim(), vrai: _t('Niveau {0}, {1} / {2} XP', L.level, fmtNum(L.into), fmtNum(L.need)), niveau: L.level, xp: ARS.px }; };
   window.__hidden = (h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); };
 };
 
@@ -102,8 +107,10 @@ async function equipe() {
     foc(false); out.quittee = relecture(() => window.dispatchEvent(new Event('blur'))); foc(true); out.ensuite = relecture(null);
     // une phrase radio attend son tour quand la pause s'ouvre
     const dit = [], P0 = sfxPlay; window.sfxPlay = function (k) { if (k === 'v_essai') dit.push(MATCH.state); return P0.apply(this, arguments); };
+    // (sans l'image, la voix battue ici même : une phrase en retard de quatre secondes est abandonnée, et une image peut durer plus que ça quand la machine cale)
+    const im = GPUX.halt, bat = setInterval(annTick, 50); GPUX.halt = true;
     ANN.until = 0; const t0 = AU.ctx.currentTime; ANN.q.length = 0; ANN.q.push({ line: 'essai', t: t0, at: t0 + 0.4, sg: null }); pauseGame(); await w(5500); out.tait = [dit.length, ANN.q.length, +(AU.ctx.currentTime - t0).toFixed(1)]; resumeGame();
-    for (let i = 0; i < 100 && !dit.length; i++) await w(100); out.dit = dit.slice(); window.sfxPlay = P0; return out;
+    for (let i = 0; i < 100 && !dit.length; i++) await w(100); out.dit = dit.slice(); window.sfxPlay = P0; clearInterval(bat); GPUX.halt = im; return out;
   });
   ok(v.main === 'cook' && v.pause === 'throw' && !v.apres && v.reste === 1, 'grenade en main : elle part quand la pause s’ouvre ' + JSON.stringify([v.main, v.pause, v.apres, v.reste]));
   ok(v.rien === 'killcam killcam playing' && v.echap === 'killcam killcam paused' && v.quittee === 'killcam killcam paused' && v.ensuite === 'killcam killcam playing', 'relecture d’une mort : Échap ou la fenêtre quittée, la pause s’ouvre à son terme ' + JSON.stringify([v.rien, v.echap, v.quittee, v.ensuite]));
@@ -113,7 +120,7 @@ async function equipe() {
     const w = (ms) => new Promise((r) => setTimeout(r, ms)), out = {}, E = PL.ent;
     __run(36, () => { E.health = 100; }); E.kills = 6; PL.hsKills = 2; E.assists = 1; const live = arsLiveXp(), px0 = ARS.px;
     pauseGame(); const b = $('quitBtn'), txt = () => b.firstElementChild.textContent + ' | ' + b.lastElementChild.textContent;
-    out.avant = txt(); b.click(); out.un = txt(); out.etat1 = MATCH.state; await w(4300); out.efface = txt(); b.click(); b.click(); out.etat2 = MATCH.state; out.live = live; out.gagne = ARS.px - px0; await w(900); out.garde = __px() - px0;
+    out.avant = txt(); b.click(); out.un = txt(); out.etat1 = MATCH.state; await w(4300); out.efface = txt(); b.click(); b.click(); out.etat2 = MATCH.state; out.live = live; out.gagne = ARS.px - px0; await w(900); out.garde = __px() - px0; out.puce = __puce();
     toMenu(); out.encore = ARS.px - px0; out.ancien = carr().old;
     return out;
   });
@@ -121,6 +128,13 @@ async function equipe() {
   ok(q.avant.startsWith('Quitter le match | ') && q.avant.includes(String(q.live)), 'quitter : le bouton dit l’XP gardée (' + q.avant + ')');
   ok(q.un.startsWith('Confirmer ?') && q.etat1 === 'paused' && q.efface === q.avant, `quitter : un appui demande (${q.un}), la question s’efface`);
   ok(q.etat2 === 'menu' && q.live > 0 && q.gagne === q.live && q.garde === q.live && q.encore === q.live, `quitter : ${q.gagne} XP gardés une seule fois (annoncés ${q.live}, écrits ${q.garde})`);
+  ok(q.puce.ecran === 'main' && q.puce.xp > 0 && q.puce.dit === q.puce.vrai && q.puce.rond === String(q.puce.niveau), `quitter : la puce du menu montre l’XP gagnée (${q.puce.dit}, attendu ${q.puce.vrai})`);
+  // ---- partie coupée pendant une relecture, puis une autre
+  const c = await page.evaluate(() => {
+    const E = PL.ent, vu = () => ['.ammo', '#hp', '.mm', '.score'].filter((s) => { const e = document.querySelector(s); return e && e.getClientRects().length; }).length;
+    startMatch({}); __run(6, () => { E.health = 100; }); const n = [vu()], b = entities.find((e) => !e.isPlayer && e.team !== E.team && e.alive && e.model), k = startKillcam({ killer: b, victim: E, tEnd: MATCH.time - 0.3, info: killInfo(b, E, 'AK-47') }); n.push(vu()); toMenu(); startMatch({}); n.push(vu()); toMenu(); return [k, ...n];
+  });
+  ok(c.join() === 'true,4,0,4', 'partie coupée pendant une relecture : la suivante a ses munitions, sa santé, sa carte et son score ' + JSON.stringify(c));
   // ---- page fermée en pleine partie, puis fin normale
   const h = await page.evaluate(async () => {
     const out = {}, E = PL.ent; startMatch({}); __run(33, () => { E.health = 100; }); E.kills = 4; PL.hsKills = 0; E.assists = 0; const px0 = ARS.px, live = arsLiveXp();
@@ -172,17 +186,19 @@ async function survie() {
   ok(p.fige && p.morts > 0, `pause : quinze secondes, ${p.morts} morts debout, rien ne bouge`);
   ok(!/\d{6,}/.test(p.texte) && !/Alpha|Bravo/.test(p.texte) && /Vague/i.test(p.texte) && /Points/i.test(p.texte) && /À la tête/i.test(p.texte), 'pause : les chiffres de la survie (' + p.texte.slice(0, 260) + ')');
   ok(!p.deborde.length, 'pause : rien ne déborde de sa tuile ' + JSON.stringify(p.deborde));
+  ok(p.mates > 0 && /avec des équipiers/i.test(p.texte) && !/solo/i.test(p.texte), 'pause : une survie avec des compagnons ne se dit pas solo');
   if (process.argv[3]) await page.screenshot({ path: process.argv[3] + '/pause-survie.png' });
   // ---- terminer la survie
   const q = await page.evaluate(async () => {
     const out = {}, E = PL.ent; resumeGame(); SVSTAT.bestWave = 3; SV.wave = 4; SVSTAT.score = 1840; SVSTAT.kills = 31; E.zKills = 31; SVSTAT.heads = 9; SVSTAT.downs = 1; SVSTAT.boards = 12;
-    __run(25, () => { E.health = 1e9; E.alive = true; if (SV.phase === 'wave') SV.toSpawn = Math.max(SV.toSpawn, 1); }); const live = arsLiveXp(); out.live = live; out.zk = E.zKills;
+    out.tues = 0; // (cinq morts au M4A1, par le vrai chemin : l'arme gagne de l'XP pour un mort sur deux, l'écran doit dire cinq)
+    __run(25, () => { E.health = 1e9; E.alive = true; if (SV.phase === 'wave') SV.toSpawn = Math.max(SV.toSpawn, 1); const z = out.tues < 5 && zombiesUp()[0]; if (z) { killEnt(z, E, 'M4A1', false, new V3(0, 0, 1)); out.tues++; } }); const live = arsLiveXp(); out.live = live; out.zk = E.zKills;
     // un compagnon cloue deux planches, relève le joueur et meurt une fois : le tableau le dit
     const mate = entities.find((e) => !e.isPlayer && !e.isZombie && !e.off && e.team === E.team); if (mate) { survStat(mate, 'boards'); survStat(mate, 'boards'); survStat(mate, 'repairs'); survStat(mate, 'revives'); mate.deaths = 1; out.mate = mate.name; }
     const A0 = acctMatchEnd; window.acctMatchEnd = (r, s) => { out.compte = r; return A0(r, s); };
     pauseGame(); const b = $('quitBtn'); out.nom = b.firstElementChild.textContent; b.click(); b.click(); out.annonce = MATCH.state; out.mot = $('finWord').textContent; if (MATCH.state === 'finish') finDone();
     const R = JSON.parse(localStorage.getItem('bl_surv_rec_v1') || '{}'); out.etat = MATCH.state; out.titre = $('endTitle').textContent; out.cls = $('endTitle').className; out.sous = $('endScore').textContent; out.rec = R[survRecKey()]; out.cle = survRecKey(); out.gain = ARS.px;
-    out.table = $('endT0').innerText.replace(/\s+/g, ' '); out.tuiles = $('endStats').innerText.replace(/\s+/g, ' '); out.cap = $('endC0').innerText.replace(/\s+/g, ' ');
+    out.table = $('endT0').innerText.replace(/\s+/g, ' '); out.tuiles = $('endStats').innerText.replace(/\s+/g, ' '); out.cap = $('endC0').innerText.replace(/\s+/g, ' '); out.meta = $('endMeta').textContent; out.note = $('endXp').textContent; out.armes = $('endArs').innerText.replace(/\s+/g, ' ');
     return out;
   });
   ok(q.live >= 31 * 12, `niveau en cours : les morts abattus comptent (${q.live} XP pour ${q.zk} morts)`);
@@ -192,25 +208,33 @@ async function survie() {
   ok(q.compte === 'quit', 'terminer : le compte la note comme une partie quittée, pas perdue (' + q.compte + ')');
   ok(/Survivants/i.test(q.cap) && /Abattus/i.test(q.table) && /Fois à terre/i.test(q.table) && !/Ratio/i.test(q.table) && !/Alpha/.test(q.cap), 'résultats : ' + q.cap + ' / ' + q.table.slice(0, 120));
   ok(!!q.mate && new RegExp(q.mate + ' \\d+ \\d+ 1 1 ([2-9]|\\d\\d)').test(q.table), 'résultats : le compagnon a ses chutes, ses relevés et ses planches ' + q.mate);
+  ok(q.tues === 5 && /M4A1 \+\d+ XP · 5 éliminations/.test(q.armes), `résultats : les ${q.tues} morts du M4A1 sont tous comptés (${q.armes.slice(0, 90)})`);
+  ok(/Avec des équipiers$/.test(q.meta) && /Partie hors ligne : XP réduite de moitié/.test(q.note) && !/solo/i.test(q.note), 'résultats : pas solo non plus, ni dans la note de l’XP (' + q.meta + ')');
   if (process.argv[3]) await page.screenshot({ path: process.argv[3] + '/fin-survie.png' });
   // ---- sans fin, avec limite, record au fil des vagues, page cachée
   const r = await page.evaluate(async () => {
     const out = {}, E = PL.ent, KEY = 'bl_surv_rec_v1', rec = () => JSON.parse(localStorage.getItem(KEY) || '{}')[survRecKey()] || null;
     const go = (lim) => { toMenu(); Settings.limitZombie = lim; startMatch({}); SV.t = 1e9; __run(1, () => { E.health = 1e9; }); };
     const end = () => { if (MATCH.state === 'finish') finDone(); return { titre: $('endTitle').textContent, cls: $('endTitle').className, sous: $('endScore').textContent, ruban: !!document.querySelector('#endStats .sv-rec'), ligne: (document.querySelector('#endStats .sv-old') || {}).textContent || '' }; };
+    toMenu(); out.puce = __puce();
     go(0); SV.wave = 9; SVSTAT.bestWave = 8; SVSTAT.score = 4720; MATCH.time = 1100; out.s0 = MATCH.limit; survOver('loss'); out.sansFin = end();
     go(10); SV.wave = 3; SVSTAT.bestWave = 2; SVSTAT.score = 700; survOver('loss'); out.limite = end();
     // le record avance à la vague tenue ; à la fin, le bandeau du nouveau record quand même
     localStorage.removeItem(KEY); go(10); out.r0 = rec(); SV.wave = 2; SVSTAT.bestWave = 2; SVSTAT.score = 600; survOver('loss'); end(); out.r1 = rec();
     go(10); SV.wave = 5; SV.phase = 'wave'; SVSTAT.score = 1500; survWaveClear(); out.r2 = rec(); out.pasClos = SVSC.rec === null; survOver('loss'); out.bat = end(); out.r3 = rec();
+    // seul pour de bon : solo partout ; et l'écran de chargement, avec et sans compagnons
+    Settings.survMates = 0; go(10); pauseGame(); out.seul = $('pmSummary').querySelector('.ps-mt').innerText.replace(/\s+/g, ' '); resumeGame(); survOver('loss'); end(); out.seulFin = $('endMeta').textContent; toMenu();
+    out.charge = [0, 2].map((n) => { Settings.survMates = n; const F = UI.flow = { online: false, map: CURMAP.id, deploy() {} }; menuLoading(F).catch(() => {}); UI.flow = null; return $('mlMode').textContent; }); $('matchload').classList.add('hidden'); Settings.survMates = 1;
     // page cachée en pleine vague : record et XP écrits, la partie continue
     go(10); SV.wave = 7; SV.phase = 'wave'; SV.comp = survWaveComp(7); SV.toSpawn = 3; SVSTAT.bestWave = 6; SVSTAT.score = 2600; E.zKills = 40; MATCH.time += 60; const px0 = ARS.px, live = arsLiveXp();
     window.dispatchEvent(new Event('pagehide')); out.cache = { rec: rec(), px: __px() - px0, live, memoire: ARS.px - px0, etat: MATCH.state };
     return out;
   });
+  ok(r.puce.ecran === 'main' && r.puce.niveau > 1 && r.puce.dit === r.puce.vrai && r.puce.rond === String(r.puce.niveau), `retour au menu : la puce montre le niveau gagné (${r.puce.dit}, attendu ${r.puce.vrai})`);
   ok(r.s0 === 0 && r.sansFin.titre === '8 vagues tenues' && /draw/.test(r.sansFin.cls), `sans fin : « ${r.sansFin.titre} », « ${r.sansFin.sous} »`);
   ok(r.limite.titre === 'Défaite' && /enemy/.test(r.limite.cls), `dix vagues : « ${r.limite.titre} », « ${r.limite.sous} »`);
   ok(!r.r0 && r.r1 && r.r1.wave === 2 && r.r2 && r.r2.wave === 5 && r.r2.score >= 1500 && r.pasClos, 'record : il avance à la vague tenue ' + JSON.stringify([r.r1, r.r2]));
+  ok(/solo/i.test(r.seul) && / · Solo$/.test(r.seulFin) && / · solo$/.test(r.charge[0]) && / · avec des équipiers$/.test(r.charge[1]), 'seul, ou avec des équipiers : le chargement, la pause et les résultats le disent pareil ' + JSON.stringify([r.seul, r.seulFin, r.charge]));
   ok(r.bat.ruban && r.r3.wave === 5, 'record : le bandeau vient quand même à la fin');
   ok(r.cache.rec.wave === 6 && r.cache.live > 0 && r.cache.px === r.cache.live && r.cache.memoire === 0 && r.cache.etat === 'playing', 'page cachée : record et XP écrits, la partie continue ' + JSON.stringify(r.cache));
   // ---- l'invite d'action et X à la manette

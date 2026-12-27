@@ -8,7 +8,8 @@
      09la-parcours.js), avec les mêmes champs que le serveur (acctStatsHtml les lit tels quels) ;
    - ses meilleures armes et ce que leur niveau suivant débloque (06r-arsenal.js), les défis les plus avancés (06s-defis.js), ses records de
      survie (09ib-survie-score.js).
-   La survie est comptée à part (z) : ses morts abattus ne sont pas des éliminations, et tomber à la vague 12 n'est pas une défaite.
+   La survie est comptée à part (z) : ses morts abattus ne sont pas des éliminations, et tomber à la vague 12 n'est pas une défaite. Seul le temps joué
+   additionne les deux.
    ========================================================================== */
 const CARR_KEY = 'bl_carriere_v1', CARR_LAST = 8;
 const CARR = { d: null, t: null, p: null }; // t : le texte rangé d'où vient d ; p : ce que la partie en cours y a déjà écrit (matchKeep)
@@ -30,14 +31,14 @@ function carr() {
   }
   return (CARR.d = d);
 }
-/* Une partie finie, ou quittée en route (result : win, loss, draw ou quit) ; xp : ce qu'elle a rapporté. Rien sous 30 s, comme l'XP ; une partie
+/* Une partie finie, ou quittée en route (result : win, loss, draw, quit, ou cut quand la partie en ligne s'est coupée) ; xp : ce qu'elle a rapporté. Rien sous 30 s, comme l'XP ; une partie
    quittée compte pour ses éliminations et son temps, pas comme une partie perdue. Avec un compte, c'est le serveur qui tient ces chiffres.
    keep : la page se cache ou se ferme en pleine partie (matchKeep). Ce qu'elle écrit alors est noté (CARR.p) et la vraie fin le remplace ; le reste est ce que
    la copie rangée contient à ce moment-là, parties d'un autre onglet comprises */
 function carrAdd(result, xp, keep) {
   const me = PL.ent, dur = Math.floor(MATCH.time - ARS.t0); if (dur < 30 || ACCT.user) return;
   const d = JSON.parse(JSON.stringify(carr())), zombie = MATCH.mode === 'zombie', T = zombie ? d.z : d.st, p = CARR.p && CARR.p.id === ARS.mid ? CARR.p : null, at = Date.now();
-  const a = zombie ? { runs: 1, kills: me.zKills | 0, seconds: dur } : { matches: result === 'quit' ? 0 : 1, wins: result === 'win' ? 1 : 0, kills: me.kills, deaths: me.deaths, assists: me.assists,
+  const a = zombie ? { runs: 1, kills: me.zKills | 0, seconds: dur } : { matches: result === 'quit' || result === 'cut' ? 0 : 1, wins: result === 'win' ? 1 : 0, kills: me.kills, deaths: me.deaths, assists: me.assists,
     shots: PL.shots | 0, hits: Math.min(PL.hits | 0, PL.shots | 0), headshots: Math.min(PL.hsKills | 0, me.kills), seconds: dur };
   for (const k in a) T[k] = Math.max(0, T[k] + a[k] - (p ? p.a[k] : 0));
   if (zombie) T.wave = Math.max(T.wave, SVSTAT.bestWave | 0); else T.bestStreak = Math.max(T.bestStreak, PL.bestStreak | 0);
@@ -83,7 +84,7 @@ function carrDefis() {
   return best.map(({ d, n }) => carrRow('', esc(d.label), `${n} / ${d.goal}`, n / d.goal, _t('Tenue {0}', esc(SKINS[d.skin].name)))).join('')
     + `<p class="hint">${done === DEFIS.length ? _t('Tous les défis sont accomplis.') : _tn(done, '{0} défi accompli sur {1}', '{0} défis accomplis sur {1}', DEFIS.length)}</p>`;
 }
-/* Les records de survie, un par carte et par réglage (carte, difficulté, seul ou en équipe, limite), les meilleurs d'abord */
+/* Les records de survie, un par carte et par réglage (carte, difficulté, avec ou sans équipier, limite), les meilleurs d'abord */
 function carrSurv() {
   const all = survRecAll(), z = carr().z, L = [];
   for (const k of Object.keys(all)) {
@@ -92,15 +93,16 @@ function carrSurv() {
   }
   if (!L.length) return `<p class="hint">${_t('Tenez une vague de survie et votre record s\u0027inscrira ici.')}</p>`;
   L.sort((a, b) => b.R.wave - a.R.wave || b.R.score - a.R.score);
-  return L.slice(0, 4).map((x) => carrRow('', esc(mapById(x.map).name), _t('Vague {0}', x.R.wave), null, [x.diff, x.team ? _t('en équipe') : _t('seul'), x.limit ? _t('{0} vagues à tenir', x.limit) : _t('sans fin'), _t('{0} points', fmtNum(x.R.score))].filter(Boolean).join(', '))).join('')
-    + (z.kills ? `<p class="hint">${_tn(z.kills, '{1} mort abattu en tout', '{1} morts abattus en tout', fmtNum(z.kills))}</p>` : '');
+  return L.slice(0, 4).map((x) => carrRow('', esc(mapById(x.map).name), _t('Vague {0}', x.R.wave), null, [x.diff, x.team ? _t('avec des équipiers') : _t('sans équipier'), x.limit ? _t('{0} vagues à tenir', x.limit) : _t('sans fin'), _t('{0} points', fmtNum(x.R.score))].filter(Boolean).join(', '))).join('')
+    + (z.kills ? `<p class="hint">${_tn(z.kills, '{1} mort abattu en tout, en {2} de survie', '{1} morts abattus en tout, en {2} de survie', fmtNum(z.kills), AC_HM(Math.max(60, z.seconds)))}</p>` : ''); // (qui ne joue qu'à la survie n'a pas le bloc des chiffres, donc pas d'autre temps joué)
 }
-/* Dernières parties : comme acctGamesHtml (09j-compte.js), la survie avec sa vague au lieu d'une victoire ou d'une défaite */
+/* Dernières parties : comme acctGamesHtml (09j-compte.js), la survie avec sa vague au lieu d'une victoire ou d'une défaite ; seules les parties en ligne le
+   disent (« solo » contredisait « avec des équipiers » dans les records) */
 function carrGames(list) {
-  const RES = { win: [_t('Victoire'), 'w'], loss: [_t('Défaite'), 'l'], draw: [_t('Égalité'), ''], quit: [_t('Abandon'), ''] };
+  const RES = { win: [_t('Victoire'), 'w'], loss: [_t('Défaite'), 'l'], draw: [_t('Égalité'), ''], quit: [_t('Abandon'), ''], cut: [_t('Interrompue'), ''] };
   const rows = list.map((m) => {
     const z = m.mode === 'zombie', [rl, rc] = z ? [m.result === 'win' ? _t('Extraction') : _t('Vague {0}', m.wave), m.result === 'win' ? 'w' : ''] : hasKey(RES, m.result) ? RES[m.result] : ['', ''];
-    return `<tr><td>${esc(mapById(m.map).name)}</td><td>${esc(MODES[m.mode].btn)} <small>${m.online ? _t('en ligne') : _t('solo')}</small></td><td class="${rc}">${esc(rl)}</td><td>${fmtNum(m.kills)} / ${m.deaths}</td><td>${m.xp ? `+${fmtNum(m.xp)} XP` : ''}</td><td>${esc(fmtDate(new Date(m.played_at), { day: 'numeric', month: 'short' }))}</td></tr>`;
+    return `<tr><td>${esc(mapById(m.map).name)}</td><td>${esc(MODES[m.mode].btn)}${m.online ? ` <small>${_t('en ligne')}</small>` : ''}</td><td class="${rc}">${esc(rl)}</td><td>${fmtNum(m.kills)} / ${m.deaths}</td><td>${m.xp ? `+${fmtNum(m.xp)} XP` : ''}</td><td>${esc(fmtDate(new Date(m.played_at), { day: 'numeric', month: 'short' }))}</td></tr>`;
   }).join('');
   return `<table class="ac-recent"><thead><tr><th>${_t('Carte')}</th><th>${_t('Mode')}</th><th>${_t('Résultat')}</th><th>${_t('É / M')}</th><th>XP</th><th>${_t('Date')}</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
@@ -113,14 +115,14 @@ function carrRender(body, sub) {
       <div class="card ac-top cr-top">
         <button class="cr-pic" type="button" data-cr="skins" title="${esc(_t('Changer de tenue'))}" aria-label="${esc(_t('Changer de tenue'))}">${AC_SILHOUETTE}${skinThumbImg(me)}<i>${L.level}</i></button>
         <div class="ac-id">
-          <label class="cr-name"><span>${_t('Votre nom en ligne')}</span><input id="crName" maxlength="16" value="${esc(carrName())}" placeholder="${esc(_t('Soldat'))}" autocomplete="nickname" spellcheck="false"></label>
+          <label class="cr-name"><span>${_t('Votre nom en ligne')}</span><input id="crName" maxlength="16" value="${esc(carrName())}" placeholder="${esc(NET.nick || _t('Soldat'))}" autocomplete="nickname" spellcheck="false"></label>
           <p>${_t('Niveau {0}', L.level)}${L.need ? `<span>${_t('{0} / {1} XP avant le niveau {2}', fmtNum(L.into), fmtNum(L.need), L.level + 1)}</span>` : `<span>${_t('Niveau maximal')}</span>`}</p>
           <div class="ac-bar" role="progressbar" aria-label="${esc(_t('Avancement vers le niveau suivant'))}" aria-valuemin="0" aria-valuemax="${L.need || 1}" aria-valuenow="${L.need ? L.into : 1}"><i style="transform:scaleX(${L.need ? (L.into / L.need).toFixed(3) : 1})"></i></div>
           <div class="ac-xp">${_t('{0} XP en tout, {1}', fmtNum(Math.floor(ARS.px)), next)}</div>
         </div>
         <button class="btn primary cr-go" type="button" data-cr="play" data-focus>${_t('Jouer')}</button>
       </div>
-      ${played ? acctStatsHtml(S, true) : ''}
+      ${played ? acctStatsHtml({ ...S, seconds: S.seconds + D.z.seconds }, true) : ''}
       <div class="card ac-games"><h3 class="lbl">${_t('Dernières parties')}</h3>${D.r.length ? carrGames(D.r) : `<p class="hint">${_t('Jouez une partie. Votre ratio, vos victoires et vos meilleures séries s\u0027afficheront ici.')}</p>`}
         ${D.old ? `<p class="hint">${_t('Vos parties sont comptées ici depuis la version 6.5.0. Votre niveau et vos armes gardent tout ce que vous aviez.')}</p>` : ''}</div>
     </div>
@@ -135,7 +137,7 @@ function carrRender(body, sub) {
   $('crName').addEventListener('change', () => {
     // le champ du salon garde la règle des noms (longueur, filtre), l'annonce aux autres et la sauvegarde (netInit, 09c-net.js)
     const el = $('netName'); el.value = $('crName').value; el.dispatchEvent(new Event('change'));
-    $('crName').value = carrName(); acctChip();
+    $('crName').value = carrName(); $('crName').placeholder = NET.nick; acctChip(); // (champ vidé ou nom refusé : le nom tiré au hasard, celui que les autres lisent)
   });
   $('crName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('crName').blur(); } });
   if ($('acRetry')) $('acRetry').addEventListener('click', async () => { sfxUi('click'); await acctLoad(); acctRender(); });

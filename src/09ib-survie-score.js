@@ -71,14 +71,14 @@ function survChainStat(k) {
 }
 
 /* ---------- XP des armes ---------- */
-/* Un mort abattu par le joueur (survKillCredit) : un sur deux, arme par arme, compte comme une élimination pour l'XP de l'arme (arsKill), les
-   morts tombant bien plus vite que des joueurs. weapon : le nom de l'arme dans les annonces ; absent chez un invité, dont l'hôte confirme les
+/* Un mort abattu par le joueur (survKillCredit) : un sur deux, arme par arme, à partir du premier, compte comme une élimination pour l'XP de l'arme
+   (arsKill), les morts tombant bien plus vite que des joueurs ; l'autre entre seulement au compte de l'arme (arsCount). weapon : le nom de l'arme dans les annonces ; absent chez un invité, dont l'hôte confirme les
    morts sans l'arme : celle de sa dernière touche sur ce mort (survHitWeapon, survNetKillsPre) */
 function survKillXp(weapon, head) {
   const n = weapon !== undefined ? weapon : SVSC.kq.length ? SVSC.kq.shift() : '', wid = hasKey(WEAPON_ID_BY_NAME, n) ? WEAPON_ID_BY_NAME[n] : null;
   if (!wid) return;
   SVSC.wk[wid] = (SVSC.wk[wid] | 0) + 1;
-  if (SVSC.wk[wid] % 2 === 0) arsNotify(arsKill(wid, head));
+  if (SVSC.wk[wid] % 2) arsNotify(arsKill(wid, head)); else { arsCount(wid, head); arsSaveSoon(); }
 }
 /* Chez un invité, sa touche sur un mort que l'hôte simule (applyDamage, 09-game.js) : l'arme, retenue sur le mort pour sa vie en cours */
 function survHitWeapon(z, weapon) { z.zHitW = typeof weapon === 'string' ? weapon : ''; z.zHitL = z.spawnAt; }

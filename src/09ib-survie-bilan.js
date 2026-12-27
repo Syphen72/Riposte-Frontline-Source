@@ -16,16 +16,18 @@ function survMateStat(e, k) { if (e.isZombie || (k !== 'revives' && k !== 'board
 /* ---------- Tableaux ---------- */
 const survHeads = () => `<th>${_t('Nom')}</th><th>${_t('Score')}</th><th>${_t('Abattus')}</th><th>${_t('Fois à terre')}</th><th>${_t('Relevés')}</th><th>${_t('Planches')}</th>`;
 const survCells = (x) => `<td>${fmtNum(survBoardScore(x))}</td><td>${survBoardKills(x)}</td><td>${survBoardStat(x, 'downs')}</td><td>${survBoardStat(x, 'revives')}</td><td>${survBoardStat(x, 'boards')}</td>`;
+/* Le total d'un tableau, avec son nom (jusqu'à la 6.5.1, le chiffre seul : « Survivants 0 » au-dessus de deux survivants debout) */
+const survSum = (L) => `<b><small>${_t('Morts abattus')}</small> ${survBoardTeam(0, L)}</b>`;
 /* Le tableau de la touche des scores : un seul camp, les survivants, et le total des morts abattus */
 function survBoardHtml() {
   const L = boardList(PL.ent.team);
-  return `<caption class="ally"><span>${_t('Survivants')}</span><b>${survBoardTeam(0, L)}</b></caption><thead><tr>${survHeads()}</tr></thead><tbody>${L.map((x) => `<tr class="${x.isPlayer ? 'me' : ''}${x.alive && !x.downed ? '' : ' dead'}"><td>${esc(boardName(x))}</td>${survCells(x)}</tr>`).join('')}</tbody>`;
+  return `<caption class="ally"><span>${_t('Survivants')}</span>${survSum(L)}</caption><thead><tr>${survHeads()}</tr></thead><tbody>${L.map((x) => `<tr class="${x.isPlayer ? 'me' : ''}${x.alive && !x.downed ? '' : ' dead'}"><td>${esc(boardName(x))}</td>${survCells(x)}</tr>`).join('')}</tbody>`;
 }
 /* Celui de l'écran de résultats (colonne de gauche, la seconde n'existe pas) */
 function survEndBoard() {
-  const me = PL.ent, L = boardList(me.team), mvp = L.length > 1 ? L[0] : null;
+  const me = PL.ent, L = boardList(me.team), mvp = L.length > 1 && survBoardScore(L[0]) > 0 ? L[0] : null; // (partie arrêtée avant le premier point : personne)
   $('endC0').className = 'eb-cap ally';
-  $('endC0').innerHTML = `<span><span>${_t('Survivants')}</span></span><b>${survBoardTeam(0, L)}</b>`;
+  $('endC0').innerHTML = `<span><span>${_t('Survivants')}</span></span>${survSum(L)}`;
   $('endT0').innerHTML = `<thead><tr><th>#</th>${survHeads()}</tr></thead><tbody>${L.map((x, k) => `<tr class="${x.isPlayer ? 'me' : ''}"><td>${k + 1}</td><td><span>${esc(boardName(x))}</span>${x === mvp ? ` <em class="mvp">MVP</em>` : ''}</td>${survCells(x)}</tr>`).join('')}</tbody>`;
   return { rank: L.indexOf(me) + 1, total: L.length };
 }
@@ -45,7 +47,7 @@ function survRecLine(R) {
 function survPauseHtml(m, art) {
   const lim = SV.limit ? _t('Survie, {0} vagues à tenir', SV.limit) : _t('Survie, sans fin');
   const rec = survRecGet(SVSC.base, survRecKey());
-  return `<div class="ps-map">${art ? `<img class="mapart" alt="" decoding="async" src="${art}">` : ''}<div class="ps-mt"><b>${esc(m.name)}</b><span>${lim}</span><span>${esc(DIFF[SV.diff] ? DIFF[SV.diff].name : '')} · ${MATCH.online ? _t('Match en ligne') : _t('Solo')}</span></div></div>
+  return `<div class="ps-map sv">${art ? `<img class="mapart" alt="" decoding="async" src="${art}">` : ''}<div class="ps-mt"><b>${esc(m.name)}</b><span>${lim}</span><span>${esc(DIFF[SV.diff] ? DIFF[SV.diff].name : '')} · ${withWho()}</span></div></div>
     <div class="ps-card ps-score sv"><p class="lbl">${_t('Vague en cours')}</p><div class="ps-teams">
       <div class="ps-t a"><span data-ps="wl"></span><b data-ps="w"></b><i class="ps-bar"><i data-ps="wb"></i></i></div>
       <div class="ps-t b"><span data-ps="nl"></span><b data-ps="n"></b><i class="ps-bar"><i data-ps="nb"></i></i></div></div></div>

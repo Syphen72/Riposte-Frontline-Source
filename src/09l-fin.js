@@ -28,7 +28,7 @@ function matchOutcome() {
   const w = a > b ? 0 : b > a ? 1 : -1;
   return { result: w === -1 ? 'draw' : w === me.team ? 'win' : 'loss', winner: w, sub: _t('{0} {1} contre {2} {3}', TEAM_NAMES[0], a, b, TEAM_NAMES[1]) };
 }
-/* Ce qui a mis fin à la partie : la limite du mode, sinon le temps */
+/* Ce qui a mis fin à la partie : la limite du mode, l'hôte qui l'a arrêtée (il le dit, netEndMsg), sinon le temps */
 function finByLimit() {
   if (MATCH.mode === 'zombie') return false; // (la survie finit d'elle-même)
   const ffaDone = MATCH.mode === 'ffa' && ffaList().some((e) => e.kills >= MATCH.limit);
@@ -36,7 +36,7 @@ function finByLimit() {
 }
 function finKicker() {
   if (MATCH.mode === 'zombie') return survKicker();
-  if (!finByLimit()) return _t('Temps écoulé');
+  if (!finByLimit()) return MATCH.halt ? _t('L\u0027hôte a arrêté la partie') : _t('Temps écoulé');
   return MATCH.mode === 'dom' ? _t('Score atteint') : _t('Limite d\u0027éliminations atteinte');
 }
 
@@ -58,7 +58,7 @@ function matchFinish() {
   MATCH.fin = { t: 0, t0: performance.now(), out, faded: false, rank: MATCH.mode === 'ffa' ? ffaRank() : 0 }; // t suit l'horloge réelle, comme les animations CSS de l'annonce
   MATCH.over = true;
   if (!MATCH.online) pauseHold(false); // (partie finie depuis la pause du solo : « Terminer la survie »)
-  if (MATCH.online && NET.role === 'host') netBroadcast({ t: 'end', sr: survEndOut() }); // les autres joueurs annoncent le résultat en même temps que l'hôte
+  if (MATCH.online && NET.role === 'host') netBroadcast(netEndMsg()); // les autres joueurs annoncent le résultat en même temps que l'hôte
   showLockPrompt(false); chatClose(); ksAbort(); hideDeathScreen(); showScoreboard(false); laneSuspend();
   $('pause').classList.remove('show');
   for (const k in KEYS) KEYS[k] = false; PL.held = false; PL.adsWant = false; LOCK.escArmed = false;

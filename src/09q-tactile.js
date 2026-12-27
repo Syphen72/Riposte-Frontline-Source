@@ -19,12 +19,12 @@
    Voir README, « Version mobile ».
    ========================================================================== */
 const TOUCH = { on: false, mx: 0, mz: 0, sprint: false, lastT: -1e9, lookK: 2.8, R: 51, kx: 1, ky: 1 }; // lookK : un pixel de doigt vaut lookK pixels de souris (2,3 avant la 3.0.1, trop lent) ; R : rayon du joystick en pixels (12,5 u, voir touchSize)
-const TC = { root: null, el: {}, move: null, look: null, fire: new Set(), ads: null, autoOn: null, dblOn: null, tap: null, show: false, dead: false, wake: null, awake: false, hint: false, runOn: false, stickRun: false, edit: false, sel: null, drag: null, lay: {} };
+const TC = { root: null, el: {}, move: null, look: null, fire: new Set(), ads: null, autoOn: null, dblOn: null, runB: null, tap: null, show: false, dead: false, wake: null, awake: false, hint: false, runOn: false, stickRun: false, edit: false, sel: null, drag: null, lay: {} };
 
 /* Bornes et disposition d'origine des boutons (09qb-tactile-layout.js : déclarées ici parce que touchInit, en bas de ce fichier, s'en sert au chargement) */
 const TC_MINU = 6, TC_MAXU = 26;
 /* Disposition d'origine : celle du joueur qui a réglé les boutons sur son Pixel (2.23.1) ; les boutons absents (séries, ramassage, pause, scores, discussion, joystick)
-   gardent leur place par défaut de shell.html. Le dernier nombre d'une entrée : 1 = retiré. */
+   gardent leur place par défaut de shell.html. Le dernier nombre d'une entrée : 1 = retiré (Courir revient avec son option : touchLayOff). */
 const TC_DEFAULT_LAY = {
   run: [0.2321, 0.7788, 11, 1], fireL: [0.1016, 0.5981, 13, 1], fire: [0.8033, 0.671, 20, 0], knife: [0.6482, 0.8913, 10, 0], nade: [0.9509, 0.4836, 11, 0], grapple: [0.9509, 0.35, 10, 0], ping: [0.8729, 0.35, 10, 0],
   breath: [0.3424, 0.8944, 12, 1], ads: [0.8729, 0.5006, 14, 0], crouch: [0.8188, 0.9048, 11, 0], swap: [0.8987, 0.8797, 10, 0], jump: [0.9089, 0.7206, 13, 0], reload: [0.7333, 0.8559, 10.5, 0],
@@ -50,10 +50,11 @@ function touchFrac(px, ax) {
 }
 /* Écran tactile utilisé comme pointeur principal ? (Options > Contrôles tactiles : Automatique, Activés, Désactivés) */
 function touchDetect() {
-  const pref = Settings.touch;
+  const pref = Settings.touch, was = TOUCH.on;
   TOUCH.on = pref === 'on' || (pref !== 'off' && COARSE);
   document.body.classList.toggle('touch', TOUCH.on);
   if (TC.root) { touchReset(); if (!TOUCH.on) { TC.show = false; TC.root.classList.add('hidden'); touchAwake(false); } }
+  if (was !== TOUCH.on) for (const O of OPTS) if (O.rebuild) O.rebuild(); // les Options montrent les réglages et les commandes de l'un ou de l'autre
 }
 /* Lâche tout : joystick, regard, tirs, boutons (pause, fin de partie, changement d'écran) */
 function touchReset() {

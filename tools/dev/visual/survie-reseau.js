@@ -175,7 +175,7 @@ const MOCK = `
       return { score: SVSTAT.score, crans: window.__hpops.filter((p) => p[2] === 'chain').length, invite: [survBoardScore(g), survBoardKills(g)], lignes, cle: survRecKey() };
     });
     const gw = await C.evaluate(() => [SVSTAT.score, PL.ent.zKills | 0]);
-    const xpWant = Math.floor((ch0.w + ch0.cibles.length) / 2) - Math.floor(ch0.w / 2);
+    const xpWant = Math.ceil((ch0.w + ch0.cibles.length) / 2) - Math.ceil(ch0.w / 2);
     out.chaine = { cibles: ch0.cibles.length, invite: { score: ch1.score - ch0.score, gains: ch1.gains, crans: ch1.crans, morts: ch1.morts - ch0.morts, xpArme: [ch1.k - ch0.k, xpWant], cle: ch1.cle }, hote: { score: hs1.score - hs0, crans: hs1.crans, voitInvite: hs1.invite, invite: gw, lignes: hs1.lignes.length, cle: hs1.cle } };
     if (ch0.cibles.length !== 3) fail('chaîne : ' + ch0.cibles.length + ' morts debout chez l’invité au lieu de 3');
     else {

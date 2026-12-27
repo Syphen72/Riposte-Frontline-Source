@@ -1,6 +1,6 @@
 /* Contrôle de la manette : node tools/dev/visual/manette.js [dossier de captures]
    Simule une manette Xbox (navigator.getGamepads) dans le jeu : navigation des menus (croix, A, B, onglets), lancement d'une partie, puis déplacement, sprint (L3),
-   regard (courbes de réponse, accélération), tir (RT, qui arrête le sprint), visée (LT), saut, accroupi, recharge (X bref) et ramassage d'une arme au sol (X maintenu), changement d'arme, grenade, désigner et anneau des ordres (croix gauche, trois dispositions), pause (Menu), disposition gaucher ; la barre d'invites (#padHints) de la pause
+   regard (courbes de réponse, accélération), tir (RT, qui arrête le sprint), visée (LT), saut, accroupi, recharge (X bref) et ramassage d'une arme au sol (X maintenu), changement d'arme, grenade, désigner et anneau des ordres (croix gauche, trois dispositions), pause (Menu), souris rendue par la pause quelle que soit la façon dont elle s'ouvre, disposition gaucher ; la barre d'invites (#padHints) de la pause
    et des résultats (glyphes, rien de recouvert, focus sur « Rejouer »). Sort avec un code d'erreur au premier échec. */
 const { openGame } = require('./common');
 const out = process.argv[2];
@@ -280,6 +280,21 @@ const until = (page, cond, ms) => page.waitForFunction(cond, null, { timeout: ms
   // un clic rend la main à la souris
   await page.mouse.click(300, 300); await page.waitForTimeout(200);
   ok(await page.evaluate(() => !PAD.drive), 'un clic rend la main à la souris');
+  // la souris prise en jeu, puis la pause ouverte autrement qu'à la souris : elle est rendue au menu, « Quitter le match » se clique d'une vraie souris, et la reprise la reprend
+  const prise = () => page.evaluate(() => !!document.pointerLockElement), prend = async () => { for (let i = 0; i < 12 && !(await prise()); i++) { await page.mouse.click(300, 300); await page.waitForTimeout(600); } return prise(); };
+  const quitte = async () => { await page.mouse.move(300, 200); await page.mouse.move(330, 220); const c = await page.click('#quitBtn', { timeout: 8000 }).then(() => true, () => false), a = await page.evaluate(() => { const p = PARC.ask; quitReset(); return p; }); return c && a; };
+  const vie = () => page.evaluate(() => { PL.ent.protT = 1e9; }); await vie();
+  ok(await prend(), 'souris prise en jeu'); await tap(9); await until(page, "MATCH.state==='paused'", 30000);
+  ok(await until(page, '!document.pointerLockElement', 8000) && await quitte(), 'Menu de la manette, souris prise : la pause rend la souris, « Quitter le match » se clique');
+  await tap(9); ok(await until(page, "MATCH.state==='playing' && !!document.pointerLockElement", 30000), 'Menu : la partie reprend, et la souris avec elle');
+  await vie(); await set([0.9, 0, 0, 0], {}); await until(page, 'PAD.drive', 30000); await page.evaluate(() => { window.__p0 = window.__pad; window.__pad = null; window.dispatchEvent(new Event('gamepaddisconnected')); });
+  ok(await until(page, "MATCH.state==='paused' && !document.pointerLockElement", 8000) && await quitte(), 'manette éteinte en pleine partie : pause, souris rendue, « Quitter le match » se clique');
+  await page.click('#resumeBtn'); ok(await until(page, "MATCH.state==='playing' && !!document.pointerLockElement", 30000), '« Reprendre » d\'un clic : la souris est reprise');
+  await vie(); await page.evaluate(() => { LOCK.resumeT = performance.now() + 1e5; lockFree(); }); await until(page, '!document.pointerLockElement', 8000); await page.waitForTimeout(600); await page.evaluate(() => { LOCK.resumeT = -1e9; LOCK.scriptExit = false; LOCK.quiet = false; showLockPrompt(true); }); await page.keyboard.press('KeyP'); await page.waitForTimeout(900);
+  ok(await page.evaluate(() => MATCH.state === 'paused' && !document.pointerLockElement) && await quitte(), 'P à « Cliquez pour jouer » : la pause, sans prendre la souris');
+  const tard = await page.evaluate(() => new Promise((r) => { const vu = []; const f = () => { vu.push(!!document.pointerLockElement); if (vu.length > 1) fin(); }, fin = () => { document.removeEventListener('pointerlockchange', f, true); r({ vu, etat: MATCH.state, tenue: !!document.pointerLockElement }); }; document.addEventListener('pointerlockchange', f, true); LOCK.scriptExit = true; LOCK.pending = true; lockAsk(); setTimeout(fin, 6000); }));
+  ok(tard.vu.join() === 'true,false' && tard.etat === 'paused' && !tard.tenue, 'capture accordée alors que la pause est ouverte : rendue aussitôt ' + JSON.stringify(tard));
+  await page.evaluate(() => { window.__pad = window.__p0; window.__set([0, 0, 0, 0], {}); window.dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: window.__pad })); }); await page.click('#resumeBtn'); await until(page, "MATCH.state==='playing'", 30000);
   // fin de partie : la manette reprend la main sur les résultats ; barre d'invites (A, Menu = Rejouer), focus sur l'action principale, rien recouvert
   await page.evaluate(() => { MATCH.score[0] = MATCH.limit; endMatch(); });
   await tap(13); await frames(3);
@@ -288,8 +303,8 @@ const until = (page, cond, ms) => page.waitForFunction(cond, null, { timeout: ms
   ok(eh.t.includes('Rejouer') && eh.g >= 2 && eh.f === 'againBtn' && !eh.hit.length, `fin de partie : invites et focus sur « Rejouer » ${JSON.stringify(eh)}`);
   if (out) await page.screenshot({ path: out + '/manette-fin.png' });
   // résultats en ligne : la croix ou le bâton droit donnent le temps de lire, comme un clic ou une touche
-  const lire = async (axes, btn) => { await page.evaluate(() => { MATCH.online = true; PARC.endMax = 45; END.t = 5; }); if (btn) await tap(btn); else { await set(axes, {}); await frames(3); await set([0, 0, 0, 0], {}); } return page.evaluate(() => { const t = END.t; MATCH.online = false; return +t.toFixed(1); }); };
-  const lus = [await lire(null, 13), await lire([0, 0, 0, 0.9], 0)]; await page.evaluate(() => { MATCH.online = true; PARC.endMax = 45; END.t = 1e3; }); await frames(3); const seul = await page.evaluate(() => { const t = END.t; MATCH.online = false; return t; });
+  const lire = async (axes, btn) => { await page.evaluate(() => { MATCH.online = NET.on = true; PARC.endMax = 45; END.t = 5; }); if (btn) await tap(btn); else { await set(axes, {}); await frames(3); await set([0, 0, 0, 0], {}); } return page.evaluate(() => { const t = END.t; MATCH.online = NET.on = false; return +t.toFixed(1); }); };
+  const lus = [await lire(null, 13), await lire([0, 0, 0, 0.9], 0)]; await page.evaluate(() => { MATCH.online = NET.on = true; PARC.endMax = 45; END.t = 1e3; }); await frames(3); const seul = await page.evaluate(() => { const t = END.t; MATCH.online = NET.on = false; return t; });
   ok(lus.every((t) => t > 9) && seul < 1e3, `résultats en ligne : lire à la manette redonne du temps ${JSON.stringify(lus)}`);
   const errs = g.logs.filter((l) => l.includes('pageerror'));
   ok(!errs.length, 'aucune erreur de page' + (errs.length ? ' : ' + errs[0] : ''));

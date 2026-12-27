@@ -579,11 +579,13 @@ function shopHud() {
   if (!el) {
     if (!document.getElementById('shopCss')) {
       const st = document.createElement('style'); st.id = 'shopCss';
-      // (la liste sous l'invite et son anneau de 28 px (.sv-act, à 62 %) à toute hauteur d'écran : à 67 %, elle passait dessous sur un
+      // (la liste sous l'invite et son anneau de 28 px (.sv-act, à --act) à toute hauteur d'écran : à 67 %, elle passait dessous sur un
       // téléphone ; les effets, au doigt, à gauche des boutons du coin, comme les points : 09ia-survie.js)
-      st.textContent = '#survHud .sv-shop{position:absolute;left:50%;top:calc(62% + 36px);transform:translateX(-50%);display:none;flex-direction:column;gap:2px;min-width:210px;padding:6px 10px;background:rgba(10,11,9,.55);font-size:13px;text-shadow:0 1px 3px #000}'
+      st.textContent = '#survHud .sv-shop{position:absolute;left:50%;top:calc(var(--act) + 36px);transform:translateX(-50%);display:none;flex-direction:column;gap:2px;min-width:210px;padding:6px 10px;background:rgba(10,11,9,.55);font-size:13px;text-shadow:0 1px 3px #000}'
         + '#survHud .sv-shop.on{display:flex}#survHud .sv-shop div{display:flex;justify-content:space-between;gap:16px;opacity:.72}#survHud .sv-shop div.on{opacity:1;color:#f2d79a}#survHud .sv-shop div.out b{color:#e4473b}'
         + '#survHud .sv-shop small{opacity:.6;font-size:11px;margin-top:2px}#survHud .sv-fx{position:absolute;top:36px;right:18px;font-size:12px;color:#bfe3a0;text-shadow:0 2px 4px #000}'
+        // (au doigt, la liste s'arrête au-dessus de la barre de santé, au centre en bas : contrôlé par tools/dev/visual/details.js)
+        + 'body.touch #survHud .sv-shop{top:calc(var(--act) + 31px);padding:4px 10px;gap:0;font-size:12px;line-height:1.25}body.touch #survHud .sv-shop small{margin-top:1px}@media (max-height:345px){body.touch #survHud .sv-shop{padding:2px 10px;font-size:11px;line-height:1.2}body.touch #survHud .sv-shop small{margin-top:0}}'
         + 'body.touch #survHud .sv-fx{right:calc(var(--sr) + 32 * var(--u))}';
       document.head.appendChild(st);
     }

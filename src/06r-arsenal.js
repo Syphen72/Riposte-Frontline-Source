@@ -88,11 +88,13 @@ function arsNextUnlock(wid) {
 const WEAPON_ID_BY_NAME = {}; for (const id in WEAPONS) WEAPON_ID_BY_NAME[WEAPONS[id].name] = id;
 
 /* ---------- Gains ---------- */
+/* Au compte de l'arme (atelier des classes) */
+function arsCount(wid, head) { ARS.k[wid] = (ARS.k[wid] || 0) + 1; if (head) ARS.h[wid] = (ARS.h[wid] || 0) + 1; }
 /* Une élimination avec l'arme wid : renvoie { weapon, level, up, gained, items } (up : niveaux gagnés, items : déblocages) */
 function arsKill(wid, head) {
   const base = WEAPONS[wid]; if (!base) return null;
   const before = arsUnlocked(wid), l0 = wLevel(wid), gain = ARS_XP.kill + (head ? ARS_XP.head : 0);
-  ARS.wxp[wid] = (ARS.wxp[wid] || 0) + gain; ARS.k[wid] = (ARS.k[wid] || 0) + 1; if (head) ARS.h[wid] = (ARS.h[wid] || 0) + 1;
+  ARS.wxp[wid] = (ARS.wxp[wid] || 0) + gain; arsCount(wid, head);
   const S = ARS.sess[wid] || (ARS.sess[wid] = { xp: 0, k: 0, h: 0, l0 }); S.xp += gain; S.k++; if (head) S.h++;
   const l1 = wLevel(wid), items = [...arsUnlocked(wid)].filter((k) => !before.has(k));
   arsSaveSoon();
@@ -102,8 +104,8 @@ function arsKill(wid, head) {
 function arsSessionReset() { ARS.sess = {}; ARS.chSess = {}; ARS.t0 = MATCH.time; ARS.gain = null; ARS.lvSeen = playerLevel(); ARS.lvT = 0; ARS.mid = Date.now() + Math.random(); }
 function arsSessionHtml() {
   const rows = Object.keys(ARS.sess).filter((id) => ARS.sess[id].xp > 0).sort((a, b) => ARS.sess[b].xp - ARS.sess[a].xp).map((id) => {
-    const S = ARS.sess[id], L = wLevelInfo(id), up = L.level - S.l0;
-    return `<div class="ars-row"><b>${WEAPONS[id].name}</b><span>${_tn(S.k, '+{1} XP · {0} élimination', '+{1} XP · {0} éliminations', S.xp)}</span><i>${_t('niveau {0}{1}', L.level, up > 0 ? ` <em>+${up}</em>` : '')}</i></div>`;
+    const S = ARS.sess[id], L = wLevelInfo(id), up = L.level - S.l0, n = MATCH.mode === 'zombie' ? Math.max(S.k, SVSC.wk[id] | 0) : S.k; // (en survie, un mort sur deux donne de l'XP : survKillXp ; le nombre écrit est celui des morts abattus)
+    return `<div class="ars-row"><b>${WEAPONS[id].name}</b><span>${_tn(n, '+{1} XP · {0} élimination', '+{1} XP · {0} éliminations', S.xp)}</span><i>${_t('niveau {0}{1}', L.level, up > 0 ? ` <em>+${up}</em>` : '')}</i></div>`;
   });
   return rows.join('');
 }
@@ -324,7 +326,7 @@ function arsWrite(live = 0) {
 addEventListener('storage', (e) => {
   if (e.key !== ARS_KEY || !e.newValue) return;
   const lt = ARS.lt; arsRelire(e.newValue); if (MATCH.state !== 'menu') return;
-  PICKERS.forEach(renderPicker); acctChip(); if (UI.screen === 'classes') classesHeader();
+  PICKERS.forEach(renderPicker); acctChip(); netLevelSync(); if (UI.screen === 'classes') classesHeader();
   if (UI.screen === 'arsenal' && ARS.lt !== lt) { arsPopClose(); if (classEditable(ARSUI.cls)) renderArsenal(false); else uiGo(UI.stack.pop() || 'classes', false); } // (l'atelier ouvert montre la classe comme elle est maintenant, ou se ferme si elle n'existe plus)
 });
 /* Copie sur le compte : la progression des armes suit le joueur d'un appareil à l'autre. Les enregistrements se regroupent

@@ -101,6 +101,13 @@ const center = (g, sel) => g.page.evaluate((s) => { const r = document.querySele
       }
       if (out) await page.screenshot({ path: path.join(out, `t-${w}x${h}-${dbl ? 'defaut' : auto ? 'auto' : 'manuel'}.png`), timeout: 180000 });
     }
+    // le bouton Courir, retiré de la disposition d'origine, est là dès qu'on le choisit dans les Options
+    const cour = await page.evaluate(() => {
+      Settings.tcRun = 'button'; touchModeSync(); const R = (e) => e.getBoundingClientRect(), p = R(TC.el.run), hit = [];
+      for (const e of [...document.querySelectorAll('.tcb'), ...['.mm', '.score', '.ammo', '#killfeed', '#hpN', '.hpbar', '#msg'].map((s) => document.querySelector(s))]) { const q = R(e); if (e !== TC.el.run && q.width > 1 && Math.min(p.right, q.right) - Math.max(p.left, q.left) > 0.5 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 0.5) hit.push(e.dataset.tc || e.id || e.className); }
+      const r = { vu: p.width > 20, dedans: p.left >= 0 && p.top >= 0 && p.right <= innerWidth && p.bottom <= innerHeight, hit }; Settings.tcRun = 'stick'; touchModeSync(); r.apres = getComputedStyle(TC.el.run).display; return r;
+    });
+    ok(cour.vu && cour.dedans && !cour.hit.length && cour.apres === 'none', `${w}x${h}, option « Bouton Courir » : le bouton est à l'écran, sans rien toucher ${JSON.stringify(cour)}`);
     // dispositions enregistrées par la 6.4.0, qui ne connaît pas le bouton Désigner : il prend une place libre, sinon il est rangé retiré ; jamais sur un autre bouton
     const vieux = await page.evaluate(() => {
       const keep = Settings.tcLay, base = JSON.parse(JSON.stringify(TC_DEFAULT_LAY)), R = (e) => e.getBoundingClientRect(), res = []; delete base.ping;
@@ -148,14 +155,14 @@ const center = (g, sel) => g.page.evaluate((s) => { const r = document.querySele
   await touch(g, 'touchEnd', []); await page.waitForTimeout(200);
   s = await P('({sprint: TOUCH.sprint, mz: TOUCH.mz})'); ok(!s.sprint && s.mz === 0, 'joystick relâché : arrêt');
   // réglage « bouton Courir » : le joystick ne lance plus la course ; le bouton la verrouille tant qu'on avance
-  await P("Settings.tcRun = 'button'; TC.el.run.classList.remove('off')"); await page.waitForTimeout(300);
+  await P("Settings.tcRun = 'button'"); ok(await until(g, "getComputedStyle(TC.el.run).display !== 'none'", 60000), 'réglage bouton : le bouton Courir est à l\'écran, avec la disposition d\'origine aussi');
   await touch(g, 'touchStart', [[sx0, sy0, 1]]); await touch(g, 'touchMove', [[sx0, sy0 - R * 1.4, 1]]);
   s = await P('({sprint: TOUCH.sprint})'); ok(!s.sprint, 'réglage bouton : pousser le joystick ne fait pas courir');
   const [kx, ky] = await center(g, '[data-tc=run]'); await touch(g, 'touchStart', [[sx0, sy0 - R * 1.4, 1], [kx, ky, 9]]); await touch(g, 'touchEnd', [[kx, ky, 9]]);
   ok(await until(g, 'TOUCH.sprint === true && TC.runOn'), 'bouton Courir : sprint tant que le joystick avance');
   await touch(g, 'touchEnd', []); await page.waitForTimeout(200);
   s = await P('({sprint: TOUCH.sprint, on: TC.runOn})'); ok(!s.sprint && !s.on, 'joystick relâché : la course s\'arrête');
-  await P("Settings.tcRun = 'stick'; TC.el.run.classList.add('off')");
+  await P("Settings.tcRun = 'stick'"); ok(await until(g, "getComputedStyle(TC.el.run).display === 'none'", 60000), 'réglage joystick : plus de bouton Courir');
   // joystick flottant (réglage par défaut) : rien à l'écran, il apparaît sous le doigt, n'en suit pas le glissement et disparaît au relâchement
   await P("Settings.tcStick = 'float'"); await page.waitForTimeout(400);
   ok(await until(g, 'TC.root.classList.contains("float") && getComputedStyle(TC.el.stick).opacity === "0"'), 'joystick flottant : rien à l\'écran tant qu\'on ne touche pas');
@@ -214,7 +221,7 @@ const center = (g, sel) => g.page.evaluate((s) => { const r = document.querySele
   const [kbx, kby] = await center(g, "[data-tc=knife]");
   await touch(g, 'touchStart', [[kbx, kby, 9]]); await touch(g, 'touchEnd', []); ok(await until(g, 'PL.knifeT > 0 && !PL.knifeOut'), 'bouton couteau, appui bref : un coup, le couteau ne reste pas en main');
   await until(g, 'PL.knifeT <= 0');
-  await touch(g, 'touchStart', [[kbx, kby, 9]]); ok(await until(g, 'PL.knifeOut', 20000), 'bouton couteau maintenu : le couteau est en main'); await touch(g, 'touchEnd', []);
+  await touch(g, 'touchStart', [[kbx, kby, 9]]); ok(await until(g, 'PL.knifeOut'), 'bouton couteau maintenu : le couteau est en main'); await touch(g, 'touchEnd', []);
   await page.waitForTimeout(300); ok(await P('PL.knifeOut && PL.knifeT <= 0'), 'bouton couteau relâché : le couteau reste en main, sans coup de plus');
   await touch(g, 'touchStart', [[sx, sy, 7]]); await touch(g, 'touchEnd', []); ok(await until(g, '!PL.knifeOut'), "bouton de changement d'arme : le couteau est rangé");
   await until(g, 'PL.switching <= 0 && VM.lower < 0.05', 30000);

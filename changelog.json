@@ -1,5 +1,88 @@
 [
   {
+    "version": "6.5.2",
+    "date": "2026-12-27",
+    "title": "Votre niveau et votre score, justes partout",
+    "title_en": "Your level and your score, right everywhere",
+    "changes": [
+      {
+        "t": "fixed",
+        "x": "Votre niveau est à jour dès le retour au menu. Le badge du Profil gardait l'XP d'avant la partie jusqu'au rechargement de la page. Dans un salon, vos amis voient aussi le niveau que vous venez de gagner, même sans compte.",
+        "x_en": "Your level is up to date as soon as you are back in the menu. The Profile badge kept the XP from before the match until the page was reloaded. In a lobby, your friends also see the level you just gained, even without an account."
+      },
+      {
+        "t": "fixed",
+        "x": "En ligne, le score est le même pour tout le monde. Un joueur arrivé en cours de partie ne comptait pas les éliminations du bot qu'il remplaçait, et pouvait lire Défaite alors que son équipe avait gagné. En Domination, le dernier point manquait chez les amis de l'hôte, et une victoire serrée pouvait s'y lire Égalité. En chacun pour soi, la dernière élimination de l'hôte pouvait y manquer aussi.",
+        "x_en": "Online, the score is the same for everyone. A player who joined a match already running did not count the kills of the bot they replaced, and could read Defeat when their team had won. In Domination, the last point was missing for the host's friends, and a close win could read Draw on their screen. In free-for-all, the host's last kill could be missing too."
+      },
+      {
+        "t": "fixed",
+        "x": "Le jeu vous dit pourquoi une partie en ligne s'arrête avant la fin. Il annonçait Temps écoulé quand l'hôte l'arrêtait, et ne disait rien quand l'hôte s'en allait ou que la connexion se coupait. Si vous lisez vos résultats, ils restent à l'écran. Un ordinateur lent, qui charge encore la carte, n'est plus pris pour un joueur parti. Et une partie coupée pendant une killcam ne cache plus les munitions et la mini-carte de la suivante.",
+        "x_en": "The game tells you why an online match stops early. It used to say Time is up when the host ended it, and nothing at all when the host left or the connection dropped. If you are reading your results, they stay on screen. A slow computer that is still loading the map is no longer taken for a player who left. And a match cut during a killcam no longer hides the ammo count and the minimap in the next one."
+      },
+      {
+        "t": "fixed",
+        "x": "Retourner au salon le premier ne vous retire plus des résultats. Un joueur parti avant les autres en disparaissait, même vainqueur, et un bot à zéro le remplaçait. Et quitter ses résultats à l'instant où l'hôte relance ne vous laisse plus figé dans la partie suivante.",
+        "x_en": "Going back to the lobby first no longer removes you from the results. A player who left before the others used to vanish from them, even as the winner, and a bot with no kills took their place. And leaving your results at the very moment the host starts the next match no longer leaves you frozen in it."
+      },
+      {
+        "t": "improved",
+        "x": "Dans tous les salons, le jeu vous dit quand une partie est en cours. Un code refusé se retape tout de suite, et les messages lus en partie ne sont plus annoncés une seconde fois.",
+        "x_en": "In every lobby, the game tells you when a match is running. A refused code can be typed again right away, and messages you read in the match are no longer announced a second time."
+      },
+      {
+        "t": "fixed",
+        "x": "Le salon d'une survie montre un seul camp, sans bots. On y voyait deux équipes, comme si vos amis étaient des adversaires.",
+        "x_en": "The lobby of a survival match shows one side, with no bots. It used to show two teams, as if your friends were opponents."
+      },
+      {
+        "t": "fixed",
+        "x": "En survie, chaque mort compte pour l'arme qui l'a abattu. Les résultats et l'atelier de classe n'en montraient que la moitié.",
+        "x_en": "In survival, every one of the dead counts for the weapon that put it down. The results and the class workshop only showed half of them."
+      },
+      {
+        "t": "fixed",
+        "x": "Le temps joué du Profil compte aussi la survie. Une survie avec des compagnons n'est plus appelée solo à un endroit et en équipe à un autre.",
+        "x_en": "Time played on the Profile now includes survival. Survival with companions is no longer called solo in one place and as a team in another."
+      },
+      {
+        "t": "fixed",
+        "x": "La pause tient sur un petit écran. Tous les chiffres de la survie se lisent sur un téléphone ou une tablette, même un très grand score, et le nom des équipes n'est plus coupé.",
+        "x_en": "The pause menu fits a small screen. Every survival figure can be read on a phone or a tablet, even a very large score, and team names are no longer cut."
+      },
+      {
+        "t": "fixed",
+        "x": "La pause vous rend toujours la souris. Quand elle s'ouvrait à la manette, ou parce que la manette venait de s'éteindre, il n'y avait pas de curseur avant un appui sur Échap. Et reprendre juste après Échap, une touche enfoncée, ne laisse plus la souris libre jusqu'au rechargement de la page.",
+        "x_en": "The pause menu always gives you your mouse back. When a controller opened it, or had just turned off, there was no cursor until you pressed Escape. And resuming right after Escape with a key held down no longer leaves the mouse free until the page is reloaded."
+      },
+      {
+        "t": "improved",
+        "x": "Au téléphone, l'aide des commandes suit vos réglages de course, de tir et de visée. Elle décrivait des boutons absents de votre écran. Les boutons de l'éditeur de disposition sont plus grands, les petites étiquettes plus lisibles, et une flèche montre quand le détail d'une classe continue plus bas.",
+        "x_en": "On a phone, the controls page follows your sprint, fire and aim settings. It used to describe buttons that were not on your screen. The buttons of the layout editor are bigger, the small tags are easier to read, and an arrow shows when the details of a class go on below."
+      },
+      {
+        "t": "fixed",
+        "x": "Au téléphone, l'option Bouton Courir fait bien apparaître ce bouton. Il restait caché, et l'on ne pouvait plus sprinter.",
+        "x_en": "On a phone, the Run button option now really shows the button. It stayed hidden, and you could no longer sprint."
+      },
+      {
+        "t": "fixed",
+        "x": "Sous Firefox et Safari, une touche prend son vrai nom dès que vous l'avez pressée. Sur un clavier français, avancer s'y lisait W au lieu de Z, et les touches des chiffres se lisent maintenant 1 à 9 dans tous les navigateurs.",
+        "x_en": "In Firefox and Safari, a key shows its real name once you have pressed it. On a French keyboard, moving forward used to read W instead of Z there, and the number keys now read 1 to 9 in every browser."
+      },
+      {
+        "t": "fixed",
+        "x": "Un nom en ligne vide ou refusé est remplacé aussitôt par un nom avec un numéro. Un nom changé dans un autre onglet est repris dans celui-ci.",
+        "x_en": "An empty or refused online name is replaced at once by one with a number. A name changed in another tab carries over to this one."
+      },
+      {
+        "t": "improved",
+        "x": "Cette page ouvre toutes les mises à jour que vous n'avez pas encore lues.",
+        "x_en": "This page opens every update you have not read yet."
+      }
+    ]
+  },
+  {
     "version": "6.5.1",
     "date": "2026-12-26",
     "title": "En ligne : chacun son nom",

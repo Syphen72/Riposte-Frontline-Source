@@ -62,7 +62,7 @@ function uiGo(name, push = true, fresh = push) {
   if (first) requestAnimationFrame(() => first.focus({ preventScroll: true }));
 }
 function uiBack() {
-  if (UI.busy) return false;
+  if (UI.busy || performance.now() < LM.hold) return false; // (hold : la raison d'une partie coupée reste à l'écran, netLost)
   const L = LM.scr[UI.screen]; if (L && lmPop(L)) { sfxUi('back'); return true; } // un sous-menu d'abord
   if (UI.screen === 'multi' && netInLobby()) { netLeaveAsk(); return true; } // dans un salon, Retour est la seule sortie : « Quitter le salon ? » au milieu de l'écran
   if (UI.screen === 'profile' && ACCT.code) return false; // code de secours affiché : on ne le quitte qu'en cochant « J'ai noté » (Retour, Échap et B ne font rien)
@@ -71,7 +71,7 @@ function uiBack() {
   uiGo(prev, false); sfxUi('back'); return true;
 }
 function uiRefresh(name, fresh) {
-  if (name === 'main') menuMainRefresh();
+  if (name === 'main') { menuMainRefresh(); acctChip(); } // (la puce : l'XP, le niveau et le nom ont pu changer depuis ; jusqu'à la 6.5.1 elle gardait ceux d'avant la partie)
   else if (name === 'solo') { if (fresh) lmReset(LM.scr.solo); else lmRender(LM.scr.solo, { focus: true, restore: true }); }
   else if (name === 'multi') netRender({ focus: true, restore: true, fresh });
   else if (name === 'classes' || name === 'deploy') { if (name === 'classes') { CPV.view = -1; CPV.confirm = -1; classesHeader(); } PICKERS.forEach(renderPicker); if (name === 'deploy') renderDeploy(); }
@@ -128,6 +128,7 @@ function mountClassPicker(root, mode) {
   root.className = 'cp'; root.innerHTML = '<div class="cp-list" role="listbox" aria-label="Classes"></div><div class="cp-detail" aria-live="polite"></div>';
   const P = { root, mode, list: root.firstChild, detail: root.lastChild };
   P.list.dataset.lm = '.cls'; // navigation en liste (09ea-liste.js, padListNav)
+  suiteSuivre(P.detail);
   P.list.addEventListener('click', (e) => { const b = e.target.closest('.cls'); if (b) { pickClass(+b.dataset.i); sfxUi('click'); } });
   if (mode === 'deploy') P.list.addEventListener('dblclick', (e) => { const b = e.target.closest('.cls'); if (b && classAvail(+b.dataset.i)) menuDeploy(); });
   P.detail.addEventListener('click', (e) => {
@@ -159,6 +160,13 @@ function classesHeader() {
 }
 /* Aperçu en image d'une arme (vignette de 09o-vitrine.js, remplie dès qu'elle est prête) */
 const thumbImg = (d) => `<img data-thumb="${d.key}"${VTHUMB.img[d.key] ? '' : ' data-pend'} alt="" src="${weaponThumbKey(d.key, d.id)}" decoding="async">`;
+/* Un cadre qui défile (détail d'une classe au téléphone) : un fondu et une flèche sur son bord tant qu'il reste quelque chose à lire plus bas (.suite, shell.html) ;
+   un téléphone ne montre la barre de défilement qu'une fois le doigt posé, et le bord pouvait tomber juste entre deux lignes */
+function suiteVoir(el) { el.classList.toggle('suite', el.scrollHeight - el.clientHeight - el.scrollTop > 6); }
+function suiteSuivre(el) {
+  el.addEventListener('scroll', () => suiteVoir(el), { passive: true });
+  if (window.ResizeObserver) new ResizeObserver(() => suiteVoir(el)).observe(el); // (l'écran s'ouvre, le téléphone tourne)
+}
 function renderPicker(P) {
   const sel = Settings.loadout, inMatch = MATCH.state === 'paused' || MATCH.state === 'playing', menu = P.mode === 'menu';
   const view = menu && CPV.view >= 0 ? CPV.view : sel, ids = menu ? CLASSES.map((c, i) => i) : classIds(), lvl = playerLevel();
@@ -182,7 +190,7 @@ function renderPicker(P) {
   }
   P.list.innerHTML = html;
   if (keep) { const el = P.list.querySelector(`[data-i="${keep}"]`); if (el) el.focus({ preventScroll: true }); }
-  P.detail.innerHTML = classDetailHtml(P, view);
+  P.detail.innerHTML = classDetailHtml(P, view); suiteVoir(P.detail);
 }
 function classDetailHtml(P, v) {
   const c = CLASSES[v], lvl = playerLevel();
@@ -287,7 +295,7 @@ const OPT_TABS = [
     ['select', 'touch', _t('Contrôles tactiles'), [['auto', _t('Automatique')], ['on', _t('Activés')], ['off', _t('Désactivés')]], () => touchDetect()],
     ['select', 'tcRun', _t('Course au doigt'), [['button', _t('Bouton Courir')], ['stick', _t('Joystick poussé au-delà du cercle')]], null, 'touch'],
     ['select', 'tcStick', _t('Joystick'), [['float', _t('Apparaît sous le doigt')], ['fixed', _t('Fixe à l\u0027écran')]], null, 'touch'],
-    ['check', 'tcAuto', _t('Tir automatique (quand le réticule est sur un ennemi, la visée remplace le bouton de tir)'), null, null, 'touch'],
+    ['check', 'tcAuto', _t('Tir automatique (quand le réticule est sur un ennemi, sans bouton de tir)'), null, null, 'touch'],
     ['check', 'tcDblAds', _t('Visée au double toucher (sans bouton Viser)'), null, null, 'touch'],
     ['check', 'tcQuick', _t('Tir au relâchement (fusils de précision, appuyer pour viser et relâcher pour tirer)'), null, null, 'touch'],
     ['check', 'tcVib', _t('Vibrations (touche, élimination, coup reçu)'), null, null, 'touch'],
@@ -326,7 +334,7 @@ const OPT_TABS = [
     ['select', 'killcam', _t('Killcam (l\u0027action revue par les yeux du tueur)'), [['all', _t('À chaque mort')], ['final', _t('Fin de partie')], ['none', _t('Jamais')]]],
     ['check', 'softFlash', _t('Éclairs adoucis (éblouissement gris au lieu de blanc, caméra plus calme)')],
     ['select', 'hudScale', _t('Taille de l\u0027interface en jeu'), [['0.85', '85' + PCT], ['1', '100' + PCT], ['1.15', '115' + PCT], ['1.3', '130' + PCT]], null, 'desk'], // --hud-k (updateHud) ; au doigt, le HUD suit la hauteur de l'écran
-    ['check', 'fsGame', _t('Plein écran en partie (au lancement d\u0027une partie, Échap reprend sans clic)')],
+    ['check', 'fsGame', _t('Plein écran en partie (au lancement d\u0027une partie, Échap reprend sans clic)'), null, null, 'desk'], // (au doigt, le jeu se met de lui-même en plein écran quand le navigateur le permet, touchFullscreen ; sur un iPhone, cette case n'y changerait rien)
   ]],
   [_t('Audio'), [
     ['range', 'volume', _t('Volume général'), 0, 1, 0.05, (v) => Math.round(v * 100) + PCT, () => setVolume(Settings.volume)],
@@ -359,12 +367,19 @@ const KEYS_HELP = [ // ce qui ne se change pas : les touches des actions sont da
 const TRACKPAD_HELP = [ // pavé tactile (09qe-pavetactile.js) : la souris, sans molette ni clic qui tire
   [_t('Pavé tactile'), _t('Glisser pour viser, double clic ou toucher à deux doigts pour épauler. Le tir part tout seul quand le réticule est sur un ennemi')], [_t('Échap'), _t('Menu pause : classe, options, quitter')],
 ];
-const TOUCH_HELP = [
-  [_t('Joystick (à gauche)'), _t('Se déplacer. Poussé au-delà du cercle, il fait sprinter (réglable avec le bouton Courir)')], [_t('Glisser (à droite)'), _t('Regarder autour de soi')],
-  [_t('Boutons de tir'), _t('Tirer. Le doigt peut glisser pour regarder')], [_t('Viser'), _t('Un appui épaule, un autre range. Un appui long vise tant que le doigt reste posé')],
+/* (la course, le tir et la visée suivent les réglages du joueur, comme l'aide de la première partie : touchHelpShow, 09q-tactile.js ; un bouton retiré de sa
+   disposition n'y est pas : celui du souffle ne figure pas dans celle d'origine) */
+const touchHelpBtn = (id, k, d) => (touchLayOff(id) ? [] : [[k, d]]); // (09qb-tactile-layout.js)
+const touchHelpRows = () => [
+  ...(Settings.tcRun === 'button' ? [[_t('Joystick (à gauche)'), _t('Se déplacer')], [_t('Bouton Courir'), _t('Un appui fait sprinter tant que le joystick est poussé')]]
+    : [[_t('Joystick (à gauche)'), _t('Se déplacer. Poussé au-delà du cercle, il fait sprinter. Un bouton Courir existe aussi dans Options, Jeu')]]), [_t('Glisser (à droite)'), _t('Regarder autour de soi')],
+  Settings.tcAuto ? [_t('Tirer'), _t('Le tir part tout seul quand le réticule est sur un ennemi')] : [_t('Boutons de tir'), _t('Tirer. Le doigt peut glisser pour regarder')],
+  [_t('Viser'), Settings.tcDblAds ? _t('Toucher deux fois l\u0027écran à droite, et de nouveau pour ranger l\u0027arme') : _t('Un appui épaule, un autre range. Un appui long vise tant que le doigt reste posé')],
+  ...touchHelpBtn('breath', _t('Retenir son souffle'), _t('En lunette, garder le doigt sur le bouton stabilise le tir')),
   [_t('Sauter, s\u0027accroupir'), _t('S\u0027accroupir en sprintant fait une glissade')], [_t('Recharger, changer d\u0027arme'), _t('Boutons à droite de l\u0027écran')],
-  [_t('Grenade'), _t('Appuyer dégoupille, relâcher lance')], [_t('Désigner'), _t('Un appui marque ce que vous regardez. Maintenu puis glissé, il donne un ordre à votre équipe')], [_t('Couteau'), _t('Un appui donne un coup. Maintenu, il sort le couteau pour courir plus vite. Changer d\u0027arme le range')], [_t('Ramasser'), _t('Le bouton de ramassage apparaît près d\u0027une arme au sol')],
-  [_t('Séries d\u0027éliminations'), _t('Boutons jaunes à gauche, quand elles sont prêtes')], [_t('Pause, scores, discussion'), _t('Boutons en haut à droite')], [_t('Disposition'), _t('Options, Jeu : déplacer, agrandir ou retirer chaque bouton')],
+  ...touchHelpBtn('grapple', _t('Grappin'), _t('Viser le haut d\u0027un mur et toucher le bouton. Il vous hisse dessus. Absent en survie')),
+  ...touchHelpBtn('nade', _t('Grenade'), _t('Appuyer dégoupille, relâcher lance')), ...touchHelpBtn('ping', _t('Désigner'), _t('Un appui marque ce que vous regardez. Maintenu puis glissé, il donne un ordre à votre équipe')), ...touchHelpBtn('knife', _t('Couteau'), _t('Un appui donne un coup. Maintenu, il sort le couteau pour courir plus vite. Changer d\u0027arme le range')), [_t('Ramasser'), _t('Le bouton de ramassage apparaît près d\u0027une arme au sol')],
+  [_t('Séries d\u0027éliminations'), _t('Boutons jaunes en bas de l\u0027écran, quand elles sont prêtes')], [_t('Pause, scores, discussion'), _t('Boutons en haut à droite')], [_t('Disposition'), _t('Options, Jeu : déplacer, agrandir ou retirer chaque bouton')],
 ];
 /* Aide de la manette (Options, Commandes) : les noms de boutons deviennent les glyphes des invites (09x-invites.js) */
 const PAD_HELP_BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, Menu: 9 };
@@ -405,7 +420,8 @@ function mountOptions(root) {
     if (!rows) {
       if (!TOUCH.on) { const hb = document.createElement('h4'); hb.className = 'keys-h'; hb.textContent = _t('Touches du clavier'); body.appendChild(hb); O.syncs.push(bindEditor(body)); } // touches du clavier modifiables (08a-binds.js), relues à chaque ouverture des Options
       const hk = document.createElement('h4'); hk.className = 'keys-h'; hk.textContent = TOUCH.on ? _t('Écran tactile') : _t('Souris et touches fixes'); body.appendChild(hk);
-      const dl = document.createElement('dl'); dl.className = 'keys'; dl.innerHTML = (TOUCH.on ? TOUCH_HELP : trackpadOn() ? TRACKPAD_HELP : KEYS_HELP).map(([k, d]) => `<dt>${k}</dt><dd>${d}</dd>`).join(''); body.appendChild(dl);
+      const dl = document.createElement('dl'), fill = () => { dl.innerHTML = (TOUCH.on ? touchHelpRows() : trackpadOn() ? TRACKPAD_HELP : KEYS_HELP).map(([k, d]) => `<dt>${k}</dt><dd>${d}</dd>`).join(''); };
+      dl.className = 'keys'; fill(); body.appendChild(dl); O.syncs.push(fill); // (relue à chaque réglage : un tir ou une visée changés dans la pause se lisent aussi dans les Options du menu)
       if (!PAD.seen && !PAD.drive) return; // la manette n'apparaît qu'une fois qu'une manette s'est manifestée (09qc-manette.js)
       const h = document.createElement('h4'); h.className = 'keys-h'; h.textContent = _t('Manette (Xbox, PlayStation, 8BitDo...)'); body.appendChild(h);
       const dp = document.createElement('dl'); dp.className = 'keys'; dp.innerHTML = PAD_HELP.map(([k, d]) => `<dt>${padHelpKey(k)}</dt><dd>${d}</dd>`).join(''); body.appendChild(dp); return;
@@ -417,7 +433,7 @@ function mountOptions(root) {
       if (cls === 'menu' && root.id !== 'optMenu') continue; // réglage hors partie : absent du menu pause
       if (PAD_KEYS.has(r[1]) && !PAD.seen) continue; // réglages de la manette : une fois qu'une manette s'est manifestée
       if (cls === 'touch' && !TOUCH.on) continue; // réglage des commandes tactiles : seulement avec les commandes tactiles
-      if (cls === 'desk' && TOUCH.on) continue; // réglage du HUD de l'ordinateur et de la manette : inutile au doigt
+      if ((cls === 'desk' || cls === 'trackpad') && TOUCH.on) continue; // réglage du HUD de l'ordinateur et de la manette, ou du pavé tactile : inutile au doigt (caché par la feuille de style, il laissait le titre de son groupe seul)
       if (head) { const h = document.createElement('h4'); h.className = 'og'; h.textContent = head; body.appendChild(h); head = null; }
       const kind = r[0], row = document.createElement(kind === 'button' || kind === 'select' ? 'div' : 'label'); row.className = 'orow';
       if (cls === 'trackpad' || (cls === 'assist' && !TOUCH.on && !PAD.seen)) row.dataset.tp = '1'; // au pavé tactile seulement (shell.html) ; l'assistance à la visée : au doigt, à la manette ou au pavé, jamais à la souris
@@ -472,7 +488,10 @@ function mountOptions(root) {
     const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.textContent = name;
     b.addEventListener('click', () => { show(i); sfxUi('tab'); }); tabs.appendChild(b);
   });
-  O.rebuild = () => show(cur);
+  O.rebuild = () => { // la rangée où l'on est garde le focus
+    const a = document.activeElement, row = a && body.contains(a) ? a.closest('.onav') : null, k = row ? [...body.querySelectorAll('.onav')].indexOf(row) : -1;
+    show(cur); const n = k >= 0 && lmWantFocus() ? body.querySelectorAll('.onav')[k] : null; if (n) n.focus({ preventScroll: true });
+  };
   show(0); OPTS.push(O); return O;
 }
 /* Met à jour les autres instances (menu et pause) après un changement */
@@ -485,7 +504,7 @@ function syncSettings() { syncOptions(); }
    o = { map, mode, diff, bots (en ligne : 0 ou 1), limit, time, online, edit, pubOk, pub, set(clé, valeur) } ; edit faux : lecture seule (invité d'un salon). */
 function matchRows(o) {
   const MD = MODES[o.mode] || MODES.tdm, ffa = o.mode === 'ffa', diffs = DIFF.map((d, i) => [i, d.name]), set = (k) => (v) => o.set(k, v), dis = !o.edit;
-  const teams = !o.online ? MD.teams : ffa ? (o.bots ? _t('Jusqu\u0027à 8 joueurs, complétés par des bots') : _t('Chacun pour soi, joueurs humains seulement'))
+  const teams = !o.online ? MD.teams : o.mode === 'zombie' ? _t('Jusqu\u0027à 8 survivants contre les morts') : ffa ? (o.bots ? _t('Jusqu\u0027à 8 joueurs, complétés par des bots') : _t('Chacun pour soi, joueurs humains seulement'))
     : o.bots ? _t('6 contre 6, complétés par des bots') : _t('Deux équipes, joueurs humains seulement');
   const rows = [];
   if (dis) rows.push({ k: 'note', text: o.note || _t('Réglés par l\u0027hôte') });
@@ -591,10 +610,13 @@ function menuLaunch(F) {
     uiGo('deploy');
   });
 }
+/* Avec qui l'on joue : en ligne, seul, ou avec des équipiers. Une survie avec des compagnons n'est pas une partie « solo » : le chargement, la pause, les
+   résultats, le Profil et les records disent la même chose (jusqu'à la 6.5.1, les uns la disaient solo, les autres avec des équipiers) */
+function withWho() { return MATCH.online ? _t('Match en ligne') : MATCH.mode === 'zombie' && SV.mates > 0 ? _t('Avec des équipiers') : _t('Solo'); }
 /* Écran de chargement : vraie progression de la carte (09a-loading.js) ; en ligne, attente des autres joueurs */
 async function menuLoading(F) {
   const m = mapById(F.map || Settings.map), bar = $('mlBar'), msg = $('mlMsg');
-  $('mlName').textContent = m.name; $('mlDesc').textContent = m.desc; $('mlMode').textContent = (F.online ? MODES[NET.cfg.mode] || MODES.tdm : MODES[Settings.mode] || MODES.tdm).name + ' · ' + (F.online ? _t('en ligne') : _t('solo'));
+  $('mlName').textContent = m.name; $('mlDesc').textContent = m.desc; $('mlMode').textContent = (F.online ? MODES[NET.cfg.mode] || MODES.tdm : MODES[Settings.mode] || MODES.tdm).name + ' · ' + (F.online ? _t('en ligne') : Settings.mode === 'zombie' && Settings.survMates > 0 ? _t('avec des équipiers') : _t('solo'));
   // illustration en fond, avec un lent travelling avant relancé à chaque chargement
   const art = $('mlMap'); setMapArt(art, m); art.style.animation = 'none'; void art.offsetWidth; art.style.animation = '';
   $('mlWait').classList.add('hidden'); $('mlBack').classList.add('hidden'); $('mlRep').classList.add('hidden'); $('mlSafe').classList.add('hidden');
@@ -712,9 +734,9 @@ addEventListener('keydown', (e) => {
   const st = MATCH.state;
   // sans capture de la souris, Échap ne déclenche pas la pause de lui-même
   // plein écran avec verrou du clavier : Échap arrive à la page, qui rend elle-même la capture (reprise sans clic)
-  if (st === 'playing' && e.code === 'Escape' && LOCK.kbLock && document.pointerLockElement && !e.repeat) { e.preventDefault(); pauseGame(); LOCK.scriptExit = true; document.exitPointerLock(); return; }
+  if (st === 'playing' && e.code === 'Escape' && LOCK.kbLock && document.pointerLockElement && !e.repeat) { e.preventDefault(); pauseGame(); return; }
   // pendant la relecture d'une mort, en solo : la pause s'ouvrira à son terme (endKillcam)
-  if (st === 'killcam' && e.code === 'Escape' && !MATCH.online && !e.repeat) { PARC.away = 'esc'; if (LOCK.kbLock && document.pointerLockElement) { e.preventDefault(); LOCK.scriptExit = true; document.exitPointerLock(); } return; }
+  if (st === 'killcam' && e.code === 'Escape' && !MATCH.online && !e.repeat) { PARC.away = 'esc'; if (LOCK.kbLock && document.pointerLockElement) { e.preventDefault(); lockFree(); } return; }
   // (pas sur une répétition de touche, ni juste après une reprise : le même appui ne doit pas rouvrir la pause)
   if (st === 'playing' && e.code === 'Escape' && (LOCK.fallback || LOCK.quiet || $('lockPrompt').classList.contains('show'))) { if (!e.repeat && performance.now() - LOCK.resumeT > 600) pauseGame(); return; }
   if (e.code === 'Escape' && e.repeat && (st === 'paused' || st === 'playing')) return;

@@ -9,7 +9,7 @@
    Suite : aucun minuteur sur les résultats du solo, et « Carte suivante » enchaîne sans repasser par les menus.
    Garde : une erreur dans un morceau du jeu ne fige plus l'image (safe) ; elle est notée une fois, le reste continue.
    ========================================================================== */
-const PARC = { paid: true, ask: false, askT: 0, endMax: 0, endT: 0, drawT: 0, cw: 0, ch: 0, away: false }; // away : la fenêtre ou la souris a été quittée pendant la relecture d'une mort ('esc' : Échap)
+const PARC = { paid: true, cut: false, ask: false, askT: 0, endMax: 0, endT: 0, drawT: 0, cw: 0, ch: 0, away: false }; // cut : l'hôte est parti ou la liaison est perdue (netLost, 09c-net.js), le joueur n'a pas abandonné ; away : la fenêtre ou la souris a été quittée pendant la relecture d'une mort ('esc' : Échap)
 
 /* ---------- Pause ---------- */
 /* La partie solo est arrêtée derrière le menu pause */
@@ -23,9 +23,9 @@ function pauseDraws(now) {
   if (c.width !== PARC.cw || c.height !== PARC.ch) { PARC.cw = c.width; PARC.ch = c.height; pauseStir(); }
   return (UI.pm === 'options' && soloPaused()) || now < PARC.drawT;
 }
-/* Les résultats du solo restent tant qu'on veut, derrière un voile presque noir : au bout de 15 s, la carte n'y est plus redessinée (un téléphone posé
-   là chauffait et se vidait pour une image que personne ne voit) */
-function endStill(now) { return MATCH.state === 'ended' && !MATCH.online && now > PARC.endT; }
+/* Les résultats du solo, et ceux d'une partie en ligne dont l'hôte est parti, restent tant qu'on veut, derrière un voile presque noir : au bout de 15 s, la
+   carte n'y est plus redessinée (un téléphone posé là chauffait et se vidait pour une image que personne ne voit) */
+function endStill(now) { return MATCH.state === 'ended' && (!MATCH.online || endAlone()) && now > PARC.endT; }
 for (const ev of ['click', 'keydown', 'pageshow']) addEventListener(ev, () => { if (soloPaused()) pauseStir(); }, true);
 /* Le son et le HUD de la partie s'éteignent avec la pause du solo et reviennent à la reprise (ses chiffres sont dans les tuiles de la pause ; derrière,
    ils se lisaient en double à travers le voile). Les sons du menu passent à côté (uiOut, 05-audio.js). Les annonces en attente ne sont pas perdues,
@@ -60,13 +60,15 @@ function matchLive() { return !PARC.paid && ['playing', 'paused', 'killcam', 'fi
 /* Paye la partie, une seule fois : le record de survie et, sans compte, l'XP gardée sur l'appareil. result : win, loss, draw, ou quit (quittée avant la
    fin : tout ce qui a été gagné, sans la prime de partie finie) */
 function matchPay(result) {
+  const cut = PARC.cut && result === 'quit'; PARC.cut = false;
   if (PARC.paid) return;
   PARC.paid = true;
   if (survOn()) survRecCheck();
   carr(); // (lu avant que l'XP de cette partie ne compte : un nouveau joueur passait pour un ancien, 09jc-carriere.js)
   arsLocalXp(result);
-  carrAdd(result, ARS.gain ? ARS.gain.xp : 0); // les chiffres du Profil (09jc-carriere.js)
+  carrAdd(cut ? 'cut' : result, ARS.gain ? ARS.gain.xp : 0); // les chiffres du Profil (09jc-carriere.js)
   ARS.mid = 0; // (payée : sa part ne se retire plus de ce qu'un autre onglet range, arsRelire)
+  netLevelSync(); // sans compte aussi, un niveau gagné est annoncé au salon (avec un compte : acctChanged, 09j-compte.js)
 }
 /* La page se cache ou se ferme en pleine partie : le record de survie est écrit tout de suite, et l'XP de la partie jusqu'ici est rendue pour être
    écrite avec la sauvegarde (arsFlush). Rien n'est clos en mémoire : si la partie continue, sa vraie fin récrit le tout */
@@ -116,11 +118,15 @@ function endReplay(map) {
   if (map && map !== Settings.map) { Settings.map = map; soloKeep(); saveSettings(); }
   toMenu('solo'); menuLaunch({ online: false, map: Settings.map, deploy: () => startMatch() });
 }
+/* Résultats d'une partie en ligne dont le salon n'existe plus (netLost, 09c-net.js) */
+function endAlone() { return !!MATCH.online && !NET.on && !SRV.on; }
 /* Les boutons du bas : en solo, Menu principal, Carte suivante et Rejouer, sans minuteur (personne n'attend) ; en ligne, le retour au salon et son
-   minuteur, qui laisse le temps de lire à qui touche l'écran (endStay) */
+   minuteur, qui laisse le temps de lire à qui touche l'écran (endStay) ; le salon fermé, la raison et Menu principal */
 function endButtons() {
-  const on = !!MATCH.online, nx = on ? '' : nextMapId();
-  $('againBtn').textContent = on ? _t('Retour au salon') : _t('Rejouer');
+  const on = !!MATCH.online, seul = endAlone(), nx = on ? '' : nextMapId();
+  $('againBtn').textContent = seul ? _t('Menu principal') : on ? _t('Retour au salon') : _t('Rejouer');
+  if (seul) { $('endTimer').textContent = NET.status; clearAircraft(); clearRockets(); } // (comme les résultats du solo : endMatch)
+  $('end').querySelector('.end-tbar').classList.toggle('hidden', seul);
   $('menuBtn').classList.toggle('hidden', on);
   $('nextBtn').classList.toggle('hidden', !nx);
   if (nx) { $('nextBtn').dataset.map = nx; $('nextBtn').title = mapById(nx).name; $('nextMap').textContent = mapById(nx).name; }

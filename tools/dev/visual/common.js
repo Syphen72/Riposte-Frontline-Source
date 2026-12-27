@@ -18,6 +18,7 @@ async function openGame(o = {}) {
   pg.setDefaultNavigationTimeout(240000); // (machine chargée : la page de 4 Mo peut mettre plus de 30 s à s'ouvrir)
   // la garde du jeu (safe, src/09la-parcours.js) rattrape les erreurs pour que l'image ne se fige pas : ici elle les laisse passer, un banc doit les voir (o.safe la rend au jeu)
   if (!o.safe) await pg.addInitScript('window.GAME_STRICT = true');
+  // o.fonts : les vraies polices du jeu (réseau) ; sans elles, celles de l'appareil, souvent plus larges, pas toujours : une mise en page se juge avec les vraies
   if (o.init) await pg.addInitScript(o.init); // o.init : script exécuté avant la page (simuler le mode application, par exemple)
   const logs = [];
   // (6.3.1) la liste reste vivante : avant, openGame en rendait une copie prise au chargement, et les erreurs levées pendant un banc n'y
@@ -29,7 +30,7 @@ async function openGame(o = {}) {
     if (u.includes('three@0.147.0/')) return r.fulfill({ path: path.join(HERE, 'node_modules/three', u.split('three@0.147.0/')[1]), contentType: 'application/javascript' });
     if (u.includes('@pmndrs/assets@1.7.0/') && !o.noHdri) return r.fulfill({ path: path.join(HERE, 'node_modules/@pmndrs/assets', u.split('@pmndrs/assets@1.7.0/')[1]), contentType: 'application/javascript', headers: { 'Access-Control-Allow-Origin': '*' } });
     if (o.noHdri && u.includes('/tex/hdri_')) return r.abort();
-    if (u.includes('@pmndrs') || u.includes('peerjs') || u.includes('fonts.g') || u.endsWith('.mp3') || u.includes('version.json')) return r.abort();
+    if (u.includes('@pmndrs') || u.includes('peerjs') || (u.includes('fonts.g') && !o.fonts) || u.endsWith('.mp3') || u.includes('version.json')) return r.abort();
     return r.continue();
   });
   await pg.goto(o.url || 'file://' + (o.page || path.join(REPO, 'dist/breachline.html'))); // o.url : page servie par tools/dev/api-dev.js (comptes)

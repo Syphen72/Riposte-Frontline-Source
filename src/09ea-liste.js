@@ -23,7 +23,7 @@
    Communs : disabled, hidden, sub (seconde ligne sous le libellé). Une rangée qu'on règle porte _adj(d) (gauche, droite) : la navigation de
    09qc-manette.js (padNav) s'en sert, le clavier aussi ; A et Entrée font un clic.
    ========================================================================== */
-const LM = { all: [], scr: {} }; // scr : la liste de chaque écran (uiBack referme d'abord son sous-menu)
+const LM = { all: [], scr: {}, hold: 0 }; // scr : la liste de chaque écran (uiBack referme d'abord son sous-menu) ; hold : rien ne se choisit ni ne se quitte avant cette heure (netLost)
 const LM_ITEM = '.lrow, .lcard'; // ce qui prend le focus dans une liste
 const lmWantFocus = () => !(TOUCH.on && !PAD.drive); // au doigt, rien n'est en surbrillance à l'arrivée
 /* root : l'écran ; o = { pages, home, col (le menu), stage (la scène), panel (le sous-menu), preview (l'encart sous le menu), preview2 (le même,
@@ -42,7 +42,7 @@ function lmMount(root, o) {
   root.addEventListener('click', (e) => lmClick(L, e));
   root.addEventListener('keydown', (e) => {
     const it = e.target.closest && e.target.closest(LM_ITEM);
-    if (it && e.target === it && lmOwns(L, it) && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); it.click(); }
+    if (it && e.target === it && lmOwns(L, it) && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!e.repeat) it.click(); } // (une touche restée enfoncée ne choisit qu'une fois)
   });
   // une seule surbrillance : la souris pose le focus sur la rangée survolée (pas pendant la navigation à la manette ou au clavier, où le survol est éteint)
   root.addEventListener('pointerover', (e) => {
@@ -262,7 +262,7 @@ function lmCard(L, r) {
 /* Un clic (souris, doigt, A, Entrée) sur une rangée */
 function lmClick(L, e) {
   const it = e.target.closest && e.target.closest(LM_ITEM); if (!it || !lmOwns(L, it)) return;
-  if (it.getAttribute('aria-disabled') === 'true') return;
+  if (it.getAttribute('aria-disabled') === 'true' || performance.now() < LM.hold) return;
   const r = it._r; if (!r) return;
   if (r.k === 'seg') { const sb = e.target.closest('.seg button'), ar = e.target.closest('.la[data-d]'); if (sb && it.contains(sb)) lmSet(L, it, sb.dataset.v); else lmStep(L, it, ar ? +ar.dataset.d : 1, true); return; }
   if (r.k === 'text') { if (e.target !== r.input) r.input.focus(); return; }

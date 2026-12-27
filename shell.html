@@ -290,7 +290,7 @@ body.touch .mfoot .link { padding: 10px 6px; margin: -4px -6px; } /* prise du do
 .lm-open .lrow.cur { color: var(--paper); border-left-color: var(--acc); background: linear-gradient(90deg, rgba(246,196,69,.2), rgba(246,196,69,.03) 90%); }
 .lm-open .lrow.cur .lv { color: var(--acc); }
 #netList .lnote:first-child { margin-top: 0; }
-#netList #netDiag { margin: 8px 0 0 24px; }
+#netList #netDiag, #netPanel #netDiag { margin: 8px 0 0 24px; }
 /* aperçu de la carte sous le menu : illustration, nom, mode */
 .lb-prev { position: relative; flex: 0 1 auto; min-height: 0; aspect-ratio: 16 / 9; max-height: 28vh; overflow: hidden; background: var(--ink-3); border: 1px solid var(--line-2); }
 .lb-prev[hidden] { display: none; }
@@ -410,8 +410,9 @@ div.lb-foot { display: flex; justify-content: flex-end; }
 /* un joueur : niveau (ou « Bot »), nom, étiquettes ; le sien marqué de jaune, les places des bots estompées */
 .lrow.k-player { justify-content: flex-start; gap: 12px; min-height: 44px; margin-bottom: 4px; padding: 3px 10px 3px 12px; font-size: 19px; font-weight: 600; letter-spacing: .03em; text-transform: none; color: var(--paper); background: rgba(10,11,9,.62); }
 .lrow.k-player .plv { flex: none; display: grid; place-items: center; min-width: 34px; height: 28px; padding: 0 4px; font-size: 15px; font-weight: 700; letter-spacing: .04em; color: var(--paper); background: rgba(242,238,227,.1); border: 1px solid var(--line-2); }
-.lrow.k-player .ll { flex: 1 0 auto; white-space: nowrap; }
-.lrow.k-player .lv { flex: 0 1 auto; min-width: 0; max-width: none; gap: 6px; flex-wrap: nowrap; justify-content: flex-end; overflow: hidden; }
+/* (les étiquettes passent sur deux rangs avant d'être coupées, le nom ne se raccourcit qu'après : « hôte » suivi de « en partie » perdait sa première lettre) */
+.lrow.k-player .ll { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lrow.k-player .lv { flex: 0 1000 auto; min-width: min-content; max-width: none; gap: 3px 6px; flex-wrap: wrap; justify-content: flex-end; }
 .lrow.k-player .ptag { flex: none; white-space: nowrap; }
 .lrow.k-player .ptag { padding: 1px 7px; font-style: normal; font-size: 13px; font-weight: 700; letter-spacing: var(--track); text-transform: uppercase; color: var(--dim); border: 1px solid var(--line-2); }
 .lrow.k-player.me { box-shadow: inset 3px 0 0 var(--acc); }
@@ -496,9 +497,9 @@ div.lb-foot { display: flex; justify-content: flex-end; }
   .lb-cols { grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: calc(var(--u) * 1.6) calc(var(--u) * 3); }
   .lb-h { margin-bottom: calc(var(--u) * 1.2); }
   .lrow.k-player { min-height: max(26px, calc(var(--u) * 7)); margin-bottom: 2px; gap: 8px; padding: 1px 6px 1px 8px; font-size: calc(var(--u) * 3.4); }
-  .lrow.k-player .plv { min-width: calc(var(--u) * 6.6); height: calc(var(--u) * 5); font-size: calc(var(--u) * 2.8); }
-  .lrow.k-player.bot .plv { font-size: max(9px, calc(var(--u) * 2.3)); }
-  .lrow.k-player .ptag { padding: 0 4px; font-size: max(9px, calc(var(--u) * 2.4)); }
+  .lrow.k-player .plv { min-width: calc(var(--u) * 6.6); height: calc(var(--u) * 5); font-size: max(11px, calc(var(--u) * 2.8)); }
+  .lrow.k-player.bot .plv { font-size: max(11px, calc(var(--u) * 2.3)); }
+  .lrow.k-player .ptag { padding: 0 4px; font-size: max(11px, calc(var(--u) * 2.4)); }
   .lrow.k-art { min-height: calc(var(--u) * 12); gap: 10px; padding: 4px 8px 4px 6px; }
   .lrow.k-art .lart { width: calc(var(--u) * 17); }
   div.lb-foot .link { padding: 10px 8px; margin: -8px; font-size: max(12px, calc(var(--u) * 3.2)); } /* (la marge rend au pied la place prise : seule la prise du doigt grandit) */
@@ -507,8 +508,8 @@ div.lb-foot { display: flex; justify-content: flex-end; }
   .lp-body.maps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--u) * 2); }
   .mapcard::after { padding-top: 37%; } /* un peu plus haut : l'étiquette (choisie, bientôt) reste au-dessus du nom */
   .mapcard .mt { padding: 0 calc(var(--u) * 2); font-size: calc(var(--u) * 3.8); }
-  .mapcard .mg { padding: 1px calc(var(--u) * 2) calc(var(--u) * 1.4); font-size: max(10px, calc(var(--u) * 2.8)); }
-  .mapcard .mb { top: 5px; right: 5px; padding: 1px 6px; font-size: max(9px, calc(var(--u) * 2.4)); }
+  .mapcard .mg { padding: 1px calc(var(--u) * 2) calc(var(--u) * 1.4); font-size: max(11px, calc(var(--u) * 2.8)); }
+  .mapcard .mb { top: 5px; right: 5px; padding: 1px 6px; font-size: max(11px, calc(var(--u) * 2.4)); }
   .lrow.primary { min-height: max(40px, var(--hit)); margin-top: calc(var(--u) * 2); padding: 4px calc(var(--u) * 6) 2px; font-size: calc(var(--u) * 5.6); }
   .lrow.k-text.bare { padding-left: 14px; }
   .lrow.k-text.bare input.li { width: calc(var(--u) * 44); }
@@ -870,6 +871,8 @@ body.touch #lgTabs button { min-height: 36px; }
 .cls[aria-selected="true"] { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc); background: linear-gradient(90deg, rgba(246,196,69,.17), rgba(246,196,69,.04)); }
 .padnav .cls[aria-selected="true"]:focus, .kbnav .cls[aria-selected="true"]:focus { box-shadow: 0 0 0 1px var(--acc), 0 0 0 7px rgba(0,0,0,.55); }
 .cp-detail { min-width: 0; }
+.cp-detail.suite::after { content: ""; position: sticky; bottom: 0; display: block; height: 34px; margin-top: -34px; pointer-events: none; /* il en reste plus bas (suiteVoir, 09e-menus.js) */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10'%3E%3Cpath d='M2 2l6 6 6-6' fill='none' stroke='%23f6c445' stroke-width='2.4'/%3E%3C/svg%3E") 50% 78% / 15px auto no-repeat, linear-gradient(to top, rgba(8,9,7,.96) 30%, rgba(8,9,7,0)); }
 
 /* Atelier de classe : l'en-tête et le nom de la classe sur une ligne ; à gauche l'emplacement (arme principale, pistolet) et les armes (la liste
    défile dans son cadre) ; à droite le visuel 3D de l'arme et, dessous, son niveau, ses accessoires et ses statistiques (qui défilent dans leur
@@ -992,6 +995,7 @@ body.touch #lgTabs button { min-height: 36px; }
 /* onglet Séries : cartes à icône (même famille que les armes), emplacements de la classe et détail ; pas de visuel 3D */
 .ars-stage.series #arsView, .ars-stage.series #arsPop { display: none; }
 .ars-ksc .ic { display: grid; place-items: center; width: 100%; aspect-ratio: 5 / 2; background: #181b14; }
+.ars-ksc[aria-selected="true"] .ic { justify-items: end; padding-right: 9%; } /* (à côté de l'étiquette « Choisie », pas dessous) */
 .ars-ksc .ic svg { width: 34%; height: 62%; fill: none; stroke: var(--acc); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .ars-kss { list-style: none; margin: 0 0 4px; padding: 0; display: grid; gap: 6px; }
 .ars-kss li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 12px; background: rgba(242,238,227,.06); border: 1px solid var(--line-2); }
@@ -1379,13 +1383,13 @@ details.rel[open] > summary::before { transform: rotate(45deg) translate(-2px, -
 .ps-mt > span:last-child { font-size: var(--fs-xs); font-weight: 700; letter-spacing: var(--track-w); text-transform: uppercase; color: var(--dim); }
 .ps-card { min-width: 0; padding: 14px 18px 16px; background: var(--panel); border: 1px solid var(--line); }
 .ps-score { grid-column: span 4; } .ps-time { grid-column: span 2; } .ps-me { grid-column: span 4; } .ps-cls { grid-column: span 2; }
-.ps-teams { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
-.ps-t { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n s" "r r"; align-items: end; gap: 6px 10px; }
-.ps-t > span { grid-area: n; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-s); font-weight: 700; letter-spacing: var(--track); text-transform: uppercase; }
+.ps-teams { display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(min-content, 1fr); gap: 24px; }
+.ps-t { display: grid; grid-template-columns: minmax(min-content, 1fr) auto; grid-template-areas: "n s" "r r"; align-items: end; gap: 6px 10px; }
+.ps-t > span { grid-area: n; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; line-height: 1.15; font-size: var(--fs-s); font-weight: 700; letter-spacing: var(--track); text-transform: uppercase; }
 .ps-t > b { grid-area: s; font: 700 clamp(30px, 5vh, 44px)/1 var(--hud); font-variant-numeric: tabular-nums; }
 .ps-t em, .eb-cap em, .boards caption em, #deathWeap em { display: inline-block; margin-left: 6px; padding: 2px 8px; font: 700 var(--fs-xs)/1.2 var(--hud); font-style: normal; letter-spacing: var(--track); text-transform: uppercase; vertical-align: .12em; color: var(--ink); background: rgba(242,238,227,.9); }
-/* (survie : « Morts restants » ne se coupe pas, il passe à la ligne) */
-.ps-score.sv .ps-teams { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } .ps-score.sv .ps-t > span { white-space: normal; line-height: 1.15; }
+.ps-t em { margin-left: 0; } /* (un nom d'équipe et son étiquette « Vous », « Meilleur adversaire », « Morts restants » : à la ligne plutôt que coupés) */
+.ps-score.sv .ps-teams { grid-template-columns: minmax(min-content, 2fr) minmax(min-content, 3fr); }
 .ps-bar { grid-area: r; display: block; height: 6px; background: rgba(0,0,0,.5); box-shadow: inset 0 0 0 1px rgba(242,238,227,.08); }
 .ps-bar i { display: block; height: 100%; transform-origin: left; transform: scaleX(0); transition: transform var(--t3) var(--ease); }
 .ps-t.a > span, .ps-t.a > b { color: var(--ally); } .ps-t.a .ps-bar i { background: var(--ally); }
@@ -1396,8 +1400,10 @@ details.rel[open] > summary::before { transform: rotate(45deg) translate(-2px, -
 .ps-kd div { display: flex; flex-direction: column; gap: 4px; }
 .ps-kd b { font: 700 clamp(28px, 4.6vh, 40px)/1 var(--hud); font-variant-numeric: tabular-nums; }
 .ps-kd span { font-size: var(--fs-xs); font-weight: 700; letter-spacing: var(--track); text-transform: uppercase; color: var(--dim); }
-/* (survie : quatre chiffres sur un seul rang, un libellé long passe sur deux lignes) */
+/* (survie : quatre chiffres sur un seul rang, un libellé long passe sur deux lignes ; dans une carte étroite, celle d'une tablette, deux rangs, sinon un score à
+   six chiffres en sort) */
 .ps-kd.n4 { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 8px 22px; } .ps-kd.n4 span { line-height: 1.15; } .ps-kd.n4 b { white-space: nowrap; }
+.ps-me { container-type: inline-size; } @container (max-width: 400px) { .ps-kd.n4 { grid-template-columns: repeat(2, auto); gap: 12px 32px; } }
 .ps-cls b { display: block; font: 700 clamp(22px, 3.6vh, 30px)/1.1 var(--hud); letter-spacing: .02em; text-transform: uppercase; overflow-wrap: anywhere; }
 .ps-cls span { display: block; margin-top: 6px; font-size: var(--fs-s); line-height: 1.3; color: var(--dim); }
 
@@ -1410,8 +1416,9 @@ details.rel[open] > summary::before { transform: rotate(45deg) translate(-2px, -
    en bas à gauche (au doigt : au centre en bas) et discussion au-dessus. Bords : au moins 3 % de la hauteur et les zones sûres ; sur un écran
    ultralarge, les coins restent dans un cadre de 2:1 au centre (le regard ne va pas chercher les munitions au bord d'un écran de 21:9).
    Lisibilité sur la neige et le ciel clair : contour sombre du texte (--hud-ts) et plaques légères (--plate) derrière le score, les munitions et le fil. */
+#hud, #survHud { --hu: calc(clamp(.85px, calc(var(--app-h, 100vh) / 1000), 2.2px) * var(--hud-k, 1)); } /* (le calque de la survie, 09ia-survie.js, place son invite avec la même unité) */
 #hud { position: fixed; top: 0; left: 0; right: 0; height: var(--app-h, 100%); pointer-events: none; z-index: 10;
-  --hu: calc(clamp(.85px, calc(var(--app-h, 100vh) / 1000), 2.2px) * var(--hud-k, 1)); --hud-top: max(var(--st, 8px), 2.4vh);
+  --hud-top: max(var(--st, 8px), 2.4vh);
   --lane-top: calc(var(--hud-top) + 112 * var(--hu)); --msg-top: calc(var(--hud-top) + 246 * var(--hu));
   --hx: max(var(--sl, 16px), calc(var(--app-h, 100vh) * .03), calc(50vw - var(--app-h, 100vh))); --hxr: max(var(--sr, 16px), calc(var(--app-h, 100vh) * .03), calc(50vw - var(--app-h, 100vh)));
   --hb: max(var(--sb, 12px), calc(var(--app-h, 100vh) * .03));
@@ -1797,6 +1804,8 @@ body.touch .fpv-bat { right: 50%; transform: translateX(50%); } /* au doigt, le 
 .eb-cap { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 14px 6px; box-shadow: inset 0 3px 0 currentColor; font: 700 var(--fs-l)/1.1 var(--hud); letter-spacing: var(--track); text-transform: uppercase; }
 .eb-cap > span { min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 0; }
 .eb-cap b { font: 700 clamp(26px, 4vh, 36px)/1 var(--hud); font-variant-numeric: tabular-nums; }
+.eb-cap b small, .boards caption b small { margin-right: .5em; font: 600 var(--fs-xs)/1 var(--hud); letter-spacing: var(--track); color: var(--dim); } /* ce que compte le total (survie) */
+.eb-cap b { flex: none; white-space: nowrap; }
 .eb-cap em.win, .end-boards em.mvp, .ex-top em { color: var(--acc-ink); background: var(--acc); }
 .end-boards table { width: 100%; border-collapse: collapse; font-size: clamp(var(--fs-m), 1.8vh, 22px); font-variant-numeric: tabular-nums; }
 .end-boards th { padding: 5px 10px; text-align: right; font: 700 var(--fs-xs)/1.2 var(--hud); letter-spacing: var(--track); text-transform: uppercase; color: var(--dim); border-bottom: 1px solid var(--line-2); white-space: nowrap; }
@@ -2139,11 +2148,11 @@ body.touch .cd-go { font-size: calc(100 * var(--cu)); }
 #touch.auto .tc-ads:not(.ov) { --s: 20; --x: 0; --y: 2; }
 /* double toucher pour viser (Options, par défaut) : pas de bouton Viser, même en édition */
 #touch.dbl .tcb.tc-ads { display: none; }
-#tcEd { position: absolute; left: 50%; top: var(--st); translate: -50% 0; z-index: -1; display: flex; flex-direction: column; gap: calc(var(--u) * .8); width: calc(var(--u) * 76); max-width: calc(100% - 2 * var(--sl)); padding: calc(var(--u) * 1.2); background: rgba(12,14,11,.86); border-left: 3px solid var(--xp); }
+#tcEd { position: absolute; left: 50%; top: var(--st); translate: -50% 0; z-index: -1; display: flex; flex-direction: column; gap: calc(var(--u) * .8); width: calc(var(--u) * 86); max-width: calc(100% - 2 * var(--sl)); padding: calc(var(--u) * 1.2); background: rgba(12,14,11,.86); border-left: 3px solid var(--xp); }
 #tcEd.hidden { display: none; }
 #tcEd .ed-row { display: flex; align-items: center; gap: calc(var(--u) * .8); }
-#tcEd b { flex: 1; min-width: 0; font: 700 calc(var(--u) * 3) / 1.1 var(--hud); text-transform: uppercase; letter-spacing: .03em; color: var(--paper); }
-#tcEd button { flex: none; min-width: calc(var(--u) * 6); height: calc(var(--u) * 6.4); padding: 0 calc(var(--u) * 1.6); font: 700 calc(var(--u) * 2.5) / 1 var(--hud); text-transform: uppercase; color: var(--paper); background: rgba(236,229,211,.12); border: 1px solid rgba(236,229,211,.4); touch-action: manipulation; }
+#tcEd b { flex: 1; min-width: 0; font: 700 max(11px, calc(var(--u) * 3)) / 1.1 var(--hud); text-transform: uppercase; letter-spacing: .03em; color: var(--paper); }
+#tcEd button { flex: none; min-width: calc(var(--u) * 9.6); height: calc(var(--u) * 9.6); padding: 0 calc(var(--u) * 1.8); font: 700 max(11px, calc(var(--u) * 3)) / 1 var(--hud); text-transform: uppercase; color: var(--paper); background: rgba(236,229,211,.12); border: 1px solid rgba(236,229,211,.4); touch-action: manipulation; }
 #tcEd button.pri { background: var(--acc); border-color: var(--acc); color: var(--acc-ink); }
 #tcEd button:disabled { opacity: .35; }
 #tcEd .ed-row:nth-child(2) button { flex: 1; }
@@ -2151,7 +2160,7 @@ body.touch .cd-go { font-size: calc(100 * var(--cu)); }
 #tcEd .ed-share.hidden { display: none; }
 #tcEd textarea { width: 100%; box-sizing: border-box; height: calc(var(--u) * 11); resize: none; font: 11px/1.2 monospace; color: var(--paper); background: rgba(0,0,0,.5); border: 1px solid rgba(236,229,211,.3); }
 #tcEd .ed-share .ed-row button { flex: 1; }
-#tcEd p { margin: 0; min-height: 1em; font-size: calc(var(--u) * 2.6); color: var(--dim); }
+#tcEd p { margin: 0; min-height: 1em; font-size: max(11px, calc(var(--u) * 2.6)); color: var(--dim); }
 #touch.dead .tcb, #touch.dead #tcStick { display: none; }
 #touch.map .tcb { display: none; }
 #touch:not(.edit) .tcb:not(.on) { opacity: var(--tca, 1); } /* opacité des boutons (Options, touchAlpha) ; un bouton pressé reste plein */
@@ -2408,7 +2417,7 @@ body.touch #perf { top: auto; right: auto; left: var(--sl); bottom: var(--sb); }
   .cp { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: calc(var(--u) * 3); }
   .cls .cn { font-size: calc(var(--u) * 4.6); }
   #scr-multi .sfoot { gap: calc(var(--u) * 1.4); }
-  #scr-multi .sfoot .btn { font-size: calc(var(--u) * 3); padding: calc(var(--u) * 1.1) calc(var(--u) * 1.5); }
+  #scr-multi .sfoot .btn { font-size: max(11px, calc(var(--u) * 3)); padding: calc(var(--u) * 1.1) calc(var(--u) * 1.5); }
   #scr-multi #netStart { font-size: calc(var(--u) * 4.8); padding: calc(var(--u) * 1.5) calc(var(--u) * 3) calc(var(--u) * 1.1); white-space: nowrap; }
 }
 /* Menu principal sur écran court : logo, entrées, rappel d'installation et pied de page tiennent ensemble, même à 340 px de haut (navigateur et sa barre d'adresse) */
@@ -2493,13 +2502,20 @@ body.touch #perf { top: auto; right: auto; left: var(--sl); bottom: var(--sb); }
   .ps-t > span { font-size: var(--fs-xs); }
   .ps-t > b { font-size: calc(var(--u) * 7); }
   .ps-t em { padding: 1px 6px; font-size: var(--fs-xs); }
+  .ps-score.sv .ps-teams { grid-template-columns: fit-content(38%) minmax(0, 1fr); } /* (« Suivante dans », « Extraction » : à la ligne, jamais coupés) */
   .ps-bar { height: max(5px, calc(var(--u) * 1.2)); }
   .ps-rank { margin-top: calc(var(--u) * 1.4); font-size: var(--fs-xs); }
   .ps-big { font-size: calc(var(--u) * 8); }
   .ps-kd { gap: 2px calc(var(--u) * 5); }
-  .ps-kd b { font-size: calc(var(--u) * 6.4); }
+  /* survie : quatre chiffres sur deux rangs, chacun à côté de son nom (au-dessus, s'il manque de place) ; un long score reste dans sa carte et le panneau tient
+     sans défiler (contrôlé par tools/dev/visual/details.js) */
+  .ps-kd.n4 { grid-template-columns: repeat(2, auto); gap: calc(var(--u) * .8) calc(var(--u) * 4); } .ps-kd.n4 div { flex-flow: row wrap; align-items: baseline; gap: 0 6px; }
+  .ps-kd b { font-size: calc(var(--u) * 6.4); } .ps-kd.n4 b { font-size: calc(var(--u) * 5.6); } .ps-kd.n4 span { font-size: clamp(12px, calc(var(--u) * 3.2), var(--fs-xs)); }
   .ps-cls b { font-size: calc(var(--u) * 5); }
   .ps-cls span { margin-top: 2px; font-size: var(--fs-xs); }
+  @media (max-width: 720px) { /* téléphone étroit, en survie : le mode et la difficulté sur une seule ligne sous la carte, sinon le record passe sous le bord en français */
+    .ps-map.sv { min-height: calc(var(--u) * 16.5); } .ps-map.sv .ps-mt { flex-flow: row wrap; align-items: baseline; gap: 2px calc(var(--u) * 3); } .ps-map.sv .ps-mt > b { flex: 0 0 100%; }
+  }
   /* tenues : aperçu à gauche sur toute la hauteur, cartes à droite (seules elles défilent) ; pause : les cartes et une ligne d'explication */
   #scr-skins .shead { flex: none; }
   .sk { flex: 1 1 0; min-height: 0; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: calc(var(--u) * 3); align-items: stretch; }
@@ -2518,7 +2534,7 @@ body.touch #perf { top: auto; right: auto; left: var(--sl); bottom: var(--sb); }
   .sk-card .cn { font-size: calc(var(--u) * 4.6); }
   .sk-card .cw { font-size: calc(var(--u) * 3.4); }
   .sk-tx { padding: calc(var(--u) * 2) calc(var(--u) * 1.5) calc(var(--u) * 2) 0; gap: calc(var(--u) * .8); }
-  .sk-card .cb { font-size: calc(var(--u) * 3); padding: calc(var(--u) * .3) calc(var(--u) * 1.6); }
+  .sk-card .cb { font-size: max(11px, calc(var(--u) * 3)); padding: calc(var(--u) * .3) calc(var(--u) * 1.6); }
   .sk-h { font-size: calc(var(--u) * 3.4); margin-top: calc(var(--u) * 1); }
   .sk-h span { font-size: calc(var(--u) * 3.4); }
   .sk-lk { font-size: calc(var(--u) * 3.4); }
@@ -2533,20 +2549,20 @@ body.touch #perf { top: auto; right: auto; left: var(--sl); bottom: var(--sb); }
   #scr-arsenal .ars-name input { width: calc(var(--u) * 44); padding: calc(var(--u) * 1.2) calc(var(--u) * 9) calc(var(--u) * 1.2) calc(var(--u) * 2.4); font-size: calc(var(--u) * 4.4); background-size: calc(var(--u) * 4.2); background-position: right calc(var(--u) * 2.4) center; }
   .ars { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: calc(var(--u) * 3); }
   .ars-side { gap: calc(var(--u) * 2); }
-  #arsTabs { gap: calc(var(--u) * 1.2); }
-  .ars-slot { padding: calc(var(--u) * 1.2) calc(var(--u) * 1.6); gap: calc(var(--u) * .3); }
-  .ars-slot .sl { font-size: calc(var(--u) * 2.4); letter-spacing: 0; } .ars-slot .ss { font-size: calc(var(--u) * 2.6); }
+  #arsTabs { grid-template-columns: repeat(4, auto); gap: calc(var(--u) * 1.2); } /* (chaque emplacement a la largeur de son mot : à parts égales, « Équipement » et « Killstreaks » étaient coupés) */
+  .ars-slot { padding: calc(var(--u) * 1.2); gap: calc(var(--u) * .3); }
+  .ars-slot .sl { font-size: max(11px, calc(var(--u) * 2.4)); letter-spacing: 0; } .ars-slot .ss { font-size: max(11px, calc(var(--u) * 2.6)); }
   .ars-slot .sv { font-size: calc(var(--u) * 3.6); gap: calc(var(--u) * 1); }
   .ars-slot .sv svg { width: calc(var(--u) * 3.6); height: calc(var(--u) * 3.6); }
   .ars-slot .ics { gap: calc(var(--u) * .6); }
   .ars-facts { gap: calc(var(--u) * 1.6) calc(var(--u) * 2.4); }
   .ars-facts div { padding: calc(var(--u) * 1.4) calc(var(--u) * 2); }
-  .ars-facts dt { font-size: calc(var(--u) * 3); } .ars-facts dd { font-size: calc(var(--u) * 3.8); }
+  .ars-facts dt { font-size: max(11px, calc(var(--u) * 3)); } .ars-facts dd { font-size: calc(var(--u) * 3.8); }
   .ars-pick h4 { margin: calc(var(--u) * 2.4) 0 calc(var(--u) * 1.4); font-size: calc(var(--u) * 3.4); }
   .ars-grid { grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 30), 1fr)); gap: calc(var(--u) * 2); }
   .ars-card .n { padding: calc(var(--u) * 1.4) calc(var(--u) * 2) 0; font-size: calc(var(--u) * 4); }
   .ars-card .m { padding: 0 calc(var(--u) * 2) calc(var(--u) * 1.6); font-size: calc(var(--u) * 3.4); }
-  .ars-card .ars-on { font-size: calc(var(--u) * 3); padding: calc(var(--u) * .3) calc(var(--u) * 1.4); }
+  .ars-card .ars-on { font-size: max(11px, calc(var(--u) * 3)); padding: calc(var(--u) * .3) calc(var(--u) * 1.4); }
   .ars-card.lock::after { width: calc(var(--u) * 5); height: calc(var(--u) * 5); }
   .ars-stage { gap: calc(var(--u) * 2); }
   #arsView { aspect-ratio: auto; height: calc(var(--u) * 46); max-height: none; }
@@ -2555,7 +2571,7 @@ body.touch #perf { top: auto; right: auto; left: var(--sl); bottom: var(--sb); }
   .vw-corner { right: calc(var(--u) * 2); bottom: calc(var(--u) * 2); }
   .vw-camo { width: calc(var(--u) * 34); height: calc(var(--u) * 11.4); }
   .vw-camo span { padding: calc(var(--u) * .6) calc(var(--u) * 2) calc(var(--u) * .8); font-size: calc(var(--u) * 4); }
-  .vw-camo span small { font-size: calc(var(--u) * 3); }
+  .vw-camo span small { font-size: max(11px, calc(var(--u) * 3)); }
   .hot span { font-size: calc(var(--u) * 3.6); }
   .hotpop { padding: calc(var(--u) * 1.4) calc(var(--u) * 2.4) calc(var(--u) * 2.4); }
   .hotpop h5 { font-size: calc(var(--u) * 3.4); }
@@ -2563,7 +2579,7 @@ body.touch #perf { top: auto; right: auto; left: var(--sl); bottom: var(--sb); }
   .hp-opt .t { font-size: calc(var(--u) * 4.2); }
   .hp-opt .t i, .hp-opt .f, .hp-full, .hotpop .hint { font-size: calc(var(--u) * 3.4); }
   .hotpop .ars-camo { width: calc(var(--u) * 16); height: calc(var(--u) * 11); }
-  .hotpop .ars-camo span, .ars-camo i { font-size: calc(var(--u) * 3); }
+  .hotpop .ars-camo span, .ars-camo i { font-size: max(11px, calc(var(--u) * 3)); }
   .ars-cols > div:first-child { display: flex; flex-direction: column; }
   .ars-lv { order: 1; gap: calc(var(--u) * 1.2); margin: calc(var(--u) * 2.4) 0 0; } /* les accessoires d'abord : c'est ce qu'on vient régler */
   .ars-lv .wt { font-size: calc(var(--u) * 3.4); }
@@ -2580,7 +2596,7 @@ body.touch #perf { top: auto; right: auto; left: var(--sl); bottom: var(--sb); }
   .ars-kss svg { width: calc(var(--u) * 5.4); height: calc(var(--u) * 5.4); }
   .ars-kss b { font-size: calc(var(--u) * 4); }
   .ars-kss em { font-size: calc(var(--u) * 3.4); }
-  .ars-chip em { font-size: calc(var(--u) * 3); }
+  .ars-chip em { font-size: max(11px, calc(var(--u) * 3)); }
   .ars-chip button { min-width: var(--hit); font-size: calc(var(--u) * 5); }
   /* chargement d'une partie : tout tient, du logo à la barre (et à ses boutons en cas d'échec) */
   .ml-inner { left: max(calc(var(--u) * 6), env(safe-area-inset-left)); bottom: calc(var(--u) * 4); width: min(680px, calc(100vw - var(--u) * 12)); }
@@ -2619,7 +2635,7 @@ body.touch #perf { top: auto; right: auto; left: var(--sl); bottom: var(--sb); }
   .cls .cn { font-size: calc(var(--u) * 4.8); }
   .cls.free .cn, .cls.lock .cn { font-size: calc(var(--u) * 4.2); }
   .cls .cw { font-size: calc(var(--u) * 3.4); }
-  .cls .cb { font-size: calc(var(--u) * 3); padding: calc(var(--u) * .3) calc(var(--u) * 1.4); }
+  .cls .cb { font-size: max(11px, calc(var(--u) * 3)); padding: calc(var(--u) * .3) calc(var(--u) * 1.4); }
   .cls-h { gap: calc(var(--u) * 2); margin: calc(var(--u) * 2) 0 0; font-size: calc(var(--u) * 3.2); }
   .cp-img { margin: 0 0 calc(var(--u) * 1.6); max-width: calc(var(--u) * 78); gap: calc(var(--u) * 1.6); }
   .cp-img figcaption { font-size: calc(var(--u) * 3.2); }
@@ -2705,7 +2721,7 @@ body.touch #perf { top: auto; right: auto; left: var(--sl); bottom: var(--sb); }
       </header>
       <nav class="mlist" data-nav data-lm=".mbtn" aria-label="Menu principal">
         <button class="mbtn" type="button" data-go="play"><b>Jouer</b><span id="mmPlay">Seul, entre amis ou en ligne</span></button>
-        <button class="mbtn" type="button" data-go="survie"><b>Survie</b><span>Tenir face aux morts, seul ou jusqu'à quatre</span></button>
+        <button class="mbtn" type="button" data-go="survie"><b>Survie</b><span>Tenir face aux morts, seul ou à plusieurs</span></button>
         <div class="msep" aria-hidden="true"></div>
         <button class="mbtn m2" type="button" data-go="classes"><b>Classes</b><span>Armes, accessoires et camouflages</span></button>
         <button class="mbtn m2" type="button" data-go="skins"><b>Tenues</b><span>Dix tenues, dont six à débloquer</span></button>

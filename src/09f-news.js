@@ -1,8 +1,8 @@
 /* ==========================================================================
    NOUVEAUTÉS : journal des mises à jour.
    Les données viennent de changelog.json (validé et intégré par build.py, du plus récent au plus ancien).
-   - menu Nouveautés : historique des NEWS_MAX dernières mises à jour, la dernière ouverte, les autres repliées ; la première phrase d'un changement est
-     son titre. Pastille « Nouveau » tant que la dernière n'a pas été vue. Haut et bas font défiler le texte ([data-lire], padLire, 09qc-manette.js) ;
+   - menu Nouveautés : historique des NEWS_MAX dernières mises à jour, ouvertes jusqu'à la dernière déjà vue (NEWS_VU), les autres repliées ; la première
+     phrase d'un changement est son titre. Pastille « Nouveau » tant que la dernière n'a pas été vue. Haut et bas font défiler le texte ([data-lire], padLire, 09qc-manette.js) ;
    - fenêtre « Quoi de neuf » en plein écran : seulement pour une grande version (X.0.0, la seule qui porte un titre), une seule fois
      au lancement qui suit sa publication (mémorisée dans le navigateur). Les autres mises à jour ne sont pas annoncées à l'arrivée.
    Une nouvelle publication = une nouvelle entrée en tête de changelog.json (voir README).
@@ -23,6 +23,7 @@ const vNewer = (a, b) => { const x = vkey(a), y = vkey(b); for (let i = 0; i < 3
 const newsMajor = () => { const seen = newsSeenGet(); return seen ? CHANGELOG.find((r) => /^\d+\.0\.0$/.test(r.version) && vNewer(r.version, seen)) || null : null; };
 const newsText = (c) => (LANG === 'en' && c.x_en) || c.x;
 const newsSeenGet = () => { try { return localStorage.getItem('cod_seen_version'); } catch (e) { return null; } };
+const NEWS_VU = newsSeenGet(); // la version vue avant cette visite : ce qui est plus récent reste ouvert toute la visite, une petite mise à jour ne replie plus la grande d'avant elle
 function newsMarkSeen() { try { localStorage.setItem('cod_seen_version', GAME_VERSION); } catch (e) { /* stockage indisponible */ } newsBadge(); }
 const newsUnseen = () => newsSeenGet() !== GAME_VERSION;
 /* « Titre court. Le reste. » : le titre en gras sur sa ligne ; une seule phrase reste telle quelle */
@@ -36,7 +37,7 @@ function renderNews() {
   const list = CHANGELOG.slice(0, NEWS_MAX);
   $('newsSub').textContent = list.length > 1 ? _t('Version actuelle : {0}. Les {1} dernières mises à jour.', GAME_VERSION, list.length) : _t('Version actuelle : {0}. Dernières nouveautés.', GAME_VERSION);
   const head = (r, last) => `<b>${esc(r.version)}</b>${newsTitle(r) ? `<em>${esc(newsTitle(r))}</em>` : ''}${last ? `<i>${_t('Dernière')}</i>` : ''}<span>${newsDate(r.date)}</span>`;
-  $('newsList').innerHTML = list.map((r, i) => (i ? `<details class="rel" data-lire><summary class="rel-head">${head(r)}</summary><ul class="chg">${newsChanges(r.changes)}</ul></details>`
+  $('newsList').innerHTML = list.map((r, i) => (i ? `<details class="rel" data-lire${NEWS_VU && vNewer(r.version, NEWS_VU) ? ' open' : ''}><summary class="rel-head">${head(r)}</summary><ul class="chg">${newsChanges(r.changes)}</ul></details>`
     : `<article class="rel latest" tabindex="0" data-focus data-lire><div class="rel-head">${head(r, true)}</div><ul class="chg">${newsChanges(r.changes)}</ul></article>`)).join('');
   $('scr-news').scrollTop = 0;
   newsMarkSeen();

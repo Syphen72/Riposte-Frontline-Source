@@ -515,7 +515,10 @@ function survHudMake() {
     + '#svTeam i{flex:none;position:relative;width:max(36px,calc(52*var(--hu)));height:max(4px,calc(5*var(--hu)));background:rgba(5,6,4,.62)}#svTeam i b{position:absolute;left:0;top:0;bottom:0;background:var(--ally)}'
     + '#svTeam .down,#svTeam .down span{color:var(--enemy)}#svTeam .dead{opacity:.6}'
     + '#killfeed{margin-top:calc(7*var(--hu) + var(--svn,0)*(max(17px,18*var(--hu)) + 3px))}'
-    + '#survHud .sv-act{position:absolute;left:50%;top:62%;transform:translateX(-50%);display:none;align-items:center;gap:8px;font-size:15px;text-shadow:0 2px 4px #000}'
+    // (sous l'invite de rechargement, #reloadHint dans shell.html : dans une petite fenêtre ou avec une grande interface, les deux s'écrivaient l'une sur
+    // l'autre ; au doigt, elles se touchaient presque)
+    + '#survHud{--act:max(62%,calc(50% + 92*var(--hu)))}body.touch #survHud{--act:calc(62% + 4px)}'
+    + '#survHud .sv-act{position:absolute;left:50%;top:var(--act);transform:translateX(-50%);display:none;align-items:center;gap:8px;font-size:15px;text-shadow:0 2px 4px #000}'
     + '#survHud .sv-drop{display:none;align-items:center;gap:6px;font-size:13px;color:#f0a090;text-shadow:0 2px 4px #000}#survHud .sv-drop.on{display:flex}#survHud .sv-drop i{font-style:normal;display:inline-block}'
     + '#survHud .sv-act.on{display:flex}#survHud .sv-act i{width:28px;height:28px;border-radius:50%;background:conic-gradient(#d9cdb2 var(--p,0%),rgba(255,255,255,.15) 0)}';
   document.head.appendChild(st); document.body.appendChild(d);
